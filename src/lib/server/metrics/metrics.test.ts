@@ -73,6 +73,12 @@ describe("metricsAccess", () => {
   ])("answers %j against %j with %s", (header, token, expected) => {
     expect(metricsAccess(header, token)).toBe(expected);
   });
+
+  it("denies a header of a scheme and endless blanks without stalling", () => {
+    const started = performance.now();
+    expect(metricsAccess(`Bearer ${" ".repeat(100_000)}\n`, "s3cret-token")).toBe("denied");
+    expect(performance.now() - started).toBeLessThan(100);
+  });
 });
 
 describe("collectMetrics", () => {

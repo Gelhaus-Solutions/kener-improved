@@ -48,8 +48,8 @@ export function metricsAccess(
   token: string | undefined,
 ): "disabled" | "denied" | "ok" {
   if (!token) return "disabled";
-  const match = /^Bearer\s+(.+)$/i.exec(authorization ?? "");
+  const match = /^Bearer\s+(\S+)\s*$/i.exec(authorization ?? "");
   if (!match) return "denied";
   const digest = (value: string) => createHash("sha256").update(value).digest();
-  return timingSafeEqual(digest(match[1].trim()), digest(token)) ? "ok" : "denied";
+  return timingSafeEqual(digest(match[1]), digest(token)) ? "ok" : "denied";
 }
