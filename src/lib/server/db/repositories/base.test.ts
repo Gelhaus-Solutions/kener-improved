@@ -106,6 +106,21 @@ describe("BaseRepository.table", () => {
     expect(await db("monitors").count({ c: "*" }).first()).toEqual({ c: 1 });
   });
 
+  it("never moves a row to another org through a scoped update", async () => {
+    // updateMaintenance and updatePage spread the admin's payload into the patch, so an org_id in it
+    // used to hand the row to another org.
+    await runWithOrg(1, () => repo.scoped("monitors").where({ tag: "a" }).update({ name: "Moved", org_id: 2 }));
+    expect(await db("monitors").where({ tag: "a" }).first()).toMatchObject({ name: "Moved", org_id: 1 });
+
+    expect(() => runWithOrg(1, () => repo.scoped("monitors").update("org_id", 2))).toThrow(/org_id/);
+    expect((await db("monitors").where({ tag: "a" }).first()).org_id).toBe(1);
+  });
+
+  it("still lets work across orgs change org_id", async () => {
+    await runAcrossOrgs(() => repo.scoped("monitors").where({ tag: "a" }).update({ org_id: 2 }));
+    expect((await db("monitors").where({ tag: "a" }).first()).org_id).toBe(2);
+  });
+
   it("throws rather than reading every tenant when there is no context", () => {
     // The guarantee. A missed scope must be a loud failure, never a quiet read
     // across every organisation.
