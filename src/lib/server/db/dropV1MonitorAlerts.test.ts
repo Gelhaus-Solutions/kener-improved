@@ -53,7 +53,7 @@ describe("20261201120000_drop_v1_monitor_alerts", () => {
   });
 
   it("puts the empty table back on the way down, and drops an empty one without an archive", async () => {
-    await migrations[MIGRATION].down(knex);
+    await migrations[MIGRATION].down!(knex);
     expect(await knex.schema.hasTable("monitor_alerts")).toBe(true);
     await knex.schema.dropTable("monitor_alerts_archive_v1");
 
