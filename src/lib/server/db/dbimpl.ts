@@ -37,6 +37,7 @@ import { ProbesRepository } from "./repositories/probes.js";
 import { RegionTargetsRepository } from "./repositories/regionTargets.js";
 import { InboundRepository } from "./repositories/inbound.js";
 import { StandbyRepository } from "./repositories/standby.js";
+import { PrivacyRepository } from "./repositories/privacy.js";
 
 // Re-export types from base
 export type { MonitorFilter, TriggerFilter, IncidentFilter, CountResult } from "./repositories/base.js";
@@ -164,6 +165,7 @@ class DbImpl {
   private subscriptionSystem!: SubscriptionSystemRepository;
   private emailTemplateConfig!: EmailTemplateConfigRepository;
   private standby!: StandbyRepository;
+  private privacy!: PrivacyRepository;
 
   // Method bindings - declared with definite assignment assertion
   // ============ Monitoring Data ============
@@ -599,6 +601,9 @@ class DbImpl {
   recordStandbyPullFailure!: StandbyRepository["recordStandbyPullFailure"];
   exportStandbyPage!: StandbyRepository["exportStandbyPage"];
   applyStandbyPage!: StandbyRepository["applyStandbyPage"];
+
+  // ============ Subject access (I5) ============
+  getPersonalDataRows!: PrivacyRepository["getPersonalDataRows"];
   getOrgCounts!: OrgsRepository["getOrgCounts"];
   setOrgStatus!: OrgsRepository["setOrgStatus"];
   getActiveOrgIds!: OrgsRepository["getActiveOrgIds"];
@@ -1590,6 +1595,8 @@ class DbImpl {
     this.recordStandbyPullFailure = this.standby.recordStandbyPullFailure.bind(this.standby);
     this.exportStandbyPage = this.standby.exportStandbyPage.bind(this.standby);
     this.applyStandbyPage = this.standby.applyStandbyPage.bind(this.standby);
+    this.privacy = new PrivacyRepository(this.knex);
+    this.getPersonalDataRows = this.privacy.getPersonalDataRows.bind(this.privacy);
   }
 
   /**
