@@ -2,6 +2,8 @@
   "name": "Русский",
   "code": "ru",
   "mappings": {
+    "%date: %status": "%date: %status",
+    "%date: %status, average latency %latency": "%date: %status, средняя задержка %latency",
     "%latency %metric latency": "%latency %metric latency",
     "Add": "Добавить",
     "Affected Monitors (%count)": "Затронутые мониторы (%count)",
@@ -18,6 +20,7 @@
     "Continue": "Продолжить",
     "Copied": "Скопировано",
     "Current": "Текущие",
+    "Daily status": "Статус по дням",
     "Dark": "Темная",
     "Day": "Day",
     "Day Uptime": "Время работы за день",

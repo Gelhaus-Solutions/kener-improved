@@ -1,6 +1,8 @@
 {
   "name": "Korean",
   "mappings": {
+    "%date: %status": "%date: %status",
+    "%date: %status, average latency %latency": "%date: %status, 평균 지연 시간 %latency",
     "%latency %metric latency": "%latency %metric 대기 시간",
     "Add": "추가",
     "Affected Monitors (%count)": "영향을 받는 모니터(%count)",
@@ -17,6 +19,7 @@
     "Continue": "계속하다",
     "Copied": "복사됨",
     "Current": "현재",
+    "Daily status": "일별 상태",
     "Dark": "어두운",
     "Day": "낮",
     "Day Uptime": "일일 가동 시간",

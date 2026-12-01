@@ -1,6 +1,8 @@
 {
   "name": "Persian",
   "mappings": {
+    "%date: %status": "%date: %status",
+    "%date: %status, average latency %latency": "%date: %status، تأخیر متوسط %latency",
     "%latency %metric latency": "تأخیر %latency %metric",
     "Add": "افزودن",
     "Affected Monitors (%count)": "مانیتورهای تحت تأثیر (%count)",
@@ -17,6 +19,7 @@
     "Continue": "ادامه دهید",
     "Copied": "کپی شده",
     "Current": "فعلی",
+    "Daily status": "وضعیت روزانه",
     "Dark": "تاریک",
     "Day": "روز",
     "Day Uptime": "تایم روز",

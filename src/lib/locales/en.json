@@ -1,6 +1,8 @@
 {
   "name": "English",
   "mappings": {
+    "%date: %status": "%date: %status",
+    "%date: %status, average latency %latency": "%date: %status, average latency %latency",
     "%latency %metric latency": "%latency %metric latency",
     "Add": "Add",
     "Affected Monitors (%count)": "Affected Monitors (%count)",
@@ -20,6 +22,7 @@
     "Copied": "Copied",
     "Could not load incident history": "Could not load incident history",
     "Current": "Current",
+    "Daily status": "Daily status",
     "Dark": "Dark",
     "Day": "Day",
     "Day Uptime": "Day Uptime",

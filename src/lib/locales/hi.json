@@ -1,6 +1,8 @@
 {
   "name": "हिन्दी",
   "mappings": {
+    "%date: %status": "%date: %status",
+    "%date: %status, average latency %latency": "%date: %status, औसत लेटेंसी %latency",
     "%latency %metric latency": "%latency %metric latency",
     "Add": "जोड़ें",
     "Affected Monitors (%count)": "प्रभावित मॉनिटर (%count)",
@@ -17,6 +19,7 @@
     "Continue": "जारी रखें",
     "Copied": "कॉपी किया गया",
     "Current": "वर्तमान",
+    "Daily status": "दैनिक स्थिति",
     "Dark": "डार्क",
     "Day": "दिन",
     "Day Uptime": "दिन का अपटाइम",
