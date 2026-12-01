@@ -64,7 +64,7 @@ export default async function send(
   // The same address check event webhooks run, on the URL as it will be fetched.
   const check = await checkWebhookUrl(webhookURL);
   if (!check.allowed) {
-    return { error: check.reason, details: null };
+    return { error: check.reason, details: null, refused: true };
   }
 
   try {
