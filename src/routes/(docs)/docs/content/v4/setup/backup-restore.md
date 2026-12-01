@@ -55,6 +55,33 @@ mysqldump --single-transaction --routines -h <host> -u <user> -p <database> > ke
 3. Set the same `KENER_SECRET_KEY` the backup was taken with.
 4. Start the same Kener version, or a newer one: migrations run at startup. To go back to an older version, see [Upgrading and Rolling Back](/docs/v4/setup/upgrading).
 
+## Export and import {#export-and-import}
+
+An export is one file that the same or a newer Kener release imports. It is safe while Kener runs. A name ending in `.gz` is compressed.
+
+```bash
+docker exec kener node build/backup.js export /app/database/kener-$(date +%F).ndjson.gz
+docker cp kener:/app/database/kener-$(date +%F).ndjson.gz .
+```
+
+| `--history`      | The export also carries                                                                                             |
+| :--------------- | :------------------------------------------------------------------------------------------------------------------ |
+| `none` (default) | Nothing more: monitors, pages, incidents, maintenances, users, subscribers, settings and images are always included |
+| `rollups`        | The rolled-up history behind the status bars, uptime figures and reports                                            |
+| `all`            | Raw monitor samples, and the audit, delivery and inbound alert logs                                                 |
+
+Sign-in sessions are never exported. The rules for `KENER_SECRET_KEY` above apply to an export too.
+
+To import, stop Kener, put the file in its volume and point `DATABASE_URL` at an empty database:
+
+```bash
+docker compose stop kener
+docker compose run --rm kener node build/backup.js import /app/database/kener-<date>.ndjson.gz
+docker compose start kener
+```
+
+The import migrates the database to the export's schema, writes the rows, then runs the newer migrations of this release. It refuses a database that already has users or a newer schema, and writes nothing from a file that is incomplete.
+
 ## Test the backup {#test-the-backup}
 
 A backup that has never been restored is not yet a backup. Restore it into a scratch instance with its own database, Redis and the same key, then check that you can sign in (with two-factor sign-in, if you use it), that an API key works, and that the status page shows the history you expect.
