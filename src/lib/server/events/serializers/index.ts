@@ -75,6 +75,21 @@ async function serializeMaintenanceEvent(id: string): Promise<Record<string, unk
   };
 }
 
+async function serializeMaintenanceUpdate(id: string): Promise<Record<string, unknown> | null> {
+  const update = await db.getMaintenanceUpdateById(Number(id));
+  if (!update) return null;
+  const base = await siteUrl();
+  return {
+    id: update.id,
+    maintenance_id: update.maintenance_id,
+    maintenance_event_id: update.maintenance_event_id,
+    update_text: update.update_text,
+    event_status: update.event_status,
+    posted_at: update.posted_at,
+    url: base ? `${base}/maintenances/${update.maintenance_event_id}` : null,
+  };
+}
+
 async function serializeMaintenance(id: string): Promise<Record<string, unknown> | null> {
   const maintenance = await db.getMaintenanceById(Number(id));
   if (!maintenance) return null;
@@ -132,6 +147,7 @@ const SERIALIZERS: Record<string, Serializer> = {
   incident: serializeIncident,
   maintenance_event: serializeMaintenanceEvent,
   maintenance: serializeMaintenance,
+  maintenance_update: serializeMaintenanceUpdate,
   monitor: serializeMonitor,
   monitor_alert: serializeMonitorAlert,
 };

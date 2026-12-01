@@ -110,6 +110,29 @@ export function maintenanceToVariables(
 }
 
 /**
+ * The mail for a progress post on one maintenance occurrence (KENER-160): the
+ * post takes the place of the description, above the usual window table. One
+ * function for the legacy push and the subscribers consumer, so the two cannot
+ * drift apart.
+ */
+export function maintenanceUpdateToVariables(
+  event: MaintenanceEventRecordDetailed,
+  updateText: string,
+  updateId: number,
+  monitorNames: string,
+  siteUrl: string = "",
+): SubscriptionVariableMap {
+  return maintenanceToVariables(
+    { ...event, description: updateText },
+    monitorNames,
+    "**has an update**",
+    `update_${updateId}`,
+    "Maintenance Update",
+    siteUrl,
+  );
+}
+
+/**
  * Error text for a failed send. A failed fetch() throws TypeError("fetch failed") and buries
  * the real reason under `cause` (undici nests it two deep for a refused proxy tunnel:
  * "Request was cancelled." -> "Proxy response (403) !== 200 when HTTP Tunneling"). Without
