@@ -49,6 +49,17 @@ const OVERLAY_TYPES = [GC.INCIDENT, GC.MAINTENANCE];
 // labelling fix, so it stays out and an operator rewrite remains transparent to
 // the threshold, exactly as it was while it wrote MANUAL.
 
+export interface RecentSampleStat {
+  org_id: number;
+  monitor_tag: string;
+  status: string;
+  samples: number;
+  /** Samples that carried a latency. */
+  timed: number;
+  latency_sum: number;
+  latency_max: number | null;
+}
+
 /**
  * Repository for monitoring data operations
  */
@@ -310,6 +321,31 @@ export class MonitoringRepository extends BaseRepository {
       rows.push(...(await Promise.all(batch.map((tag) => this.getLatestMonitoringData(tag)))));
     }
     return rows.filter((row): row is MonitoringData => row !== undefined);
+  }
+
+  /**
+   * I2o. The merged verdict's samples since `since`, per monitor and status, with
+   * their latency totals: what the metrics endpoint turns into a failure rate.
+   */
+  async getRecentSampleStats(since: number): Promise<RecentSampleStat[]> {
+    const rows = (await this.table("monitoring_data")
+      .where("region_id", MERGED_REGION_ID)
+      .where("timestamp", ">=", since)
+      .groupBy("org_id", "monitor_tag", "status")
+      .select("org_id", "monitor_tag", "status")
+      .count({ samples: "*" })
+      .count({ timed: "latency" })
+      .sum({ latency_sum: "latency" })
+      .max({ latency_max: "latency" })) as Array<Record<string, unknown>>;
+    return rows.map((row) => ({
+      org_id: Number(row.org_id ?? 0),
+      monitor_tag: String(row.monitor_tag),
+      status: String(row.status ?? GC.NO_DATA),
+      samples: Number(row.samples),
+      timed: Number(row.timed),
+      latency_sum: Number(row.latency_sum ?? 0),
+      latency_max: row.latency_max === null || row.latency_max === undefined ? null : Number(row.latency_max),
+    }));
   }
 
   async getLastHeartbeat(monitor_tag: string): Promise<MonitoringData | undefined> {

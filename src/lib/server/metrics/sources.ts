@@ -3,7 +3,7 @@ import { runAcrossOrgs } from "../db/orgContext.js";
 import { redisConnection } from "../redisConnector.js";
 import { registeredQueues } from "../queues/q.js";
 import { GetNowTimestampUTC } from "../tool.js";
-import type { MetricsSources } from "./collect.js";
+import { SAMPLE_WINDOW_SECONDS, type MetricsSources } from "./collect.js";
 
 const QUEUE_STATES = ["waiting", "active", "delayed", "failed", "prioritized"] as const;
 // The delivery counts group the largest table, so a scrape every few seconds reads them at most once a minute
@@ -60,6 +60,8 @@ export const defaultMetricsSources: MetricsSources = {
         last_sample_at: newest.get(m.tag) ?? null,
       }));
     }),
+
+  samples: () => acrossOrgs(() => db.getRecentSampleStats(GetNowTimestampUTC() - SAMPLE_WINDOW_SECONDS)),
 
   probeAgents: () =>
     acrossOrgs(async () =>

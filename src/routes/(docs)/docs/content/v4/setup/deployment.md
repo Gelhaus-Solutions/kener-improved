@@ -320,6 +320,8 @@ scrape_configs:
 | Metric                                                                                        | Alert when                                                |
 | :-------------------------------------------------------------------------------------------- | :-------------------------------------------------------- |
 | `kener_monitor_last_sample_age_seconds{org_id, monitor_tag}`                                  | above a few check intervals: the monitor stopped checking |
+| `kener_monitor_samples{org_id, monitor_tag, status}`                                          | the share of `DOWN` in the last 15 minutes is too high    |
+| `kener_monitor_latency_avg_ms{org_id, monitor_tag}` and `kener_monitor_latency_max_ms`        | above what the service promises                           |
 | `kener_probe_agent_last_seen_age_seconds{org_id, agent, region_id, status}`                   | above 300 for an active agent                             |
 | `kener_queue_jobs{queue, state}` and `kener_queue_oldest_waiting_age_seconds{queue}`          | waiting jobs keep growing or grow old                     |
 | `kener_rollup_watermark_lag_seconds{org_id, grain, region_id}` and `kener_rollup_dirty_hours` | the lag keeps growing                                     |
@@ -327,6 +329,12 @@ scrape_configs:
 | `kener_dependency_up{dependency}`                                                             | 0                                                         |
 | `kener_db_pool_connections{pool, state}`                                                      | `pending` stays above 0                                   |
 | `kener_metrics_source_up{source}`                                                             | 0: that part of the scrape could not be read              |
+
+A monitor's failure rate over the last 15 minutes:
+
+```promql
+sum by (monitor_tag) (kener_monitor_samples{status="DOWN"}) / sum by (monitor_tag) (kener_monitor_samples)
+```
 
 The metrics cover every organisation on the instance, so the token belongs to whoever runs it, not to an organisation.
 
