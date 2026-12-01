@@ -1,5 +1,6 @@
 import { GetRequiredSecrets, ReplaceAllOccurrences } from "../tool.js";
 import { describeError } from "./notification_utils.js";
+import { checkWebhookUrl } from "./webhook_delivery.js";
 import Mustache from "mustache";
 import version from "../../version.js";
 
@@ -37,11 +38,19 @@ export default async function send(
     }
   }
 
+  // The same address check event webhooks run, on the URL as it will be fetched.
+  const check = await checkWebhookUrl(slackURL);
+  if (!check.allowed) {
+    return { error: check.reason, details: null };
+  }
+
   try {
     const response = await fetch(slackURL, {
       method: "POST",
       headers: headersObj,
       body: renderedBody,
+      // Following a redirect would let a public URL hand the request to an internal one.
+      redirect: "manual",
     });
 
     if (!response.ok) {
