@@ -37,6 +37,7 @@ import { ProbesRepository } from "./repositories/probes.js";
 import { RegionTargetsRepository } from "./repositories/regionTargets.js";
 import { InboundRepository } from "./repositories/inbound.js";
 import { StandbyRepository } from "./repositories/standby.js";
+import { IncidentRolesRepository } from "./repositories/incidentRoles.js";
 
 // Re-export types from base
 export type { MonitorFilter, TriggerFilter, IncidentFilter, CountResult } from "./repositories/base.js";
@@ -164,6 +165,7 @@ class DbImpl {
   private subscriptionSystem!: SubscriptionSystemRepository;
   private emailTemplateConfig!: EmailTemplateConfigRepository;
   private standby!: StandbyRepository;
+  private incidentRoles!: IncidentRolesRepository;
 
   // Method bindings - declared with definite assignment assertion
   // ============ Monitoring Data ============
@@ -599,6 +601,10 @@ class DbImpl {
   recordStandbyPullFailure!: StandbyRepository["recordStandbyPullFailure"];
   exportStandbyPage!: StandbyRepository["exportStandbyPage"];
   applyStandbyPage!: StandbyRepository["applyStandbyPage"];
+
+  // ============ Incident roles (KENER-80) ============
+  insertIncidentRole!: IncidentRolesRepository["insertIncidentRole"];
+  getIncidentRoleLog!: IncidentRolesRepository["getIncidentRoleLog"];
   getOrgCounts!: OrgsRepository["getOrgCounts"];
   setOrgStatus!: OrgsRepository["setOrgStatus"];
   getActiveOrgIds!: OrgsRepository["getActiveOrgIds"];
@@ -1590,6 +1596,9 @@ class DbImpl {
     this.recordStandbyPullFailure = this.standby.recordStandbyPullFailure.bind(this.standby);
     this.exportStandbyPage = this.standby.exportStandbyPage.bind(this.standby);
     this.applyStandbyPage = this.standby.applyStandbyPage.bind(this.standby);
+    this.incidentRoles = new IncidentRolesRepository(this.knex);
+    this.insertIncidentRole = this.incidentRoles.insertIncidentRole.bind(this.incidentRoles);
+    this.getIncidentRoleLog = this.incidentRoles.getIncidentRoleLog.bind(this.incidentRoles);
   }
 
   /**
