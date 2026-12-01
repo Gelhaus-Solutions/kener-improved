@@ -181,6 +181,7 @@ export const ORG_ACTION_PERMISSION_MAP: Record<string, string | null> = {
   // to the upstream permission rather than inventing one: acknowledging is
   // acting on an incident, and anybody who may comment on one may take it.
   acknowledgeIncident: "incidents.write",
+  publishIncident: "incidents.write",
   getIncidentMetrics: "incidents.read",
   // KENER-150. Write, though it only ever fills columns that are NULL: it
   // changes what the incident record says, and the audit trail should name who
