@@ -215,19 +215,6 @@ class DbImpl {
   deleteMonitorsByTag!: MonitorsRepository["deleteMonitorsByTag"];
 
   // ============ Alerts ============
-  insertAlert!: AlertsRepository["insertAlert"];
-  alertExistsIncident!: AlertsRepository["alertExistsIncident"];
-  alertExistsForIncidents!: AlertsRepository["alertExistsForIncidents"];
-  alertExists!: AlertsRepository["alertExists"];
-  getActiveAlertIncident!: AlertsRepository["getActiveAlertIncident"];
-  getAllActiveAlertIncidents!: AlertsRepository["getAllActiveAlertIncidents"];
-  getActiveAlert!: AlertsRepository["getActiveAlert"];
-  getMonitorAlertsPaginated!: AlertsRepository["getMonitorAlertsPaginated"];
-  getMonitorAlertsCount!: AlertsRepository["getMonitorAlertsCount"];
-  updateAlertStatus!: AlertsRepository["updateAlertStatus"];
-  incrementAlertHealthChecks!: AlertsRepository["incrementAlertHealthChecks"];
-  addIncidentNumberToAlert!: AlertsRepository["addIncidentNumberToAlert"];
-  deleteMonitorAlertsByTag!: AlertsRepository["deleteMonitorAlertsByTag"];
 
   // ============ Triggers ============
   createNewTrigger!: AlertsRepository["createNewTrigger"];
@@ -674,6 +661,7 @@ class DbImpl {
   getAllTriggeredAlertsWithConfig!: MonitorAlertConfigRepository["getAllTriggeredAlertsWithConfig"];
   addIncidentToAlert!: MonitorAlertConfigRepository["addIncidentToAlert"];
   getAlertsByIncidentId!: MonitorAlertConfigRepository["getAlertsByIncidentId"];
+  getIncidentIdsWithAlerts!: MonitorAlertConfigRepository["getIncidentIdsWithAlerts"];
   getMonitorAlertsV2Count!: MonitorAlertConfigRepository["getMonitorAlertsV2Count"];
   getMonitorAlertsV2Paginated!: MonitorAlertConfigRepository["getMonitorAlertsV2Paginated"];
 
@@ -918,19 +906,6 @@ class DbImpl {
   }
 
   private bindAlertsMethods(): void {
-    this.insertAlert = this.alerts.insertAlert.bind(this.alerts);
-    this.alertExistsIncident = this.alerts.alertExistsIncident.bind(this.alerts);
-    this.alertExistsForIncidents = this.alerts.alertExistsForIncidents.bind(this.alerts);
-    this.alertExists = this.alerts.alertExists.bind(this.alerts);
-    this.getActiveAlertIncident = this.alerts.getActiveAlertIncident.bind(this.alerts);
-    this.getAllActiveAlertIncidents = this.alerts.getAllActiveAlertIncidents.bind(this.alerts);
-    this.getActiveAlert = this.alerts.getActiveAlert.bind(this.alerts);
-    this.getMonitorAlertsPaginated = this.alerts.getMonitorAlertsPaginated.bind(this.alerts);
-    this.getMonitorAlertsCount = this.alerts.getMonitorAlertsCount.bind(this.alerts);
-    this.updateAlertStatus = this.alerts.updateAlertStatus.bind(this.alerts);
-    this.incrementAlertHealthChecks = this.alerts.incrementAlertHealthChecks.bind(this.alerts);
-    this.addIncidentNumberToAlert = this.alerts.addIncidentNumberToAlert.bind(this.alerts);
-    this.deleteMonitorAlertsByTag = this.alerts.deleteMonitorAlertsByTag.bind(this.alerts);
     this.createNewTrigger = this.alerts.createNewTrigger.bind(this.alerts);
     this.updateTrigger = this.alerts.updateTrigger.bind(this.alerts);
     this.getTriggers = this.alerts.getTriggers.bind(this.alerts);
@@ -1276,6 +1251,7 @@ class DbImpl {
     );
     this.addIncidentToAlert = this.monitorAlertConfig.addIncidentToAlert.bind(this.monitorAlertConfig);
     this.getAlertsByIncidentId = this.monitorAlertConfig.getAlertsByIncidentId.bind(this.monitorAlertConfig);
+    this.getIncidentIdsWithAlerts = this.monitorAlertConfig.getIncidentIdsWithAlerts.bind(this.monitorAlertConfig);
     this.getMonitorAlertsV2Count = this.monitorAlertConfig.getMonitorAlertsV2Count.bind(this.monitorAlertConfig);
     this.getMonitorAlertsV2Paginated = this.monitorAlertConfig.getMonitorAlertsV2Paginated.bind(
       this.monitorAlertConfig,

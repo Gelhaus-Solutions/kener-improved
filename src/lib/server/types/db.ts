@@ -142,26 +142,6 @@ export interface AggregatedMonitoringData {
   min_latency: number | null;
 }
 
-// ============ monitor_alerts table ============
-export interface MonitorAlert {
-  id: number;
-  monitor_tag: string;
-  monitor_status: string;
-  alert_status: string;
-  health_checks: number;
-  incident_number: number;
-  created_at: DbTimestamp;
-  updated_at: DbTimestamp;
-}
-
-export interface MonitorAlertInsert {
-  monitor_tag: string;
-  monitor_status: string;
-  alert_status: string;
-  health_checks: number;
-  config_id?: number;
-}
-
 // ============ site_data table ============
 export interface SiteData {
   id: number;

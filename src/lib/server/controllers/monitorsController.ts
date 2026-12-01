@@ -18,10 +18,8 @@ import { MERGED_REGION_ID } from "../db/regions.js";
 import { currentOrgIdOrDefault } from "../db/orgContext.js";
 import type {
   MonitorRecordInsert,
-  MonitorAlertInsert,
   MonitorRecordTyped,
   MonitorRecord,
-  MonitorAlert,
   MonitoringData,
   TimestampStatusCount,
   UptimeCalculatorResult,
@@ -29,7 +27,6 @@ import type {
 } from "../types/db.js";
 import type { MonitorFilter } from "../db/repositories/base.js";
 import db from "../db/db.js";
-import type { PaginationInput } from "../../types/common.js";
 import GC, { getBadgeStyle, isMonitoringStatus, MONITORING_STATUSES, type BadgeStyle } from "../../global-constants.js";
 import type { MonitoringStatus } from "../../types/status.js";
 import { makeBadge } from "badge-maker";
@@ -928,7 +925,6 @@ async function removeTagFromGroupMonitors(tag: string): Promise<void> {
 export const DeleteMonitorCompletelyUsingTag = async (tag: string): Promise<number> => {
   await db.deleteMonitorDataByTag(tag);
   await db.deleteIncidentMonitorsByTag(tag);
-  await db.deleteMonitorAlertsByTag(tag);
   await db.deleteMonitorAlertConfigsByMonitorTag(tag);
   await db.deletePageMonitorsByTag(tag);
   await db.deleteMaintenanceMonitorsByTag(tag);
@@ -949,26 +945,8 @@ export const GetMonitorsByTag = async (tag: string): Promise<MonitorRecord | und
   return await db.getMonitorsByTag(tag);
 };
 
-export const GetAllAlertsPaginated = async (
-  data: PaginationInput,
-): Promise<{ alerts: MonitorAlert[]; total: number }> => {
-  const countResult = await db.getMonitorAlertsCount();
-  return {
-    alerts: await db.getMonitorAlertsPaginated(data.page, data.limit),
-    total: countResult ? Number(countResult.count) : 0,
-  };
-};
-
 export const GetMonitoringData = async (tag: string, since: number, now: number): Promise<MonitoringData[]> => {
   return await db.getMonitoringData(tag, since, now);
-};
-
-export const InsertNewAlert = async (data: MonitorAlertInsert): Promise<MonitorAlert | undefined> => {
-  if (await db.alertExists(data.monitor_tag, data.monitor_status, data.alert_status)) {
-    return;
-  }
-  await db.insertAlert(data);
-  return await db.getActiveAlert(data.monitor_tag, data.monitor_status, data.alert_status);
 };
 
 /**
