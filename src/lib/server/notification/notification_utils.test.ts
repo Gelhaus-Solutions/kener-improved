@@ -157,4 +157,19 @@ describe("maintenanceToVariables", () => {
       true,
     );
   });
+
+  it("links to the occurrence by its event id, which the public page reads a bare id as", () => {
+    const event = {
+      id: 3,
+      maintenance_id: 5,
+      title: "Database upgrade",
+      description: "",
+      start_date_time: 1767225600,
+      end_date_time: 1767229200,
+    } as unknown as Parameters<typeof maintenanceToVariables>[0];
+
+    expect(maintenanceToVariables(event, "api", "", "s", "S", "https://status.example.com/").cta_url).toBe(
+      "https://status.example.com/maintenances/3",
+    );
+  });
 });
