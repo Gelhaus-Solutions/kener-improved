@@ -71,6 +71,8 @@ export const ROUTE_SCOPE_MAP: Record<string, MethodScopes> = {
     DELETE: "incidents.write",
   },
   "/(api)/api/v5/incidents/[incident_id]/comments": { GET: "incidents.read", POST: "incidents.write" },
+  // KENER-159. Publishing a draft is an incident write, as in the dashboard.
+  "/(api)/api/v5/incidents/[incident_id]/publish": { POST: "incidents.write" },
   // Postmortems map onto the incident permissions rather than a new pair, the
   // same call `orgPerms.ts` makes for the admin actions: a postmortem is the
   // incident's published account of itself.
