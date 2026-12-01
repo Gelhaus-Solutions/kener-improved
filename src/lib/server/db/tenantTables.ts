@@ -73,6 +73,8 @@ export const TENANT_TABLES: ReadonlySet<string> = new Set([
   "rollup_dirty",
   "incident_postmortems",
   "incident_templates",
+  // KENER-160. One occurrence's progress posts.
+  "maintenance_updates",
   "audit_log",
   "event_outbox",
   "event_deliveries",

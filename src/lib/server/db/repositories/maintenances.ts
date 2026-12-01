@@ -1,5 +1,6 @@
 import { BaseRepository, type CountResult } from "./base.js";
 import { GetDbType } from "../../tool.js";
+import { supportsInsertReturning } from "../capabilities.js";
 import type {
   MaintenanceRecord,
   MaintenanceRecordInsert,
@@ -12,6 +13,8 @@ import type {
   MaintenanceEventRecordDetailed,
   MaintenanceEventsMonitorList,
   MaintenanceMonitorDetailRecord,
+  MaintenanceUpdateRecord,
+  MaintenanceUpdateRecordInsert,
 } from "../../types/db.js";
 import GC from "../../../global-constants.js";
 
@@ -499,6 +502,50 @@ export class MaintenancesRepository extends BaseRepository {
 
   async deleteMaintenanceEvent(id: number): Promise<number> {
     return await this.table("maintenances_events").where("id", id).del();
+  }
+
+  // ============ Maintenance Updates (KENER-160) ============
+
+  async createMaintenanceUpdate(data: MaintenanceUpdateRecordInsert): Promise<MaintenanceUpdateRecord> {
+    const insertData = {
+      maintenance_id: data.maintenance_id,
+      maintenance_event_id: data.maintenance_event_id,
+      update_text: data.update_text,
+      event_status: data.event_status,
+      posted_at: data.posted_at,
+      created_at: this.knexUnscoped.fn.now(),
+      updated_at: this.knexUnscoped.fn.now(),
+    };
+    if (supportsInsertReturning(this.knexUnscoped)) {
+      const [row] = await this.table("maintenance_updates").insert(insertData).returning("*");
+      return row;
+    }
+    const [id] = await this.table("maintenance_updates").insert(insertData);
+    return (await this.getMaintenanceUpdateById(id))!;
+  }
+
+  async getMaintenanceUpdateById(id: number): Promise<MaintenanceUpdateRecord | undefined> {
+    return await this.table("maintenance_updates").where("id", id).first();
+  }
+
+  /** Oldest first, the order a timeline reads in. */
+  async getMaintenanceUpdatesByEventId(maintenance_event_id: number): Promise<MaintenanceUpdateRecord[]> {
+    return await this.table("maintenance_updates")
+      .where("maintenance_event_id", maintenance_event_id)
+      .orderBy([
+        { column: "posted_at", order: "asc" },
+        { column: "id", order: "asc" },
+      ]);
+  }
+
+  async updateMaintenanceUpdate(id: number, data: { update_text?: string; posted_at?: number }): Promise<number> {
+    return await this.table("maintenance_updates")
+      .where("id", id)
+      .update({ ...data, updated_at: this.knexUnscoped.fn.now() });
+  }
+
+  async deleteMaintenanceUpdate(id: number): Promise<number> {
+    return await this.table("maintenance_updates").where("id", id).del();
   }
 
   async getOngoingMaintenanceEventsByMonitorTags(

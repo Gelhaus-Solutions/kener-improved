@@ -427,6 +427,11 @@ class DbImpl {
   updateMaintenanceEvent!: MaintenancesRepository["updateMaintenanceEvent"];
   updateMaintenanceEventStatus!: MaintenancesRepository["updateMaintenanceEventStatus"];
   deleteMaintenanceEvent!: MaintenancesRepository["deleteMaintenanceEvent"];
+  createMaintenanceUpdate!: MaintenancesRepository["createMaintenanceUpdate"];
+  getMaintenanceUpdateById!: MaintenancesRepository["getMaintenanceUpdateById"];
+  getMaintenanceUpdatesByEventId!: MaintenancesRepository["getMaintenanceUpdatesByEventId"];
+  updateMaintenanceUpdate!: MaintenancesRepository["updateMaintenanceUpdate"];
+  deleteMaintenanceUpdate!: MaintenancesRepository["deleteMaintenanceUpdate"];
   getOngoingMaintenanceEventsByMonitorTags!: MaintenancesRepository["getOngoingMaintenanceEventsByMonitorTags"];
   getUpcomingMaintenanceEventsByMonitorTags!: MaintenancesRepository["getUpcomingMaintenanceEventsByMonitorTags"];
   getMaintenancesByMonitorTagRealtime!: MaintenancesRepository["getMaintenancesByMonitorTagRealtime"];
@@ -1142,6 +1147,11 @@ class DbImpl {
     this.updateMaintenanceEvent = this.maintenances.updateMaintenanceEvent.bind(this.maintenances);
     this.updateMaintenanceEventStatus = this.maintenances.updateMaintenanceEventStatus.bind(this.maintenances);
     this.deleteMaintenanceEvent = this.maintenances.deleteMaintenanceEvent.bind(this.maintenances);
+    this.createMaintenanceUpdate = this.maintenances.createMaintenanceUpdate.bind(this.maintenances);
+    this.getMaintenanceUpdateById = this.maintenances.getMaintenanceUpdateById.bind(this.maintenances);
+    this.getMaintenanceUpdatesByEventId = this.maintenances.getMaintenanceUpdatesByEventId.bind(this.maintenances);
+    this.updateMaintenanceUpdate = this.maintenances.updateMaintenanceUpdate.bind(this.maintenances);
+    this.deleteMaintenanceUpdate = this.maintenances.deleteMaintenanceUpdate.bind(this.maintenances);
     this.getOngoingMaintenanceEventsByMonitorTags = this.maintenances.getOngoingMaintenanceEventsByMonitorTags.bind(
       this.maintenances,
     );
