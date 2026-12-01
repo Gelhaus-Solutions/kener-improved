@@ -121,3 +121,22 @@ export function hasRowLevelSecurity(knex?: Knex): boolean {
 export function hasFloorFunction(knex?: Knex): boolean {
   return dialectOf(knex) !== "sqlite";
 }
+
+/**
+ * Explicit ids leave the sequence behind `increments()` where it was, so the
+ * next insert reuses an id. Postgres only: SQLite and MySQL take the next id
+ * from the table's maximum.
+ */
+export function needsSequenceResync(knex?: Knex): boolean {
+  return dialectOf(knex) === "postgresql";
+}
+
+/**
+ * The isolation level that makes every read in a transaction see one snapshot.
+ * Postgres defaults to READ COMMITTED and needs it named; MySQL's default is
+ * already REPEATABLE READ, and SQLite transactions are serializable (knex warns
+ * when given a level there).
+ */
+export function snapshotIsolationLevel(knex?: Knex): "repeatable read" | undefined {
+  return dialectOf(knex) === "postgresql" ? "repeatable read" : undefined;
+}
