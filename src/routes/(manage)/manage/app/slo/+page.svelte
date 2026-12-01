@@ -15,6 +15,7 @@
   import { toast } from "svelte-sonner";
   import { resolve } from "$app/paths";
   import clientResolver from "$lib/client/resolver.js";
+  import { isBudgetAtRisk } from "$lib/sloBudget.js";
   import { onMount } from "svelte";
 
   interface Evaluation {
@@ -306,9 +307,15 @@
     return monitor ? monitor.name || monitor.tag : target.scope_ref;
   }
 
-  /** Green while there is budget left, red once it is overspent. */
+  /** Green while there is budget left, amber once it is at risk, red once it is overspent. */
   const budgetTone = (value: number | null | undefined) =>
-    value === null || value === undefined ? "text-muted-foreground" : value < 0 ? "text-red-600" : "text-green-600";
+    value === null || value === undefined
+      ? "text-muted-foreground"
+      : value < 0
+        ? "text-red-600"
+        : isBudgetAtRisk(value)
+          ? "text-amber-700 dark:text-amber-400"
+          : "text-green-600";
 
   /** A burn rate at or above 1 is spending faster than the window allows. */
   const burnTone = (value: number | null | undefined) =>
@@ -348,6 +355,9 @@
               <Card.Title class="flex items-center gap-2">
                 {target.name}
                 {#if target.status !== "ACTIVE"}<Badge variant="secondary">Inactive</Badge>{/if}
+                {#if isBudgetAtRisk(target.evaluation?.budget_remaining_percent)}
+                  <Badge variant="outline" class="border-amber-600 text-amber-700 dark:text-amber-400">At risk</Badge>
+                {/if}
                 <!-- Driven by the placements, not by the legacy boolean: the
                      badge used to say "Public" for a target that rendered
                      nowhere, which is the bug this screen was part of. -->
