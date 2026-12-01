@@ -2,6 +2,7 @@ import db from "../db/db.js";
 import { createHash, randomBytes } from "node:crypto";
 import { activeConsumers } from "./consumers.js";
 import type { EventDeliveryInsert, OutboxEvent } from "./types.js";
+import { log } from "../log.js";
 
 // The relay: the half of the outbox pattern that turns committed rows into
 // delivery attempts.
@@ -109,7 +110,11 @@ export async function deliveriesFor(event: OutboxEvent, now: number): Promise<Ev
       // One broken consumer must not stop the others, and must not stop the
       // event being published: an event stuck unpublished blocks nothing but
       // does grow the backlog forever.
-      console.error(`event relay: consumer "${consumer.name}" failed to resolve targets:`, error);
+      log.error("event relay: consumer failed to resolve targets", {
+        consumer: consumer.name,
+        event_id: event.event_id,
+        error,
+      });
       continue;
     }
 
@@ -208,7 +213,7 @@ export async function runRelayPass(
       // Redis is down. The row stays PENDING and the sweeper will enqueue it
       // when Redis returns, which is the property that makes a FLUSHALL
       // survivable. Nothing is lost by giving up here.
-      console.error(`event relay: could not enqueue delivery ${delivery.id}:`, error);
+      log.error("event relay: could not enqueue delivery", { delivery_id: delivery.id, error });
     }
   }
 
@@ -257,7 +262,7 @@ export async function runSweepPass(
       );
       enqueued++;
     } catch (error) {
-      console.error(`event relay sweep: could not enqueue delivery ${delivery.id}:`, error);
+      log.error("event relay sweep: could not enqueue delivery", { delivery_id: delivery.id, error });
     }
   }
 
