@@ -953,4 +953,29 @@ export class MaintenancesRepository extends BaseRepository {
 
     return { events, total };
   }
+
+  /**
+   * D3. The events the maintenance calendar feed lists: the public events read,
+   * plus whether each one's maintenance is paused, which the feed marks cancelled.
+   */
+  async getMaintenanceCalendarEvents(
+    startTs: number,
+    endTs: number,
+    monitorTags?: string[],
+  ): Promise<Array<MaintenanceEventsMonitorList & { maintenance_status: string }>> {
+    const events = await this.getMaintenanceEventsForEventsByDateRange(startTs, endTs, monitorTags);
+    const statusByEvent = new Map<number, string>();
+    const ids = events.map((event) => event.id);
+    for (let i = 0; i < ids.length; i += 500) {
+      const rows = (await this.table("maintenances_events")
+        .join("maintenances", "maintenances_events.maintenance_id", "maintenances.id")
+        .whereIn("maintenances_events.id", ids.slice(i, i + 500))
+        .select("maintenances_events.id", "maintenances.status as maintenance_status")) as Array<{
+        id: number;
+        maintenance_status: string;
+      }>;
+      for (const row of rows) statusByEvent.set(row.id, row.maintenance_status);
+    }
+    return events.map((event) => ({ ...event, maintenance_status: statusByEvent.get(event.id) ?? GC.ACTIVE }));
+  }
 }
