@@ -214,7 +214,7 @@ NODE_ENV=production
 
 **When to Change**: Increase if you need to upload larger images through the admin panel or send larger API payloads.
 
-**Format**: Number followed by unit — `K` (kilobytes), `M` (megabytes), or `Infinity` for no limit.
+**Format**: Number followed by unit: `K` (kilobytes), `M` (megabytes), or `Infinity` for no limit.
 
 **Example**:
 
@@ -242,10 +242,22 @@ NO_PROXY=localhost,127.0.0.1,prometheus.lan,.internal
 **Important**:
 
 - Requires Node.js `>= 24.14`; the Docker image satisfies this.
-- Proxy credentials go in the URL: `http://user:pass@proxy.internal:3128`. Percent-encode any reserved character in the username or password (`#` &rarr; `%23`, `/` &rarr; `%2F`, `?` &rarr; `%3F`, `@` &rarr; `%40`, `:` &rarr; `%3A`); an unencoded one changes where the URL ends. The same applies to a secret substituted into a monitor's **Proxy URL** &mdash; store the value already encoded.
+- Proxy credentials go in the URL: `http://user:pass@proxy.internal:3128`. Percent-encode any reserved character in the username or password (`#` &rarr; `%23`, `/` &rarr; `%2F`, `?` &rarr; `%3F`, `@` &rarr; `%40`, `:` &rarr; `%3A`); an unencoded one changes where the URL ends. The same applies to a secret substituted into a monitor's **Proxy URL**: store the value already encoded.
 - `NO_PROXY` accepts exact hosts, `host:port`, `.suffix`, `*.host`, and IPv4 ranges (`10.0.0.1-10.0.0.255`). CIDR is not supported. Put LAN Prometheus servers and Docker daemons here. Triggers, Resend and OIDC go through `fetch`, whose `NO_PROXY` matcher can differ from the monitors' on unusual entries; stick to hostnames and `.suffix` forms.
 - An API or Prometheus monitor can set its own **Proxy URL** (for example `http://user:$PROXY_PASS@proxy.internal:3128`, with `$SECRET` substitution), which overrides these variables for that monitor.
 - A monitor error of `Failed to establish tunnel to host:443 via …` means the proxy refused the connection: check the proxy credentials, or add the host to `NO_PROXY`.
+
+### KENER_METRICS_TOKEN {#kener-metrics-token}
+
+**Purpose**: Turns on `/metrics`, Prometheus metrics about the instance, for a scrape that sends `Authorization: Bearer <token>`.
+
+**Default**: unset, and `/metrics` does not exist.
+
+```bash
+KENER_METRICS_TOKEN=$(openssl rand -hex 32)
+```
+
+See [Metrics](/docs/v4/setup/deployment#metrics) for what it serves.
 
 ### KENER_SSE_MAX_CONNECTIONS {#kener-sse-max-connections}
 
