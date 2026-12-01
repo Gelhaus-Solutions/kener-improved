@@ -124,6 +124,14 @@ const MAINTENANCE_NOTIFICATIONS: Partial<Record<EventType, MaintenanceNotificati
   },
 };
 
+/** A `maintenance.scheduled` that moved an existing occurrence (KENER-158). Same gate, its own words. */
+const MAINTENANCE_RESCHEDULED: MaintenanceNotification = {
+  gate: "created",
+  statusMessage: "**has been rescheduled**",
+  updateIdSuffix: "rescheduled",
+  subjectPrefix: "Maintenance Rescheduled",
+};
+
 function payloadOf(event: OutboxEvent): Record<string, unknown> {
   if (!event.payload) return {};
   try {
@@ -247,10 +255,13 @@ async function renderIncidentComment(event: OutboxEvent): Promise<SubscriptionVa
 
 /** Rebuilds a maintenance notification from the event. */
 async function renderMaintenance(event: OutboxEvent): Promise<SubscriptionVariableMap | null> {
-  const notification = MAINTENANCE_NOTIFICATIONS[event.type as EventType];
+  const payload = payloadOf(event);
+  const notification =
+    event.type === "maintenance.scheduled" && payload.rescheduled === true
+      ? MAINTENANCE_RESCHEDULED
+      : MAINTENANCE_NOTIFICATIONS[event.type as EventType];
   if (!notification) return null;
 
-  const payload = payloadOf(event);
   const maintenanceEventId = Number(payload.maintenance_event_id ?? event.aggregate_id);
   if (!Number.isFinite(maintenanceEventId)) return null;
 
