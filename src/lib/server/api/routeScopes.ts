@@ -102,6 +102,15 @@ export const ROUTE_SCOPE_MAP: Record<string, MethodScopes> = {
     PATCH: "maintenances.write",
     DELETE: "maintenances.write",
   },
+  "/(api)/api/v4/maintenances/[maintenance_id]/events/[event_id]/updates": {
+    GET: "maintenances.read",
+    POST: "maintenances.write",
+  },
+  "/(api)/api/v4/maintenances/[maintenance_id]/events/[event_id]/updates/[update_id]": {
+    GET: "maintenances.read",
+    PATCH: "maintenances.write",
+    DELETE: "maintenances.write",
+  },
   "/(api)/api/v4/maintenances/events": { GET: "maintenances.read" },
 
   // Pages
