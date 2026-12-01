@@ -1,6 +1,7 @@
 import { json, type Handle, type RequestEvent } from "@sveltejs/kit";
 import { sequence } from "@sveltejs/kit/hooks";
 import { requestIdHandle } from "$lib/server/http/requestId";
+import { adminAllowlistHandle } from "$lib/server/http/adminAllowlist";
 import { standbyHandle } from "$lib/server/http/standby";
 import { manageRedirectHandle } from "$lib/server/http/manageRedirects";
 import { orgResolveHandle } from "$lib/server/http/orgResolve";
@@ -242,6 +243,7 @@ const privateCacheHandle: Handle = async ({ event, resolve }) => {
 // sessionOrg.ts.
 export const handle = sequence(
   requestIdHandle,
+  adminAllowlistHandle,
   standbyHandle,
   manageRedirectHandle,
   csrfHandle,
