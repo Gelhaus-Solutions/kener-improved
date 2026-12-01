@@ -22,7 +22,8 @@ export interface TriggerFilter {
 }
 
 export interface IncidentFilter {
-  status?: string;
+  /** One status, or several (KENER-159: the dashboard's open list is OPEN and DRAFT). */
+  status?: string | string[];
   start?: number;
   end?: number;
   state?: string;

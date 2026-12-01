@@ -182,7 +182,7 @@ export const RemoveIncidentMonitor = async (incident_id: number, monitor_tag: st
       type: "incident.component_impact_changed",
       aggregate_id: incident_id,
       payload: { incident_id, monitor_tag, monitor_impact: null },
-      suppress: incidentExists.suppress_notifications === "YES",
+      suppress: isQuiet(incidentExists),
     });
     return await db.removeIncidentMonitor(incident_id, monitor_tag);
   });
@@ -192,7 +192,10 @@ export const GetIncidentsDashboard = async (
   data: IncidentsDashboardInput,
 ): Promise<{ incidents: unknown[]; total: number }> => {
   let filter: IncidentFilter = {};
-  if (data.filter.status != "ALL") {
+  if (data.filter.status === GC.OPEN) {
+    // KENER-159. Drafts are open work that only the dashboard shows.
+    filter = { status: [GC.OPEN, GC.DRAFT] };
+  } else if (data.filter.status != "ALL") {
     filter = { status: data.filter.status };
   }
 
@@ -471,7 +474,7 @@ export const CreateIncident = async (data: IncidentInput): Promise<{ incident_id
       // C7. Recorded, never delivered. The event exists so the history is
       // complete and a replay is possible; no consumer sees it, so nobody is
       // mailed about an outage that ended last March.
-      suppress: incident.suppress_notifications === "YES",
+      suppress: isQuiet(incident),
     });
 
     return {
@@ -483,6 +486,16 @@ export const CreateIncident = async (data: IncidentInput): Promise<{ incident_id
 function GetNowSeconds(): number {
   return Math.floor(Date.now() / 1000);
 }
+
+/**
+ * KENER-159. A draft is recorded like any incident and delivered to nobody until
+ * someone publishes it: no webhook, no subscriber mail, nothing on the status page.
+ */
+const isDraft = (incident: { status?: string | null }): boolean => incident.status === GC.DRAFT;
+
+/** What `suppress` means on an incident's events: C7's backfill switch, or a draft. */
+const isQuiet = (incident: { status?: string | null; suppress_notifications?: string | null }): boolean =>
+  incident.suppress_notifications === "YES" || isDraft(incident);
 
 /**
  * C2c: the lifecycle timestamps, stamped from the state the incident moved into.
@@ -555,7 +568,13 @@ export const UpdateIncident = async (incident_id: number, data: IncidentUpdateIn
     id: incident_id,
     title: data.title || incidentExists.title,
     start_date_time: startDateTime,
-    status: data.status || incidentExists.status,
+    // KENER-159. Publishing is its own step (`PublishIncident`), because it is
+    // what announces the incident; an edit that sends `status` cannot do it
+    // silently, and cannot turn a published incident back into a draft.
+    status:
+      isDraft(incidentExists) || data.status === GC.DRAFT
+        ? incidentExists.status
+        : data.status || incidentExists.status,
     state: data.state || incidentExists.state,
     end_date_time: endDateTime,
     is_global: data.is_global !== undefined ? data.is_global : incidentExists.is_global,
@@ -627,7 +646,7 @@ export const UpdateIncident = async (incident_id: number, data: IncidentUpdateIn
       // and it has to be every one: `AddIncidentComment` calls this on each
       // backfilled comment, so a single unsuppressed `incident.resolved` would
       // page everybody about an outage from last March.
-      suppress: incidentExists.suppress_notifications === "YES",
+      suppress: isQuiet(incidentExists),
     } as const;
 
     await emit({ ...base, type: "incident.updated" });
@@ -732,6 +751,7 @@ export const AcknowledgeIncident = async (
       // One acknowledgement per incident, ever. Without this a retried request
       // would emit twice for a transition that happened once.
       idempotency_key: `incident.acknowledged:${incident_id}`,
+      suppress: isDraft(incident),
     });
 
     return { acknowledged_at: at, acknowledged_by_user_id: user_id };
@@ -812,11 +832,65 @@ export const AddIncidentMonitor = async (
         diff: { before: { component_impact: previous }, after: { component_impact } },
         // C7. Attaching a component to a backfilled incident is part of writing
         // history, not news about it.
-        suppress: incidentExists.suppress_notifications === "YES",
+        suppress: isQuiet(incidentExists),
       });
     }
 
     return result;
+  });
+};
+
+/**
+ * KENER-159. Publishes a draft: the status page shows it from now on, webhooks
+ * get `incident.created`, and subscribers get the first comment as it reads now.
+ * Later comments posted while it was a draft are not mailed; one mail announces
+ * the incident, as it would have for a new one.
+ */
+export const PublishIncident = async (incident_id: number): Promise<void> => {
+  const incident = await db.getIncidentById(incident_id);
+  if (!incident) {
+    throw new Error(`Incident with id ${incident_id} does not exist`);
+  }
+  if (!isDraft(incident)) {
+    throw new Error("Only a draft incident can be published");
+  }
+
+  // Newest first, so the first comment is the last row.
+  const comments = await db.getActiveIncidentComments(incident_id);
+  const first = comments.length > 0 ? comments[comments.length - 1] : null;
+  const published = { ...incident, status: GC.OPEN };
+  const suppressed = isQuiet(published);
+
+  await db.withTransaction(async () => {
+    await db.updateIncident(published as IncidentRecord);
+    await emit({
+      org_id: currentOrgId(),
+      type: "incident.created",
+      aggregate_id: incident_id,
+      payload: { ...published, incident_id, published_from_draft: true },
+      idempotency_key: `incident.created:${incident_id}:published`,
+      suppress: suppressed,
+    });
+    if (!first) return;
+    // Its own key: the draft's own `comment_added` for this comment was recorded
+    // under the plain one, suppressed, and would swallow this one.
+    const commentEvent = await emit({
+      org_id: currentOrgId(),
+      type: "incident.comment_added",
+      aggregate_id: incident_id,
+      payload: {
+        incident_id,
+        comment_id: first.id,
+        state: first.state,
+        commented_at: first.commented_at,
+        comment: first.comment,
+      },
+      idempotency_key: `incident.comment_added:${first.id}:published`,
+      suppress: suppressed,
+    });
+    if (!suppressed && incident.incident_type === GC.INCIDENT) {
+      afterCommit(() => notifySubscribersOfComment(published, first, commentEvent.event_id));
+    }
   });
 };
 
@@ -850,6 +924,7 @@ export const UpdateCommentByID = async (
           before: { comment: commentExists.comment, state: commentExists.state },
           after: { comment, state },
         },
+        suppress: isDraft(incidentExists),
       });
 
       let incidentUpdate: IncidentUpdateInput = {
@@ -950,7 +1025,7 @@ export const AddIncidentComment = async (
   return await db.withTransaction(async () => {
     const c = await db.insertIncidentComment(incident_id, comment, state, commented_at);
 
-    const suppressed = incidentExists.suppress_notifications === "YES";
+    const suppressed = isQuiet(incidentExists);
 
     const commentEvent = await emit({
       org_id: currentOrgId(),
@@ -1011,6 +1086,7 @@ export const UpdateCommentStatusByID = async (
   if (!commentExists) {
     throw new Error(`Comment with id ${comment_id} does not exist`);
   }
+  const incident = await db.getIncidentById(incident_id);
   return await db.withTransaction(async () => {
     const rows = await db.updateIncidentCommentStatusByID(comment_id, status);
     // The taxonomy calls this `comment_hidden` because hiding is the only thing
@@ -1022,6 +1098,7 @@ export const UpdateCommentStatusByID = async (
       aggregate_id: incident_id,
       payload: { incident_id, comment_id, status },
       diff: { before: { status: commentExists.status }, after: { status } },
+      suppress: !!incident && isDraft(incident),
     });
     return rows;
   });
@@ -1094,6 +1171,7 @@ export const DeleteIncident = async (incident_id: number): Promise<{ success: bo
         start_date_time: incident.start_date_time,
         end_date_time: incident.end_date_time,
       },
+      suppress: isDraft(incident),
     });
 
     await db.deleteIncident(incident_id);
