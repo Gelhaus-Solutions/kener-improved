@@ -100,7 +100,8 @@ export function maintenanceToVariables(
   return {
     title: `${subjectPrefix}: ${event.title}`,
     event_type: "maintenances",
-    cta_url: siteUrl + "maintenances/" + event.maintenance_id,
+    // The public route reads its id as an event id unless told otherwise
+    cta_url: siteUrl + "maintenances/" + event.id,
     cta_text: "View Maintenance Details",
     update_id: `maintenance_${event.id}_${updateIdSuffix}`,
     update_subject: `${subjectPrefix}: ${event.title}`,

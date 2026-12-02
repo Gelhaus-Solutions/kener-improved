@@ -257,8 +257,8 @@ From the maintenances list:
 
 **Warning:** Changing schedule settings affects event generation:
 
-- **One-Time:** Non-completed events deleted, new event created
-- **Recurring:** SCHEDULED and READY events that have not started are deleted, new events generated
+- **One-Time:** The event that has not completed moves to the new window and keeps its link
+- **Recurring:** SCHEDULED and READY events that have not started move to the new occurrences and keep their links; the ones the new schedule has no room for are deleted
 
 ### Editing Schedule {#editing-schedule}
 
@@ -266,15 +266,16 @@ When you edit start time, RRULE, timezone, or duration:
 
 **For One-Time Maintenances:**
 
-1. All non-completed events are deleted
-2. A new event is generated with the updated schedule
-3. ONGOING or COMPLETED events are preserved
+1. The event that has not completed, ONGOING included, moves to the new window under the same link
+2. COMPLETED and CANCELLED events are preserved
 
 **For Recurring Maintenances:**
 
-1. SCHEDULED and READY events that have not started are deleted
-2. New events are generated for the next 7 days
+1. SCHEDULED and READY events that have not started move to the new occurrences in the next 7 days, under the same links
+2. Events the new schedule has no room for are deleted; missing ones are generated
 3. ONGOING and COMPLETED events are preserved
+
+Subscribers get a "Maintenance Rescheduled" notification for each moved event when the "created" notification is on.
 
 **Example Scenario:**
 
@@ -283,8 +284,7 @@ Original: Every Sunday at 3 AM for 1 hour
 Edited to: Every Sunday at 4 AM for 2 hours
 
 Result:
-- All SCHEDULED and READY events that have not started are deleted
-- New events created: Every Sunday at 4 AM, 2-hour duration
+- SCHEDULED and READY events that have not started move to Sunday 4 AM, 2-hour duration
 - Currently ONGOING or past COMPLETED events unchanged
 ```
 

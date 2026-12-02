@@ -462,11 +462,11 @@ Individual event times cannot be edited from the dashboard. To change event timi
 
 **Result:**
 
-- SCHEDULED and READY events that have not started are deleted
-- New events generated with updated settings
+- SCHEDULED and READY events that have not started move to the new schedule and keep their links
+- Events the new schedule has no room for are deleted
 - ONGOING/COMPLETED/CANCELLED events preserved
 
-API consumers can edit a single event's window directly: `PATCH /api/v4/maintenances/{maintenance_id}/events/{event_id}` with both `start_date_time` and `end_date_time`. A request cannot combine time fields with a `status` transition.
+API consumers can edit a single event's window directly, for example to extend or shorten a running occurrence: `PATCH /api/v4/maintenances/{maintenance_id}/events/{event_id}` with both `start_date_time` and `end_date_time`. A request cannot combine time fields with a `status` transition. Subscribers get a "Maintenance Rescheduled" notification when the "created" notification is on.
 
 ## Event Retention {#event-retention}
 
