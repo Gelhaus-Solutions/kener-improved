@@ -354,14 +354,14 @@ Post progress on one event, like comments on an incident. Each post records the 
 
 | Method   | Path                                                                          |
 | :------- | :---------------------------------------------------------------------------- |
-| `GET`    | `/api/v4/maintenances/{maintenance_id}/events/{event_id}/updates`             |
-| `POST`   | `/api/v4/maintenances/{maintenance_id}/events/{event_id}/updates`             |
-| `GET`    | `/api/v4/maintenances/{maintenance_id}/events/{event_id}/updates/{update_id}` |
-| `PATCH`  | `/api/v4/maintenances/{maintenance_id}/events/{event_id}/updates/{update_id}` |
-| `DELETE` | `/api/v4/maintenances/{maintenance_id}/events/{event_id}/updates/{update_id}` |
+| `GET`    | `/api/v5/maintenances/{maintenance_id}/events/{event_id}/updates`             |
+| `POST`   | `/api/v5/maintenances/{maintenance_id}/events/{event_id}/updates`             |
+| `GET`    | `/api/v5/maintenances/{maintenance_id}/events/{event_id}/updates/{update_id}` |
+| `PATCH`  | `/api/v5/maintenances/{maintenance_id}/events/{event_id}/updates/{update_id}` |
+| `DELETE` | `/api/v5/maintenances/{maintenance_id}/events/{event_id}/updates/{update_id}` |
 
 ```bash
-curl -X POST https://your-kener.com/api/v4/maintenances/12/events/34/updates \
+curl -X POST https://your-kener.com/api/v5/maintenances/12/events/34/updates \
   -H "Authorization: Bearer $KENER_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"update_text": "Replica is syncing, on schedule."}'
