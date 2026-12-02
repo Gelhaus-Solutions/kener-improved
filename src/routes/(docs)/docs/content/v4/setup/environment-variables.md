@@ -137,6 +137,24 @@ KENER_FORCE_LOCAL_LOGIN=true
 
 - Remove the variable once the identity provider is reachable again
 
+### KENER_ADMIN_ALLOWLIST {#kener-admin-allowlist}
+
+**Purpose**: Addresses and CIDR ranges, IPv4 or IPv6, that may open the dashboard and the sign-in pages. Everyone else gets `403`. The status page and the API are not affected.
+
+**Default**: unset (no restriction)
+
+**Examples**:
+
+```bash
+KENER_ADMIN_ALLOWLIST=192.168.178.0/24,2001:db8:42::/48,203.0.113.7
+```
+
+**Important**:
+
+- Behind a reverse proxy, also set `ADDRESS_HEADER=X-Forwarded-For` and `XFF_DEPTH` to the number of proxies in front of Kener. Without them every request comes from the proxy's address, and allowing that address allows everyone.
+- An entry that is not an address or a range is ignored and logged.
+- Locked out? Correct or remove the variable and restart.
+
 ### KENER_ROLE {#kener-role}
 
 **Purpose**: Run this instance as a read-only standby of another.
