@@ -603,12 +603,17 @@ export class IncidentsRepository extends BaseRepository {
     return byIncident;
   }
 
-  async getIncidentsCount(filter: { status?: string | string[] } | null): Promise<CountResult | undefined> {
+  async getIncidentsCount(
+    filter: { status?: string | string[]; state?: string } | null,
+  ): Promise<CountResult | undefined> {
     let query = this.table("incidents").count("* as count");
     if (filter && filter.status) {
       query = Array.isArray(filter.status)
         ? query.whereIn("status", filter.status)
         : query.where("status", filter.status);
+    }
+    if (filter && filter.state) {
+      query = query.where("state", filter.state);
     }
     return await query.first<CountResult>();
   }

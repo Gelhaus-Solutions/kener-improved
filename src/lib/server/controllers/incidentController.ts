@@ -41,8 +41,12 @@ interface IncidentsDashboardInput {
   limit: number;
   filter: {
     status: string;
+    state?: string;
   };
 }
+
+/** The lifecycle states the incident list can filter on. */
+const INCIDENT_STATES: readonly string[] = [GC.INVESTIGATING, GC.IDENTIFIED, GC.MONITORING, GC.RESOLVED];
 
 export interface IncidentInput {
   title: string;
@@ -197,6 +201,9 @@ export const GetIncidentsDashboard = async (
     filter = { status: [GC.OPEN, GC.DRAFT] };
   } else if (data.filter.status != "ALL") {
     filter = { status: data.filter.status };
+  }
+  if (data.filter.state && INCIDENT_STATES.includes(data.filter.state)) {
+    filter.state = data.filter.state;
   }
 
   let incidents = (await db.getIncidentsPaginatedDesc(data.page, data.limit, filter)) as (IncidentRecord & {
