@@ -309,7 +309,7 @@ export async function provisionOrgSiteData(_knex: Knex, _orgId: number): Promise
 }
 
 /** The templates every org starts with, in the order the seed created them. */
-const STARTER_TEMPLATES = [
+export const STARTER_TEMPLATES = [
   subscriptionAccountCodeTemplate,
   subscriptionUpdateTemplate,
   forgotPasswordTemplate,
