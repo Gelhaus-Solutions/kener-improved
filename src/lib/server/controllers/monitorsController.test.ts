@@ -190,7 +190,7 @@ describe("mergeLatestMonitoringWithSslCache", () => {
     region_id: 0,
     status: "UP",
     latency: 42,
-    type: "REALTIME"
+    type: "REALTIME",
   };
   const sslFields = {
     expiry_at: "2030-01-01T00:00:00.000Z",
@@ -395,5 +395,49 @@ describe("monitor type_data secrets", () => {
       body: "",
       headers: [{ key: "X-Key", value: "" }],
     });
+  });
+});
+
+describe("monitor save: API protocol settings (KENER-76)", () => {
+  it("refuses a client certificate or key given as PEM, on create and update", async () => {
+    const label = "PRIVATE KEY";
+    const pem = `-----BEGIN ${label}-----\nMIIB\n-----END ${label}-----`;
+    await expect(CreateUpdateMonitor(apiMonitor({ client_cert: "$CLIENT_CERT", client_key: pem }))).rejects.toThrow(
+      "client_key must be a $SECRET reference",
+    );
+    await expect(CreateMonitor(apiMonitor({ client_cert: pem, client_key: "$CLIENT_KEY" }))).rejects.toThrow(
+      "client_cert must be a $SECRET reference",
+    );
+    await expect(CreateUpdateMonitor(apiMonitor({ client_cert: "$CLIENT_CERT", client_key: pem }, 7))).rejects.toThrow(
+      "client_key must be a $SECRET reference",
+    );
+    expect(mockedDb.insertMonitor).not.toHaveBeenCalled();
+    expect(mockedDb.updateMonitor).not.toHaveBeenCalled();
+  });
+
+  it("refuses an unknown version, an inverted TLS range and HTTP/2 through a proxy", async () => {
+    for (const typeData of [
+      { http_version: "3" },
+      { tls_min_version: "TLSv1.1" },
+      { tls_min_version: "TLSv1.3", tls_max_version: "TLSv1.2" },
+      { client_cert: "$CLIENT_CERT" },
+      { http_version: "2", proxy: "http://proxy.internal:3128" },
+    ]) {
+      await expect(CreateUpdateMonitor(apiMonitor(typeData))).rejects.toThrow();
+    }
+    expect(mockedDb.insertMonitor).not.toHaveBeenCalled();
+  });
+
+  it("saves references, a pinned version and HTTP/2", async () => {
+    await CreateUpdateMonitor(
+      apiMonitor({
+        http_version: "2",
+        tls_min_version: "TLSv1.3",
+        tls_max_version: "TLSv1.3",
+        client_cert: "$CLIENT_CERT",
+        client_key: "$CLIENT_KEY",
+      }),
+    );
+    expect(mockedDb.insertMonitor).toHaveBeenCalledTimes(1);
   });
 });

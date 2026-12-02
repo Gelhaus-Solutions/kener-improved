@@ -47,6 +47,7 @@ import { translate, isLocaleAvailable } from "../i18n.js";
 import type { HeartbeatMonitor, GroupMonitorTypeData } from "../types/monitor.js";
 import { IsValidProxyURL, IsValidHeartbeatSecret, HEARTBEAT_SECRET_RULE } from "../../anywhere.js";
 import { reconcileProbeAssignments } from "../probes/reconcile.js";
+import { protocolConfigError } from "../services/apiProtocol.js";
 
 interface GroupUpdateData {
   monitor_tag: string;
@@ -405,6 +406,7 @@ export const RestoreSavedMonitorSecrets = async (
  * throws on a malformed authority, both at check time, so save is where a typo has to fail.
  * `$SECRET` tokens are still raw here and pass. Unparseable type_data is not this check's problem.
  * A proxy equal to `storedProxy` passes, so a bad stored value does not block an unrelated change.
+ * Also refuses bad API protocol settings (KENER-76), a client certificate given as PEM among them.
  */
 export function ValidateTypeDataProxy(monitor: Pick<MonitorInput, "type_data">, storedProxy?: unknown): void {
   if (!monitor.type_data) return;
@@ -414,6 +416,8 @@ export function ValidateTypeDataProxy(monitor: Pick<MonitorInput, "type_data">, 
   } catch {
     return;
   }
+  const protocolError = protocolConfigError(typeData as Parameters<typeof protocolConfigError>[0]);
+  if (protocolError) throw new Error(protocolError);
   // type_data is parsed JSON, so `proxy` can be any type. Absent or blank means no proxy;
   // anything else - an object or a number included - has to be a proxy URL.
   const proxy = (typeData as { proxy?: unknown } | null)?.proxy;
