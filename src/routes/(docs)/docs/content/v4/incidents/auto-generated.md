@@ -100,9 +100,9 @@ When the alert resolves:
 
 With "Create Incident: DRAFT" the alert opens the incident as a draft. A draft is on the dashboard only: the status page, webhooks and subscribers see nothing of it, and it does not change any monitor's or page's status.
 
-- **Publish** on the incident page makes it public, sends `incident.created` to webhooks and mails subscribers its first update, as it reads then.
+- **Publish** on the incident page, or `POST /api/v5/incidents/{incident_id}/publish`, makes it public, sends `incident.created` to webhooks and mails subscribers its first update, as it reads then.
 - If the monitor recovers first, the draft is resolved and stays a draft, kept on the dashboard as a record.
-- Editing a draft does not publish it.
+- Editing a draft does not publish it, and its postmortem cannot be published before it.
 
 ## Incident Title Format {#incident-title}
 

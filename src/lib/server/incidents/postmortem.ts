@@ -1,4 +1,5 @@
 import db from "../db/db.js";
+import GC from "../../global-constants.js";
 import { emit } from "../events/emit.js";
 import { currentOrgId } from "../events/eventContext.js";
 import {
@@ -245,6 +246,10 @@ export async function PublishPostmortem(incidentId: number, userId: number): Pro
   const existing = await db.getPostmortemByIncidentId(incidentId);
   if (!existing) throw new Error(`Incident ${incidentId} has no postmortem to publish`);
   if (existing.status === "PUBLISHED") return hydrate(existing);
+  // KENER-159. Its event mails subscribers about an incident nobody outside the dashboard can see.
+  if ((await db.getIncidentById(incidentId))?.status === GC.DRAFT) {
+    throw new Error("Publish the incident before its postmortem");
+  }
 
   const publishedAt = existing.published_at ?? nowSeconds();
 
