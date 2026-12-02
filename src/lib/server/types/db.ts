@@ -943,6 +943,27 @@ export interface MaintenanceEventRecordInsert {
   status?: "SCHEDULED" | "READY" | "ONGOING" | "COMPLETED" | "CANCELLED";
 }
 
+// ============ Maintenance Update (KENER-160) ============
+export interface MaintenanceUpdateRecord {
+  id: number;
+  maintenance_id: number;
+  maintenance_event_id: number;
+  update_text: string;
+  /** The occurrence's status when the update was posted. */
+  event_status: string;
+  posted_at: number;
+  created_at: DbTimestamp;
+  updated_at: DbTimestamp;
+}
+
+export interface MaintenanceUpdateRecordInsert {
+  maintenance_id: number;
+  maintenance_event_id: number;
+  update_text: string;
+  event_status: string;
+  posted_at: number;
+}
+
 // ============ Maintenance Filter ============
 export interface MaintenanceFilter {
   id?: number;

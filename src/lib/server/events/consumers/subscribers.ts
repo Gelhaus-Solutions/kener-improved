@@ -3,7 +3,11 @@ import seedSiteData from "../../db/seedSiteData.js";
 import { GetAllSiteData } from "../../controllers/siteDataController.js";
 import { GetGeneralEmailTemplateById } from "../../controllers/generalTemplateController.js";
 import { ResolveRecipients, type RecipientQuery } from "../../controllers/userSubscriptionsController.js";
-import { maintenanceToVariables, siteDataToVariables } from "../../notification/notification_utils.js";
+import {
+  maintenanceToVariables,
+  maintenanceUpdateToVariables,
+  siteDataToVariables,
+} from "../../notification/notification_utils.js";
 import emailQueue from "../../queues/emailQueue.js";
 import mdToHTML from "../../../marked.js";
 import { formatDistanceStrict } from "date-fns";
@@ -174,6 +178,10 @@ async function isNotifiable(event: OutboxEvent): Promise<boolean> {
   if (event.type === "postmortem.published") {
     return String(payloadOf(event).notify_subscribers ?? "NO") === "YES";
   }
+
+  // KENER-160. Every progress post mails, so no gate: the operator decided it
+  // against a switch in the maintenance notification settings.
+  if (event.type === "maintenance.update_posted") return await isShownOnStatusPage(event);
 
   const notification = MAINTENANCE_NOTIFICATIONS[event.type as EventType];
   if (!notification) return false;
@@ -354,8 +362,39 @@ async function renderPostmortem(event: OutboxEvent): Promise<SubscriptionVariabl
   };
 }
 
+/**
+ * Rebuilds a maintenance progress post's notification (KENER-160).
+ *
+ * The text comes from the payload, as posted, so a later edit cannot change what
+ * an already-emitted post said; the window details come from the rows, as the
+ * legacy push reads them.
+ */
+async function renderMaintenanceUpdate(event: OutboxEvent): Promise<SubscriptionVariableMap | null> {
+  const payload = payloadOf(event);
+  const maintenanceEventId = Number(payload.maintenance_event_id);
+  const updateId = Number(payload.maintenance_update_id ?? event.aggregate_id);
+  if (!Number.isFinite(maintenanceEventId) || !Number.isFinite(updateId)) return null;
+
+  const maintenanceEvent = await db.getMaintenanceEventById(maintenanceEventId);
+  if (!maintenanceEvent) return null;
+  const maintenance = await db.getMaintenanceById(maintenanceEvent.maintenance_id);
+  if (!maintenance) return null;
+
+  const monitors = await db.getMonitorsByMaintenanceId(maintenanceEvent.maintenance_id);
+  const monitorNames = monitors.map((m) => `${m.monitor_name}(${m.monitor_impact})`).join(", ");
+  const siteUrl = siteDataToVariables(await GetAllSiteData()).site_url;
+  const detailed = {
+    ...maintenanceEvent,
+    title: maintenance.title,
+    description: maintenance.description,
+  } as MaintenanceEventRecordDetailed;
+
+  return maintenanceUpdateToVariables(detailed, String(payload.update_text ?? ""), updateId, monitorNames, siteUrl);
+}
+
 async function renderVariables(event: OutboxEvent): Promise<SubscriptionVariableMap | null> {
   if (event.type === "incident.comment_added") return await renderIncidentComment(event);
+  if (event.type === "maintenance.update_posted") return await renderMaintenanceUpdate(event);
   if (event.type === "postmortem.published") return await renderPostmortem(event);
   return await renderMaintenance(event);
 }

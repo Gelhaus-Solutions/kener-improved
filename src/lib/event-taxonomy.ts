@@ -58,6 +58,9 @@ export const MAINTENANCE_EVENTS = [
   "maintenance.cancelled",
   "maintenance.updated",
   "maintenance.deleted",
+  // KENER-160. A progress post on one occurrence. Edits and deletes of a post
+  // are silent for now.
+  "maintenance.update_posted",
 ] as const;
 
 /**
@@ -177,6 +180,7 @@ export const EVENT_AGGREGATE_TYPE: Record<EventType, string> = {
   "maintenance.cancelled": "maintenance_event",
   "maintenance.updated": "maintenance",
   "maintenance.deleted": "maintenance",
+  "maintenance.update_posted": "maintenance_update",
   "monitor.status_changed": "monitor",
   "monitor.alert_triggered": "monitor_alert",
   "monitor.alert_resolved": "monitor_alert",

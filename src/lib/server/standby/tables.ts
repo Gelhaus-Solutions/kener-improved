@@ -73,6 +73,7 @@ export const SNAPSHOT_TABLES = [
   "maintenances",
   "maintenances_events",
   "maintenance_monitors",
+  "maintenance_updates",
   "rollup_state",
 ] as const;
 

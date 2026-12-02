@@ -24,7 +24,7 @@ Subscribe to exact types, or to a whole domain with a wildcard such as `incident
 | Domain        | Types                                                                                                                                                                                        |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `incident`    | `created`, `updated`, `state_changed`, `severity_changed`, `component_impact_changed`, `comment_added`, `comment_updated`, `comment_hidden`, `resolved`, `reopened`, `deleted`, `backfilled` |
-| `maintenance` | `scheduled`, `reminder`, `started`, `completed`, `cancelled`, `updated`, `deleted`                                                                                                           |
+| `maintenance` | `scheduled`, `reminder`, `started`, `completed`, `cancelled`, `updated`, `deleted`, `update_posted`                                                                                          |
 | `monitor`     | `status_changed`, `alert_triggered`, `alert_resolved`, `created`, `updated`, `deleted`, `paused`, `resumed`                                                                                  |
 | `postmortem`  | `drafted`, `updated`, `published`, `unpublished`                                                                                                                                             |
 

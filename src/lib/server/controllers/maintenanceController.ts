@@ -10,14 +10,20 @@ import type {
   MaintenanceMonitorRecord,
   MaintenanceFilter,
   MaintenanceEventFilter,
+  MaintenanceUpdateRecord,
 } from "../types/db.js";
 import { GetMinuteStartNowTimestampUTC, GetNowTimestampUTC } from "../tool.js";
-import { maintenanceToVariables, siteDataToVariables } from "../notification/notification_utils.js";
+import {
+  maintenanceToVariables,
+  maintenanceUpdateToVariables,
+  siteDataToVariables,
+} from "../notification/notification_utils.js";
 import { GetAllSiteData } from "./controller.js";
 import subscriberQueue from "../queues/subscriberQueue.js";
 import GC from "../../global-constants";
 import seedSiteData from "../db/seedSiteData.js";
 import { emit } from "../events/emit.js";
+import { afterCommit } from "../db/trxContext.js";
 import { currentOrgId } from "../events/eventContext.js";
 import type { EventType } from "$lib/event-taxonomy.js";
 
@@ -825,6 +831,123 @@ export const DeleteMaintenanceEvent = async (id: number): Promise<number> => {
     });
     return await db.deleteMaintenanceEvent(id);
   });
+};
+
+// ============ Maintenance Updates (KENER-160) ============
+
+/** The occurrence an update belongs to, refused when it is not this maintenance's. */
+const occurrenceOf = async (maintenanceId: number, eventId: number): Promise<MaintenanceEventRecord> => {
+  const event = await db.getMaintenanceEventById(eventId);
+  if (!event || event.maintenance_id !== maintenanceId) {
+    throw new Error(`Maintenance event with id ${eventId} does not exist for this maintenance`);
+  }
+  return event;
+};
+
+/** The update, refused when it is not this occurrence's. */
+const updateOf = async (eventId: number, updateId: number): Promise<MaintenanceUpdateRecord> => {
+  const update = await db.getMaintenanceUpdateById(updateId);
+  if (!update || update.maintenance_event_id !== eventId) {
+    throw new Error(`Maintenance update with id ${updateId} does not exist for this event`);
+  }
+  return update;
+};
+
+export const GetMaintenanceUpdates = async (eventId: number): Promise<MaintenanceUpdateRecord[]> =>
+  await db.getMaintenanceUpdatesByEventId(eventId);
+
+// The legacy sender's half of a post. Every post mails, so there is no gate here
+// (operator, 2026-12-01); only the status page visibility rule applies.
+const pushMaintenanceUpdatePost = async (
+  event: MaintenanceEventRecord,
+  update: MaintenanceUpdateRecord,
+  eventId: string,
+): Promise<void> => {
+  try {
+    const [maintenance, monitors] = await Promise.all([
+      db.getMaintenanceById(event.maintenance_id),
+      db.getMonitorsByMaintenanceId(event.maintenance_id),
+    ]);
+    if (!maintenance || (maintenance.is_global !== "YES" && monitors.length === 0)) return;
+    const monitorNames = monitors.map((m) => `${m.monitor_name}(${m.monitor_impact})`).join(", ");
+    const siteUrl = siteDataToVariables(await GetAllSiteData()).site_url;
+    const detailed = { ...event, title: maintenance.title, description: maintenance.description };
+    await subscriberQueue.push(
+      maintenanceUpdateToVariables(detailed, update.update_text, update.id, monitorNames, siteUrl),
+      { deduplication: { id: `subscriber-maintenance-update-${update.id}` } },
+      { event_id: eventId, org_id: currentOrgId() },
+    );
+  } catch (err) {
+    console.error(`Error sending subscriber notification for maintenance update ${update.id}:`, err);
+  }
+};
+
+export const PostMaintenanceUpdate = async (
+  maintenanceId: number,
+  eventId: number,
+  updateText: string,
+): Promise<MaintenanceUpdateRecord> => {
+  const event = await occurrenceOf(maintenanceId, eventId);
+  const text = updateText.trim();
+  if (text.length === 0) {
+    throw new Error("update_text is required and must be a non-empty string");
+  }
+  const postedAt = GetNowTimestampUTC();
+
+  return await db.withTransaction(async () => {
+    const update = await db.createMaintenanceUpdate({
+      maintenance_id: maintenanceId,
+      maintenance_event_id: eventId,
+      update_text: text,
+      event_status: event.status,
+      posted_at: postedAt,
+    });
+    const { event_id } = await emit({
+      org_id: currentOrgId(),
+      type: "maintenance.update_posted",
+      aggregate_id: update.id,
+      idempotency_key: `maintenance.update_posted:${update.id}`,
+      payload: {
+        maintenance_update_id: update.id,
+        maintenance_event_id: eventId,
+        maintenance_id: maintenanceId,
+        update_text: text,
+        event_status: event.status,
+        posted_at: postedAt,
+      },
+    });
+    // After the commit: a worker picking the job up first would read no update.
+    afterCommit(() => pushMaintenanceUpdatePost(event, update, event_id));
+    return update;
+  });
+};
+
+/** Edits the text. Silent: no event and no mail (KENER-160 question 4). */
+export const EditMaintenanceUpdate = async (
+  maintenanceId: number,
+  eventId: number,
+  updateId: number,
+  updateText: string,
+): Promise<MaintenanceUpdateRecord> => {
+  await occurrenceOf(maintenanceId, eventId);
+  await updateOf(eventId, updateId);
+  const text = updateText.trim();
+  if (text.length === 0) {
+    throw new Error("update_text is required and must be a non-empty string");
+  }
+  await db.updateMaintenanceUpdate(updateId, { update_text: text });
+  return (await db.getMaintenanceUpdateById(updateId))!;
+};
+
+/** Removes a post. Silent, like an edit. */
+export const DeleteMaintenanceUpdate = async (
+  maintenanceId: number,
+  eventId: number,
+  updateId: number,
+): Promise<number> => {
+  await occurrenceOf(maintenanceId, eventId);
+  await updateOf(eventId, updateId);
+  return await db.deleteMaintenanceUpdate(updateId);
 };
 
 // ============ Maintenance Monitors ============
