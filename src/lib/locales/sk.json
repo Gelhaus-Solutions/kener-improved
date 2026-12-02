@@ -1,6 +1,8 @@
 {
   "name": "Slovenčina",
   "mappings": {
+    "%date: %status": "%date: %status",
+    "%date: %status, average latency %latency": "%date: %status, priemerná latencia %latency",
     "%latency %metric latency": "%latency %metric latencia",
     "24 Hours": "24 hodín",
     "30 Days": "30 dní",
@@ -22,6 +24,7 @@
     "Continue": "Pokračovať",
     "Copied": "Skopírované",
     "Current": "Aktuálne",
+    "Daily status": "Denný stav",
     "Dark": "Tmavý",
     "Day": "Deň",
     "Day Uptime": "Denná dostupnosť",

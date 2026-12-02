@@ -1,6 +1,8 @@
 {
   "name": "Japanese",
   "mappings": {
+    "%date: %status": "%date: %status",
+    "%date: %status, average latency %latency": "%date: %status、平均レイテンシ %latency",
     "%latency %metric latency": "%latency %metric レイテンシー",
     "Add": "追加",
     "Affected Monitors (%count)": "影響を受けるモニター (%count)",
@@ -17,6 +19,7 @@
     "Continue": "続く",
     "Copied": "コピーされました",
     "Current": "現在",
+    "Daily status": "日別ステータス",
     "Dark": "暗い",
     "Day": "日",
     "Day Uptime": "一日の稼働時間",

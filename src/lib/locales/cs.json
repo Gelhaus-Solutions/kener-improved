@@ -1,6 +1,8 @@
 {
   "name": "Čeština",
   "mappings": {
+    "%date: %status": "%date: %status",
+    "%date: %status, average latency %latency": "%date: %status, průměrná latence %latency",
     "%latency %metric latency": "%latency %metric latence",
     "24 Hours": "24 hodin",
     "30 Days": "30 dní",
@@ -22,6 +24,7 @@
     "Continue": "Pokračovat",
     "Copied": "Zkopírováno",
     "Current": "Aktuální",
+    "Daily status": "Denní stav",
     "Dark": "Tmavý",
     "Day": "Den",
     "Day Uptime": "Denní dostupnost",

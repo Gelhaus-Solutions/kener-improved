@@ -1,6 +1,8 @@
 {
   "name": "Polski",
   "mappings": {
+    "%date: %status": "%date: %status",
+    "%date: %status, average latency %latency": "%date: %status, średnie opóźnienie %latency",
     "%latency %metric latency": "%latency %metric opóźnienie",
     "Add": "Dodaj",
     "Affected Monitors (%count)": "Monitory, których dotyczy problem (%count)",
@@ -17,6 +19,7 @@
     "Continue": "Kontynuować",
     "Copied": "Skopiowano",
     "Current": "Bieżące",
+    "Daily status": "Stan dzienny",
     "Dark": "Ciemny",
     "Day": "Dzień",
     "Day Uptime": "Dzień sprawności",

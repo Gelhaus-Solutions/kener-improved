@@ -1,6 +1,8 @@
 {
   "name": "Türkçe",
   "mappings": {
+    "%date: %status": "%date: %status",
+    "%date: %status, average latency %latency": "%date: %status, ortalama gecikme %latency",
     "%latency %metric latency": "%latency %metric gecikme",
     "Add": "Ekle",
     "Affected Monitors (%count)": "Etkilenen Monitörler (%count)",
@@ -17,6 +19,7 @@
     "Continue": "Devam et",
     "Copied": "Kopyalandı",
     "Current": "Güncel",
+    "Daily status": "Günlük durum",
     "Dark": "Karanlık",
     "Day": "Gün",
     "Day Uptime": "Gün Çalışma Süresi",

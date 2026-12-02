@@ -1,6 +1,8 @@
 {
   "name": "Dansk",
   "mappings": {
+    "%date: %status": "%date: %status",
+    "%date: %status, average latency %latency": "%date: %status, gennemsnitlig latenstid %latency",
     "%latency %metric latency": "%latency %metric forsinkelse",
     "Add": "Tilføj",
     "Affected Monitors (%count)": "Berørte skærme (%count)",
@@ -17,6 +19,7 @@
     "Continue": "Fortsætte",
     "Copied": "Kopieret",
     "Current": "Aktuel",
+    "Daily status": "Daglig status",
     "Dark": "Mørk",
     "Day": "Dag",
     "Day Uptime": "Dag oppetid",

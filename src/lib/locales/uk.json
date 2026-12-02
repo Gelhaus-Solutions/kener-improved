@@ -2,6 +2,8 @@
   "name": "Українська",
   "code": "uk",
   "mappings": {
+    "%date: %status": "%date: %status",
+    "%date: %status, average latency %latency": "%date: %status, середня затримка %latency",
     "%latency %metric latency": "%latency %metric latency",
     "Add": "Додати",
     "Affected Monitors (%count)": "Затронуті монітори (%count)",
@@ -18,6 +20,7 @@
     "Continue": "Продовжити",
     "Copied": "Скопійовано",
     "Current": "Поточні",
+    "Daily status": "Стан за днями",
     "Dark": "Темна",
     "Day": "День",
     "Day Uptime": "Час роботи за день",

@@ -1,6 +1,8 @@
 {
   "name": "Tiếng Việt",
   "mappings": {
+    "%date: %status": "%date: %status",
+    "%date: %status, average latency %latency": "%date: %status, độ trễ trung bình %latency",
     "%latency %metric latency": "Độ trễ %metric: %latency",
     "Add": "Thêm",
     "Affected Monitors (%count)": "Mục giám sát bị ảnh hưởng (%count)",
@@ -17,6 +19,7 @@
     "Continue": "Tiếp tục",
     "Copied": "Đã sao chép",
     "Current": "Hiện tại",
+    "Daily status": "Trạng thái theo ngày",
     "Dark": "Tối",
     "Day": "Ngày",
     "Day Uptime": "Thời gian hoạt động trong ngày",

@@ -1,6 +1,8 @@
 {
   "name": "繁體中文（香港）",
   "mappings": {
+    "%date: %status": "%date：%status",
+    "%date: %status, average latency %latency": "%date：%status，平均延遲 %latency",
     "%latency %metric latency": "%latency %metric 延遲",
     "Add": "新增",
     "Affected Monitors (%count)": "受影響的監控項 (%count)",
@@ -17,6 +19,7 @@
     "Continue": "繼續",
     "Copied": "已複製",
     "Current": "當前",
+    "Daily status": "每日狀態",
     "Dark": "深色模式",
     "Day": "天",
     "Day Uptime": "今日正常運行時長",

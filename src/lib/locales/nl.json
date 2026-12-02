@@ -1,6 +1,8 @@
 {
   "name": "Nederlands",
   "mappings": {
+    "%date: %status": "%date: %status",
+    "%date: %status, average latency %latency": "%date: %status, gemiddelde latentie %latency",
     "%latency %metric latency": "%latency %metric latentie",
     "Add": "Toevoegen",
     "Affected Monitors (%count)": "Betrokken monitoren (%count)",
@@ -17,6 +19,7 @@
     "Continue": "Doorgaan",
     "Copied": "Gekopieerd",
     "Current": "Huidig",
+    "Daily status": "Dagelijkse status",
     "Dark": "Donker",
     "Day": "Dag",
     "Day Uptime": "Dag uptime",

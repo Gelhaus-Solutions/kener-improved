@@ -1,6 +1,8 @@
 {
   "name": "Norsk Bokmål",
   "mappings": {
+    "%date: %status": "%date: %status",
+    "%date: %status, average latency %latency": "%date: %status, gjennomsnittlig ventetid %latency",
     "%latency %metric latency": "%latency %metric forsinkelse",
     "Add": "Legg til",
     "Affected Monitors (%count)": "Berørte skjermer (%count)",
@@ -17,6 +19,7 @@
     "Continue": "Fortsette",
     "Copied": "Kopiert",
     "Current": "Nåværende",
+    "Daily status": "Daglig status",
     "Dark": "Mørk",
     "Day": "Dag",
     "Day Uptime": "Dag oppetid",
