@@ -234,6 +234,10 @@
                         {
                           "title": "RRULE Patterns",
                           "content": "v4/maintenances/rrule-patterns"
+                        },
+                        {
+                          "title": "Calendar Feed",
+                          "content": "v4/maintenances/calendar"
                         }
                       ]
                     },
