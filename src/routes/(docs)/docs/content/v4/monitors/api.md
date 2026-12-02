@@ -16,17 +16,22 @@ API monitors send HTTP requests and evaluate the response with JavaScript.
 
 | Field                 | Type                                           | Default          | Notes                                                                                                                                                          |
 | :-------------------- | :--------------------------------------------- | :--------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `url`                 | `string`                                       | —                | Required                                                                                                                                                       |
+| `url`                 | `string`                                       | -                | Required                                                                                                                                                       |
 | `method`              | `GET\|POST\|PUT\|PATCH\|DELETE\|HEAD\|OPTIONS` | `GET`            |                                                                                                                                                                |
 | `headers`             | `{ key, value }[]`                             | `[]`             | Optional custom headers                                                                                                                                        |
 | `body`                | `string`                                       | `""`             | Sent for non-GET/HEAD methods                                                                                                                                  |
 | `timeout`             | `number`                                       | `10000`          | Request timeout in ms                                                                                                                                          |
 | `allowSelfSignedCert` | `boolean`                                      | `false`          | Disables TLS verify when true                                                                                                                                  |
-| `proxy`               | `string`                                       | —                | Optional forward proxy, e.g. `http://user:$PROXY_PASS@proxy.internal:3128`; overrides the [environment proxy](/docs/v4/setup/environment-variables#http-proxy) |
+| `proxy`               | `string`                                       | -                | Optional forward proxy, e.g. `http://user:$PROXY_PASS@proxy.internal:3128`; overrides the [environment proxy](/docs/v4/setup/environment-variables#http-proxy) |
+| `http_version`        | `"1.1"\|"2"`                                   | `"1.1"`          | `"2"` forces HTTP/2 (h2c over `http://`). It connects directly: no proxy, and a redirect is returned rather than followed. HTTP/3 is not supported             |
+| `tls_min_version`     | `"TLSv1.2"\|"TLSv1.3"`                         | -                | Lowest TLS version accepted                                                                                                                                    |
+| `tls_max_version`     | `"TLSv1.2"\|"TLSv1.3"`                         | -                | Highest TLS version accepted; set both to pin one                                                                                                              |
+| `client_cert`         | `string`                                       | -                | `$SECRET` reference to a PEM client certificate for mTLS; needs an `https://` URL                                                                              |
+| `client_key`          | `string`                                       | -                | `$SECRET` reference to the certificate's PEM key. A pasted PEM is refused on save                                                                              |
 | `eval`                | `string` (JS function)                         | built-in default | Receives response details                                                                                                                                      |
 
 > [!WARNING]
-> Header, body, URL and proxy values support `$SECRET` env substitution. If the URL (or an `http://` proxy) is unencrypted, the substituted secrets are sent in cleartext — use `https://` unless the endpoint is on a trusted network.
+> Header, body, URL and proxy values support `$SECRET` env substitution. If the URL (or an `http://` proxy) is unencrypted, the substituted secrets are sent in cleartext: use `https://` unless the endpoint is on a trusted network.
 
 ## Default eval behavior {#default-eval}
 

@@ -46,6 +46,14 @@ export interface ApiMonitorTypeData {
    * already doing it, so an upgrade breaks nothing that worked yesterday.
    */
   allowPlaintextSecrets?: boolean;
+  /** KENER-76. "2" forces HTTP/2 (h2c over http://). Unset or "1.1" is HTTP/1.1. */
+  http_version?: "1.1" | "2";
+  /** KENER-76. Both set to the same version pins it. */
+  tls_min_version?: "TLSv1.2" | "TLSv1.3";
+  tls_max_version?: "TLSv1.2" | "TLSv1.3";
+  /** KENER-76. `$SECRET` references to a PEM certificate and key for mTLS. */
+  client_cert?: string;
+  client_key?: string;
 }
 
 export interface DnsMonitorTypeData {
