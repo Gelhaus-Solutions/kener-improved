@@ -350,6 +350,18 @@ DOCKER_HOST=tcp://docker-socket-proxy:2375
 - Kener reads `unix://` and `tcp://` addresses. Set `DOCKER_TLS_VERIFY=1` or `DOCKER_TLS=1` to start on `tls`. Any other value logs one warning and keeps the socket.
 - Only the dashboard form uses it. Saved monitors and monitors created through the API keep the connection they were given.
 
+### KENER_ALLOW_PRIVATE_WEBHOOKS {#kener-allow-private-webhooks}
+
+**Purpose**: Let [event webhooks](/docs/v4/event-webhooks#private-endpoints) and webhook, Discord and Slack [triggers](/docs/v4/alerting/triggers#private-endpoints) send to loopback, link-local and private addresses. Without it, Kener refuses them.
+
+**Default**: unset (refused)
+
+**Example**:
+
+```bash
+KENER_ALLOW_PRIVATE_WEBHOOKS=true
+```
+
 ## Integration Variables {#integration-variables}
 
 For detailed configuration of these integrations, see their dedicated documentation pages.

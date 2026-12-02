@@ -98,7 +98,7 @@ These headers accompany every request: `Kener-Signature`, `Kener-Event-Id`, `Ken
 
 The `Kener-Signature` header looks like `t=1788861599,v1=5f3a…`, where `v1` is `HMAC_SHA256(secret, "<t>.<raw body>")`.
 
-Verify against the **raw request body**, before any JSON parsing — re-serializing changes the bytes and the signature will not match.
+Verify against the **raw request body**, before any JSON parsing: re-serializing changes the bytes and the signature will not match.
 
 **Node.js (Express):**
 
@@ -177,7 +177,7 @@ Respond `2xx` within the endpoint timeout (10s by default). Anything else is a f
 Deliver idempotently: use `id` to discard a duplicate, since a delivery can arrive twice after a crash.
 
 > [!IMPORTANT]
-> After 20 consecutive failures an endpoint is disabled automatically and shown as `DISABLED_AUTO`. Fix the receiver, then set it back to active — this also resets the failure count.
+> After 20 consecutive failures an endpoint is disabled automatically and shown as `DISABLED_AUTO`. Fix the receiver, then set it back to active; this also resets the failure count.
 
 ## Rotating the secret {#rotating-the-secret}
 
@@ -195,7 +195,7 @@ To deliver to an internal receiver, set:
 KENER_ALLOW_PRIVATE_WEBHOOKS=true
 ```
 
-See [environment variables](/docs/v4/setup/environment-variables).
+See [environment variables](/docs/v4/setup/environment-variables#kener-allow-private-webhooks).
 
 ## Troubleshooting {#troubleshooting}
 
@@ -211,4 +211,4 @@ See [environment variables](/docs/v4/setup/environment-variables).
 | `Endpoint secret could not be decrypted` | `KENER_SECRET_KEY` changed. Rotate the endpoint's secret to set a new one.                                                   |
 
 > [!WARNING]
-> Webhook secrets are encrypted with a key derived from `KENER_SECRET_KEY`. Changing that variable makes existing secrets unreadable — as it already does for every API key hash.
+> Webhook secrets are encrypted with a key derived from `KENER_SECRET_KEY`. Changing that variable makes existing secrets unreadable, as it already does for every API key hash.

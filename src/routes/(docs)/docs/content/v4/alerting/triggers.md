@@ -44,6 +44,10 @@ The dashboard shows a stored trigger URL as its origin plus `/********`, for exa
 
 The dashboard shows the body as stored, to every user who can read triggers or alerts. Write a secret in the body as a `$VAR_NAME` reference, never as the raw value.
 
+## Private and internal endpoints {#private-endpoints}
+
+Webhook, Discord and Slack triggers refuse loopback, link-local (including cloud metadata) and private addresses, and do not follow redirects. To send to an internal receiver, set `KENER_ALLOW_PRIVATE_WEBHOOKS=true`. See [event webhooks](/docs/v4/event-webhooks#private-endpoints).
+
 ## Testing triggers {#testing-triggers}
 
 Use the trigger test flow in Manage UI to validate payload, auth, and destination behavior before attaching to production alerts.
