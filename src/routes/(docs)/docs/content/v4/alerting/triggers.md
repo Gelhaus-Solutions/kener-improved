@@ -46,7 +46,7 @@ The dashboard shows the body as stored, to every user who can read triggers or a
 
 ## Private and internal endpoints {#private-endpoints}
 
-Webhook, Discord and Slack triggers refuse loopback, link-local (including cloud metadata) and private addresses, and do not follow redirects. To send to an internal receiver, set `KENER_ALLOW_PRIVATE_WEBHOOKS=true`. See [event webhooks](/docs/v4/event-webhooks#private-endpoints).
+Webhook, Discord and Slack triggers refuse loopback, link-local (including cloud metadata) and private addresses, and do not follow redirects. A refused send is recorded as failed and not retried. To send to an internal receiver, set `KENER_ALLOW_PRIVATE_WEBHOOKS=true`. See [event webhooks](/docs/v4/event-webhooks#private-endpoints).
 
 ## Testing triggers {#testing-triggers}
 
