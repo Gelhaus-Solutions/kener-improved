@@ -214,6 +214,11 @@ export const ORG_ACTION_PERMISSION_MAP: Record<string, string | null> = {
   deleteIncidentTemplate: "incidents.write",
   noteIncidentTemplateUsed: "incidents.write",
 
+  // Email templates (KENER-90, E7). Previewing writes nothing and is a read;
+  // resetting rewrites the template, as an edit does.
+  previewGeneralEmailTemplate: "email_templates.read",
+  resetGeneralEmailTemplate: "email_templates.write",
+
   // Incident backfill (C7). Validation writes nothing and is a read; the import
   // itself creates incidents and rewrites historical uptime, which is as much a
   // write as anything in this codebase.
