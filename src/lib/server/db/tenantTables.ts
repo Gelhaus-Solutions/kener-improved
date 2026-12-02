@@ -72,6 +72,7 @@ export const TENANT_TABLES: ReadonlySet<string> = new Set([
   "rollup_state",
   "rollup_dirty",
   "incident_postmortems",
+  "incident_links",
   "incident_templates",
   "audit_log",
   "event_outbox",
