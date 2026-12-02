@@ -47,9 +47,6 @@
       "name": "Maintenance Events"
     },
     {
-      "name": "Maintenance Updates"
-    },
-    {
       "name": "Images"
     }
   ],
@@ -1571,197 +1568,6 @@
         }
       }
     },
-    "/api/v4/maintenances/{maintenance_id}/events/{event_id}/updates": {
-      "parameters": [
-        {
-          "$ref": "#/components/parameters/MaintenanceId"
-        },
-        {
-          "$ref": "#/components/parameters/EventId"
-        }
-      ],
-      "get": {
-        "tags": ["Maintenance Updates"],
-        "operationId": "listMaintenanceUpdates",
-        "summary": "List an event's updates, oldest first",
-        "responses": {
-          "200": {
-            "description": "Update list",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": ["updates"],
-                  "properties": {
-                    "updates": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/MaintenanceUpdate"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          }
-        }
-      },
-      "post": {
-        "tags": ["Maintenance Updates"],
-        "operationId": "createMaintenanceUpdate",
-        "summary": "Post an update to an event and mail subscribers",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WriteMaintenanceUpdateRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Update posted",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": ["update"],
-                  "properties": {
-                    "update": {
-                      "$ref": "#/components/schemas/MaintenanceUpdate"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          }
-        }
-      }
-    },
-    "/api/v4/maintenances/{maintenance_id}/events/{event_id}/updates/{update_id}": {
-      "parameters": [
-        {
-          "$ref": "#/components/parameters/MaintenanceId"
-        },
-        {
-          "$ref": "#/components/parameters/EventId"
-        },
-        {
-          "$ref": "#/components/parameters/UpdateId"
-        }
-      ],
-      "get": {
-        "tags": ["Maintenance Updates"],
-        "operationId": "getMaintenanceUpdate",
-        "summary": "Get an update",
-        "responses": {
-          "200": {
-            "description": "Update",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": ["update"],
-                  "properties": {
-                    "update": {
-                      "$ref": "#/components/schemas/MaintenanceUpdate"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          }
-        }
-      },
-      "patch": {
-        "tags": ["Maintenance Updates"],
-        "operationId": "updateMaintenanceUpdate",
-        "summary": "Edit an update's text; sends nothing",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WriteMaintenanceUpdateRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Update edited",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": ["update"],
-                  "properties": {
-                    "update": {
-                      "$ref": "#/components/schemas/MaintenanceUpdate"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          }
-        }
-      },
-      "delete": {
-        "tags": ["Maintenance Updates"],
-        "operationId": "deleteMaintenanceUpdate",
-        "summary": "Delete an update; sends nothing",
-        "responses": {
-          "200": {
-            "description": "Update deleted",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          }
-        }
-      }
-    },
     "/api/v4/images": {
       "post": {
         "tags": ["Images"],
@@ -1886,14 +1692,6 @@
       },
       "EventId": {
         "name": "event_id",
-        "in": "path",
-        "required": true,
-        "schema": {
-          "type": "integer"
-        }
-      },
-      "UpdateId": {
-        "name": "update_id",
         "in": "path",
         "required": true,
         "schema": {
@@ -3045,52 +2843,6 @@
           "size": {
             "type": "integer",
             "description": "Stored size in bytes."
-          }
-        }
-      },
-      "MaintenanceUpdate": {
-        "type": "object",
-        "required": ["id", "maintenance_id", "maintenance_event_id", "update_text", "event_status", "posted_at"],
-        "properties": {
-          "id": {
-            "type": "integer"
-          },
-          "maintenance_id": {
-            "type": "integer"
-          },
-          "maintenance_event_id": {
-            "type": "integer"
-          },
-          "update_text": {
-            "type": "string",
-            "description": "Markdown"
-          },
-          "event_status": {
-            "type": "string",
-            "enum": ["SCHEDULED", "READY", "ONGOING", "COMPLETED", "CANCELLED"],
-            "description": "The event's status when the update was posted"
-          },
-          "posted_at": {
-            "type": "integer",
-            "description": "UTC seconds"
-          },
-          "created_at": {
-            "type": "string"
-          },
-          "updated_at": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": true
-      },
-      "WriteMaintenanceUpdateRequest": {
-        "type": "object",
-        "required": ["update_text"],
-        "properties": {
-          "update_text": {
-            "type": "string",
-            "minLength": 1,
-            "description": "Markdown"
           }
         }
       }

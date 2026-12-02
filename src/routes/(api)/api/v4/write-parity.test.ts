@@ -56,8 +56,6 @@ import * as comment from "./incidents/[incident_id]/comments/[comment_id]/+serve
 import * as maintenances from "./maintenances/+server";
 import * as maintenance from "./maintenances/[maintenance_id]/+server";
 import * as maintenanceEvent from "./maintenances/[maintenance_id]/events/[event_id]/+server";
-import * as maintenanceUpdates from "./maintenances/[maintenance_id]/events/[event_id]/updates/+server";
-import * as maintenanceUpdate from "./maintenances/[maintenance_id]/events/[event_id]/updates/[update_id]/+server";
 import * as monitors from "./monitors/+server";
 import * as monitor from "./monitors/[monitor_tag]/+server";
 import * as monitorData from "./monitors/[monitor_tag]/data/+server";
@@ -89,7 +87,6 @@ const COUNTED: Record<string, string | null> = {
   maintenances: "status",
   maintenances_events: "status",
   maintenance_monitors: "monitor_impact",
-  maintenance_updates: "event_status",
   pages: null,
   pages_monitors: null,
   monitors: "status",
@@ -268,13 +265,6 @@ async function seed() {
     { maintenance_id: scheduledMaintenance, monitor_tag: "api", monitor_impact: "MAINTENANCE" },
     { maintenance_id: cancelledMaintenance, monitor_tag: "api", monitor_impact: "MAINTENANCE" },
   ]);
-  const scheduledUpdate = await insert("maintenance_updates", {
-    maintenance_id: scheduledMaintenance,
-    maintenance_event_id: scheduledEvent,
-    update_text: "Starting on time.",
-    event_status: "SCHEDULED",
-    posted_at: FUTURE - 3600,
-  });
 
   await insert("pages", { page_path: "", page_title: "Home", page_header: "Home" });
   const statusPage = await insert("pages", { page_path: "status", page_title: "Status", page_header: "Status" });
@@ -291,7 +281,6 @@ async function seed() {
     scheduledMaintenance,
     cancelledMaintenance,
     scheduledEvent,
-    scheduledUpdate,
     statusPage,
   };
 }
@@ -1113,18 +1102,6 @@ const writeTargets: Record<string, (f: Fixture) => Promise<WriteTarget>> = {
     valid: { start_date_time: FUTURE + 600, end_date_time: FUTURE + 4200 },
     locals: await maintenanceLocals(f.scheduledMaintenance),
     params: { event_id: String(f.scheduledEvent) },
-  }),
-  "POST /api/v4/maintenances/{maintenance_id}/events/{event_id}/updates": async (f) => ({
-    handler: maintenanceUpdates.POST,
-    valid: { update_text: "Halfway through." },
-    locals: await maintenanceLocals(f.scheduledMaintenance),
-    params: { event_id: String(f.scheduledEvent) },
-  }),
-  "PATCH /api/v4/maintenances/{maintenance_id}/events/{event_id}/updates/{update_id}": async (f) => ({
-    handler: maintenanceUpdate.PATCH,
-    valid: { update_text: "Starting ten minutes late." },
-    locals: await maintenanceLocals(f.scheduledMaintenance),
-    params: { event_id: String(f.scheduledEvent), update_id: String(f.scheduledUpdate) },
   }),
   "POST /api/v4/images": async () => ({ handler: images.POST, valid: { base64: logo, mime_type: "image/png" } }),
 };

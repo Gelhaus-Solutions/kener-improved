@@ -412,31 +412,6 @@ export interface DeleteMaintenanceResponse {
   message: string;
 }
 
-// Maintenance Update API types (KENER-160)
-export interface MaintenanceUpdateResponse {
-  id: number;
-  maintenance_id: number;
-  maintenance_event_id: number;
-  update_text: string;
-  /** The occurrence's status when the update was posted */
-  event_status: string;
-  posted_at: number;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface GetMaintenanceUpdatesListResponse {
-  updates: MaintenanceUpdateResponse[];
-}
-
-export interface MaintenanceUpdateItemResponse {
-  update: MaintenanceUpdateResponse;
-}
-
-export interface WriteMaintenanceUpdateRequest {
-  update_text: string;
-}
-
 // Combined Maintenance Event with Maintenance details
 export interface MaintenanceEventDetailResponse {
   maintenance_id: number;
