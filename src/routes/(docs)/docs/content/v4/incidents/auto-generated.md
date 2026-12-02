@@ -10,7 +10,7 @@ Kener can automatically create incidents when alert configurations trigger, prov
 Auto-generated incidents are created by the alerting system when:
 
 1. An alert configuration triggers (failure threshold reached)
-2. The alert is configured with "Create Incident: YES"
+2. The alert is configured with "Create Incident: YES" or "DRAFT"
 3. No active incident already exists for that alert
 
 These incidents are then automatically updated when the alert resolves, providing a complete, automated incident lifecycle.
@@ -95,6 +95,14 @@ When the alert resolves:
 
 - All configured triggers receive RESOLVED notification
 - Status page updated to show resolution
+
+## Draft Incidents {#draft-incidents}
+
+With "Create Incident: DRAFT" the alert opens the incident as a draft. A draft is on the dashboard only: the status page, webhooks and subscribers see nothing of it, and it does not change any monitor's or page's status.
+
+- **Publish** on the incident page makes it public, sends `incident.created` to webhooks and mails subscribers its first update, as it reads then.
+- If the monitor recovers first, the draft is resolved and stays a draft, kept on the dashboard as a record.
+- Editing a draft does not publish it.
 
 ## Incident Title Format {#incident-title}
 

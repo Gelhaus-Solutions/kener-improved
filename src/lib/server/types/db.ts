@@ -666,7 +666,8 @@ export interface IncidentCommentRecord {
 
 // ============ Filter types ============
 export interface IncidentFilter {
-  status?: string;
+  /** One status, or several (KENER-159: the dashboard's open list is OPEN and DRAFT). */
+  status?: string | string[];
   start?: number;
   end?: number;
   state?: string;
@@ -988,6 +989,8 @@ export interface MaintenanceEventsMonitorList {
 export type AlertForType = "STATUS" | "LATENCY" | "UPTIME" | "SLO_BURN_RATE" | "CERT_EXPIRY";
 export type AlertSeverityType = "CRITICAL" | "WARNING";
 export type YesNoType = "YES" | "NO";
+/** KENER-159. What an alert does about an incident: nothing, a draft only the dashboard sees, or a published one. */
+export type CreateIncidentMode = YesNoType | "DRAFT";
 
 export interface MonitorAlertConfigRecord {
   id: number;
@@ -997,7 +1000,7 @@ export interface MonitorAlertConfigRecord {
   failure_threshold: number;
   success_threshold: number;
   alert_description: string | null;
-  create_incident: YesNoType;
+  create_incident: CreateIncidentMode;
   is_active: YesNoType;
   severity: AlertSeverityType;
   /** F1b. Set only when alert_for is SLO_BURN_RATE. */
@@ -1017,7 +1020,7 @@ export interface MonitorAlertConfigInsert {
   failure_threshold: number;
   success_threshold: number;
   alert_description?: string | null;
-  create_incident?: YesNoType;
+  create_incident?: CreateIncidentMode;
   is_active?: YesNoType;
   severity?: AlertSeverityType;
   sla_target_id?: number | null;
@@ -1033,7 +1036,7 @@ export interface MonitorAlertConfigUpdate {
   failure_threshold?: number;
   success_threshold?: number;
   alert_description?: string | null;
-  create_incident?: YesNoType;
+  create_incident?: CreateIncidentMode;
   is_active?: YesNoType;
   severity?: AlertSeverityType;
   sla_target_id?: number | null;
@@ -1093,7 +1096,7 @@ export interface MonitorAlertConfigCreateInput {
   failure_threshold: number;
   success_threshold: number;
   alert_description?: string | null;
-  create_incident?: YesNoType;
+  create_incident?: CreateIncidentMode;
   is_active?: YesNoType;
   severity?: AlertSeverityType;
   trigger_ids?: number[];
@@ -1113,7 +1116,7 @@ export interface MonitorAlertConfigUpdateInput {
   failure_threshold?: number;
   success_threshold?: number;
   alert_description?: string | null;
-  create_incident?: YesNoType;
+  create_incident?: CreateIncidentMode;
   is_active?: YesNoType;
   severity?: AlertSeverityType;
   trigger_ids?: number[];

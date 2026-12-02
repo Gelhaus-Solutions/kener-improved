@@ -108,6 +108,8 @@ async function createNewIncident(
     // to when the outage really began, and doing so must not rewrite when we
     // found out - that gap is exactly what MTTD measures.
     detected_at: startDateTime,
+    // KENER-159. A draft stays on the dashboard until someone publishes it.
+    status: config.create_incident === GC.DRAFT ? GC.DRAFT : undefined,
   };
 
   // Subscriber notification comes from AddIncidentComment (via
@@ -184,6 +186,7 @@ async function createSloIncident(
     incident_source: "ALERT",
     severity: incidentSeverityFromAlertSeverity(config.severity),
     detected_at: startDateTime,
+    status: config.create_incident === GC.DRAFT ? GC.DRAFT : undefined,
   };
 
   const body =
@@ -355,9 +358,7 @@ async function sloBurnVerdict(config: MonitorAlertConfigRecord): Promise<"FIRING
  * Cached per tick is deliberately NOT done: this runs once a day per config, so
  * a handshake is cheap here in a way it never was in `monitorResponseQueue`.
  */
-async function certVerdict(
-  config: MonitorAlertConfigRecord,
-): Promise<{ verdict: CertVerdict; detail: string } | null> {
+async function certVerdict(config: MonitorAlertConfigRecord): Promise<{ verdict: CertVerdict; detail: string } | null> {
   if (!config.monitor_tag) return null;
 
   const monitors = await GetMonitorsParsed({ tag: config.monitor_tag });
@@ -606,7 +607,10 @@ const addWorker = () => {
         return created;
       });
 
-      if (monitor_alerts_configured.create_incident === GC.YES) {
+      if (
+        monitor_alerts_configured.create_incident === GC.YES ||
+        monitor_alerts_configured.create_incident === GC.DRAFT
+      ) {
         const newIncidentNumber =
           monitor_alerts_configured.alert_for === GC.SLO_BURN_RATE
             ? await createSloIncident(

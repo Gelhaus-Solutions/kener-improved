@@ -63,6 +63,8 @@ function validateSeverity(value: string): asserts value is AlertSeverityType {
   }
 }
 
+const VALID_CREATE_INCIDENT: string[] = ["YES", "NO", "DRAFT"];
+
 function validateYesNo(value: string): asserts value is YesNoType {
   if (!VALID_YES_NO.includes(value as YesNoType)) {
     throw new Error(`Invalid value: ${value}. Must be one of: ${VALID_YES_NO.join(", ")}`);
@@ -159,7 +161,9 @@ function validateMonitorAlertConfigInput(data: MonitorAlertConfigCreateInput | M
   }
 
   if ("create_incident" in data && data.create_incident) {
-    validateYesNo(data.create_incident);
+    if (!VALID_CREATE_INCIDENT.includes(data.create_incident)) {
+      throw new Error(`Invalid value: ${data.create_incident}. Must be one of: ${VALID_CREATE_INCIDENT.join(", ")}`);
+    }
   }
 
   if ("is_active" in data && data.is_active) {

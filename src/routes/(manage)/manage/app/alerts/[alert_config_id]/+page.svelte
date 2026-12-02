@@ -28,8 +28,10 @@
     MonitorAlertConfigWithTriggers,
     AlertForType,
     AlertSeverityType,
-    YesNoType
+    YesNoType,
+    CreateIncidentMode
   } from "$lib/server/types/db";
+  import { t } from "$lib/stores/i18n";
   import { resolve } from "$app/paths";
   import clientResolver from "$lib/client/resolver.js";
   import { getAlertText } from "$lib/alerts/alert-text";
@@ -55,7 +57,7 @@
     failure_threshold: 3,
     success_threshold: 1,
     alert_description: "",
-    create_incident: "NO" as YesNoType,
+    create_incident: "NO" as CreateIncidentMode,
     is_active: "YES" as YesNoType,
     severity: "WARNING" as AlertSeverityType,
     trigger_ids: [] as number[],
@@ -117,6 +119,13 @@
     { value: GC.NO, label: GC.NO }
   ];
 
+  // KENER-159. DRAFT opens the incident on the dashboard only, until someone publishes it.
+  const createIncidentOptions = $derived<{ value: CreateIncidentMode; label: string }[]>([
+    { value: GC.YES, label: GC.YES },
+    { value: GC.DRAFT as CreateIncidentMode, label: $t("DRAFT") },
+    { value: GC.NO, label: GC.NO }
+  ]);
+
   // Computed labels
   const alertValueLabel = $derived(getAlertText({ kind: "label", alert_for: form.alert_for }));
   const alertValueHelp = $derived(getAlertText({ kind: "help", alert_for: form.alert_for }));
@@ -152,7 +161,7 @@
       // down. It still cannot, because the impact is OPERATIONAL either way,
       // but defaulting this to NO means the common case never creates an
       // incident for something that is not an outage.
-      form.create_incident = GC.NO as YesNoType;
+      form.create_incident = GC.NO as CreateIncidentMode;
     } else if (newValue === GC.SLO_BURN_RATE) {
       // The classic fast-burn rule, so the standard rule is what somebody gets
       // without having to know the numbers.
@@ -612,13 +621,13 @@
           <Select.Root
             type="single"
             value={form.create_incident}
-            onValueChange={(v) => v && (form.create_incident = v as YesNoType)}
+            onValueChange={(v) => v && (form.create_incident = v as CreateIncidentMode)}
           >
             <Select.Trigger id="create-incident" class="w-full">
-              {form.create_incident}
+              {createIncidentOptions.find((o) => o.value === form.create_incident)?.label ?? form.create_incident}
             </Select.Trigger>
             <Select.Content>
-              {#each yesNoOptions as option}
+              {#each createIncidentOptions as option}
                 <Select.Item value={option.value}>{option.label}</Select.Item>
               {/each}
             </Select.Content>

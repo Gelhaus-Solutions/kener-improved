@@ -152,7 +152,9 @@ export const GetUpcomingMaintenanceEventsForMonitorList = async (
  * Get incident by ID
  */
 export const GetIncidentById = async (id: number): Promise<Omit<IncidentRecord, "incident_source"> | undefined> => {
-  return await db.getIncidentById(id);
+  const incident = await db.getIncidentById(id);
+  // KENER-159. A draft has no public page until it is published.
+  return incident?.status === GC.DRAFT ? undefined : incident;
 };
 
 /**
