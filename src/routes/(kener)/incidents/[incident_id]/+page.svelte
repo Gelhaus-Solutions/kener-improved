@@ -5,6 +5,7 @@
   import CheckCircle2Icon from "@lucide/svelte/icons/check-circle-2";
   import Monitor from "@lucide/svelte/icons/monitor";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
+  import LinkIcon from "@lucide/svelte/icons/link";
   import * as Item from "$lib/components/ui/item/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
@@ -233,6 +234,30 @@
           </div>
         {/if}
       </div>
+
+      {#if data.links.length > 0}
+        <div class="bg-background mt-6 rounded-3xl border">
+          <div class="flex items-center justify-between border-b p-4">
+            <Badge variant="secondary" class="gap-1">
+              <LinkIcon class="h-3 w-3" />
+              {$t("Links")}
+            </Badge>
+          </div>
+          <ul class="flex flex-col gap-2 p-4">
+            {#each data.links as link (link.id)}
+              <li class="min-w-0">
+                <a
+                  href={link.url}
+                  rel="nofollow noreferrer"
+                  class="text-sm font-medium wrap-break-word underline underline-offset-4"
+                >
+                  {link.label}
+                </a>
+              </li>
+            {/each}
+          </ul>
+        </div>
+      {/if}
     </div>
   </div>
 </div>

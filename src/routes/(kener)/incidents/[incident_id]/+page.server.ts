@@ -6,6 +6,7 @@ import {
   GetAffectedMonitorsByIncidentId,
 } from "$lib/server/controllers/dashboardController.js";
 import { GetPublishedPostmortem } from "$lib/server/incidents/postmortem.js";
+import { GetPublicIncidentLinksFor } from "$lib/server/incidents/links.js";
 
 export const load: PageServerLoad = async ({ params, parent }) => {
   const { incident_id } = params;
@@ -30,8 +31,10 @@ export const load: PageServerLoad = async ({ params, parent }) => {
   // two are separate functions rather than one with a flag precisely so that this
   // line cannot accidentally publish a draft somebody is still writing.
   const postmortem = await GetPublishedPostmortem(incidentIdNum);
+  // KENER-79. Published links only; internal ones never leave the dashboard.
+  const links = (await GetPublicIncidentLinksFor([incidentIdNum])).get(incidentIdNum) ?? [];
 
   return {
-    ...{ incident, comments, affectedMonitors, postmortem },
+    ...{ incident, comments, affectedMonitors, postmortem, links },
   };
 };

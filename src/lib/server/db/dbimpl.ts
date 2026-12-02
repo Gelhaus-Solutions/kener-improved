@@ -19,6 +19,7 @@ import { RollupsRepository } from "./repositories/rollups.js";
 import { SlaRepository } from "./repositories/sla.js";
 import { ReportsRepository } from "./repositories/reports.js";
 import { PostmortemsRepository } from "./repositories/postmortems.js";
+import { IncidentLinksRepository } from "./repositories/incidentLinks.js";
 import { IncidentTemplatesRepository } from "./repositories/incidentTemplates.js";
 import { ImagesRepository } from "./repositories/images.js";
 import { PagesRepository } from "./repositories/pages.js";
@@ -68,6 +69,7 @@ class DbImpl {
   private sla!: SlaRepository;
   private reports!: ReportsRepository;
   private postmortems!: PostmortemsRepository;
+  private incidentLinks!: IncidentLinksRepository;
   private incidentTemplates!: IncidentTemplatesRepository;
 
   // ============ Incident templates (C4) ============
@@ -87,6 +89,14 @@ class DbImpl {
   insertPostmortem!: PostmortemsRepository["insertPostmortem"];
   updatePostmortem!: PostmortemsRepository["updatePostmortem"];
   deletePostmortem!: PostmortemsRepository["deletePostmortem"];
+
+  // ============ Incident links (C8) ============
+  getIncidentLinks!: IncidentLinksRepository["getIncidentLinks"];
+  getPublicIncidentLinksFor!: IncidentLinksRepository["getPublicIncidentLinksFor"];
+  getIncidentLinkById!: IncidentLinksRepository["getIncidentLinkById"];
+  insertIncidentLink!: IncidentLinksRepository["insertIncidentLink"];
+  updateIncidentLink!: IncidentLinksRepository["updateIncidentLink"];
+  deleteIncidentLink!: IncidentLinksRepository["deleteIncidentLink"];
 
   // ============ Component dependencies and rollup (C3) ============
   getAllDependencies!: DependenciesRepository["getAllDependencies"];
@@ -754,6 +764,14 @@ class DbImpl {
     this.insertPostmortem = this.postmortems.insertPostmortem.bind(this.postmortems);
     this.updatePostmortem = this.postmortems.updatePostmortem.bind(this.postmortems);
     this.deletePostmortem = this.postmortems.deletePostmortem.bind(this.postmortems);
+
+    this.incidentLinks = new IncidentLinksRepository(this.knex);
+    this.getIncidentLinks = this.incidentLinks.getIncidentLinks.bind(this.incidentLinks);
+    this.getPublicIncidentLinksFor = this.incidentLinks.getPublicIncidentLinksFor.bind(this.incidentLinks);
+    this.getIncidentLinkById = this.incidentLinks.getIncidentLinkById.bind(this.incidentLinks);
+    this.insertIncidentLink = this.incidentLinks.insertIncidentLink.bind(this.incidentLinks);
+    this.updateIncidentLink = this.incidentLinks.updateIncidentLink.bind(this.incidentLinks);
+    this.deleteIncidentLink = this.incidentLinks.deleteIncidentLink.bind(this.incidentLinks);
 
     this.dependencies = new DependenciesRepository(this.knex);
     this.getAllDependencies = this.dependencies.getAllDependencies.bind(this.dependencies);
