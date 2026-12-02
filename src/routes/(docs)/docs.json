@@ -146,6 +146,10 @@
                           "content": "v4/monitors/group"
                         },
                         {
+                          "title": "Upstream Status",
+                          "content": "v4/monitors/upstream-status"
+                        },
+                        {
                           "title": "Sharing Monitors",
                           "content": "v4/sharing"
                         }
