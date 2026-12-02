@@ -53,6 +53,22 @@
 
   const methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 
+  // KENER-76. "any" stands for unset in the pickers.
+  const httpVersions = [
+    { value: "1.1", label: "HTTP/1.1" },
+    { value: "2", label: "HTTP/2" }
+  ];
+  const tlsVersions = [
+    { value: "any", label: "Any" },
+    { value: "TLSv1.2", label: "TLS 1.2" },
+    { value: "TLSv1.3", label: "TLS 1.3" }
+  ];
+  const tlsLabel = (v: string | undefined) => tlsVersions.find((o) => o.value === (v || "any"))?.label;
+  const setTls = (field: "tls_min_version" | "tls_max_version", v: string) => {
+    if (v === "any") delete data[field];
+    else data[field] = v;
+  };
+
   function addHeader() {
     data.headers = [...(data.headers || []), { key: "", value: "" }];
   }
@@ -61,7 +77,7 @@
     data.headers = data.headers?.filter((_: unknown, i: number) => i !== index);
   }
 
-  // Warn when a $SECRET env reference would travel over plain http — either to
+  // Warn when a $SECRET env reference would travel over plain http, either to
   // an http:// target (secrets in url/body/headers) or to an http:// proxy
   // (credentials embedded in the proxy url).
   const secretsOverHttp = $derived(
@@ -78,8 +94,8 @@
       <Input id="api-url" bind:value={data.url} placeholder="https://api.example.com/health" />
       {#if secretsOverHttp}
         <p class="text-xs text-amber-600 dark:text-amber-400">
-          $SECRET values are sent in cleartext — the URL or proxy uses plain http://. Use https:// unless the endpoint
-          is on a trusted network.
+          $SECRET values are sent in cleartext: the URL or proxy uses plain http://. Use https:// unless the endpoint is
+          on a trusted network.
         </p>
       {/if}
     </div>
@@ -149,6 +165,76 @@
     <Switch id="api-self-signed" bind:checked={data.allowSelfSignedCert} />
     <Label for="api-self-signed">Allow Self-Signed Certificates</Label>
   </div>
+
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+    <div class="flex flex-col gap-2">
+      <Label for="api-http-version">HTTP Version</Label>
+      <Select.Root
+        type="single"
+        value={data.http_version || "1.1"}
+        onValueChange={(v) => {
+          if (v === "2") data.http_version = "2";
+          else delete data.http_version;
+        }}
+      >
+        <Select.Trigger id="api-http-version" class="w-full">
+          {data.http_version === "2" ? "HTTP/2" : "HTTP/1.1"}
+        </Select.Trigger>
+        <Select.Content>
+          {#each httpVersions as option (option.value)}
+            <Select.Item value={option.value}>{option.label}</Select.Item>
+          {/each}
+        </Select.Content>
+      </Select.Root>
+    </div>
+    <div class="flex flex-col gap-2">
+      <Label for="api-tls-min">Minimum TLS Version</Label>
+      <Select.Root
+        type="single"
+        value={data.tls_min_version || "any"}
+        onValueChange={(v) => setTls("tls_min_version", v)}
+      >
+        <Select.Trigger id="api-tls-min" class="w-full">{tlsLabel(data.tls_min_version)}</Select.Trigger>
+        <Select.Content>
+          {#each tlsVersions as option (option.value)}
+            <Select.Item value={option.value}>{option.label}</Select.Item>
+          {/each}
+        </Select.Content>
+      </Select.Root>
+    </div>
+    <div class="flex flex-col gap-2">
+      <Label for="api-tls-max">Maximum TLS Version</Label>
+      <Select.Root
+        type="single"
+        value={data.tls_max_version || "any"}
+        onValueChange={(v) => setTls("tls_max_version", v)}
+      >
+        <Select.Trigger id="api-tls-max" class="w-full">{tlsLabel(data.tls_max_version)}</Select.Trigger>
+        <Select.Content>
+          {#each tlsVersions as option (option.value)}
+            <Select.Item value={option.value}>{option.label}</Select.Item>
+          {/each}
+        </Select.Content>
+      </Select.Root>
+    </div>
+  </div>
+  {#if data.http_version === "2"}
+    <p class="text-muted-foreground -mt-2 text-xs">
+      HTTP/2 connects directly: no proxy, and redirects are not followed.
+    </p>
+  {/if}
+
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <div class="flex flex-col gap-2">
+      <Label for="api-client-cert">Client Certificate</Label>
+      <Input id="api-client-cert" bind:value={data.client_cert} placeholder="$CLIENT_CERT" />
+    </div>
+    <div class="flex flex-col gap-2">
+      <Label for="api-client-key">Client Key</Label>
+      <Input id="api-client-key" bind:value={data.client_key} placeholder="$CLIENT_KEY" />
+    </div>
+  </div>
+  <p class="text-muted-foreground -mt-2 text-xs">For mTLS: names of environment variables holding the PEM.</p>
 
   <!-- I6. Shown only when it applies, so it reads as a fact about this monitor
        rather than as standing advice nobody looks at. -->
