@@ -279,6 +279,8 @@ export const ORG_ACTION_PERMISSION_MAP: Record<string, string | null> = {
   // and `mfaPolicy` and `oidcSettings` decide how people log in to all of them.
   getInstanceDefaults: null,
   setInstanceDefault: null,
+  // I5. A subject access export covers every org a person is in.
+  getPersonalData: null,
 
   // Event bus consumers (H8c). The diff is a read of what would have been sent;
   // the mode is the switch that decides whether anything is sent at all.
