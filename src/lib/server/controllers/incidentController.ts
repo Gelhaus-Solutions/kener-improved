@@ -3,9 +3,7 @@ import type {
   MonitorRecordInsert,
   TriggerRecordInsert,
   MonitoringDataInsert,
-  MonitorAlertInsert,
   IncidentFilter,
-  MonitorAlert,
   TriggerFilter,
   UserRecordInsert,
   UserRecord,
@@ -219,7 +217,7 @@ export const GetIncidentsDashboard = async (
   const incidentIds = incidents.map((incident) => incident.id);
   const [monitorRows, autoCreatedIds] = await Promise.all([
     db.getIncidentMonitorsByIncidentIDs(incidentIds),
-    db.alertExistsForIncidents(incidentIds),
+    db.getIncidentIdsWithAlerts(incidentIds),
   ]);
 
   const monitorsByIncidentId = new Map<number, Array<{ monitor_tag: string; monitor_impact: string | null }>>();

@@ -679,6 +679,13 @@ export class MonitorAlertConfigRepository extends BaseRepository {
     return await this.table("monitor_alerts_v2").where({ incident_id: incidentId }).orderBy("id", "desc");
   }
 
+  /** Of `incidentIds`, the ones an alert opened, for the incident list's auto-created badge (Z12). */
+  async getIncidentIdsWithAlerts(incidentIds: number[]): Promise<number[]> {
+    if (incidentIds.length === 0) return [];
+    const rows = await this.table("monitor_alerts_v2").distinct("incident_id").whereIn("incident_id", incidentIds);
+    return rows.map((row: { incident_id: number }) => Number(row.incident_id));
+  }
+
   /**
    * Count monitor alerts v2 with optional filtering
    */
