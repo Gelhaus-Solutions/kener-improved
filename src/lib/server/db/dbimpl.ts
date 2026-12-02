@@ -45,6 +45,14 @@ export type { MonitorFilter, TriggerFilter, IncidentFilter, CountResult } from "
 // Re-export all db types for convenience
 export type * from "../types/db.js";
 
+// I2o. The part of tarn's pool that poolStats reads.
+interface TarnPool {
+  numUsed(): number;
+  numFree(): number;
+  numPendingAcquires(): number;
+  max: number;
+}
+
 /**
  * DbImpl - Main database implementation that composes all domain repositories
  *
@@ -1612,6 +1620,16 @@ class DbImpl {
     } catch {
       return false;
     }
+  }
+
+  /** I2o. Connections per pool by state; the worker pool is listed only when it is a separate pool. */
+  poolStats(): Array<{ pool: string; used: number; free: number; pending: number; max: number }> {
+    const read = (pool: string, knex: KnexType) => {
+      const tarn = (knex as unknown as { client?: { pool?: TarnPool } }).client?.pool;
+      if (!tarn) return [];
+      return [{ pool, used: tarn.numUsed(), free: tarn.numFree(), pending: tarn.numPendingAcquires(), max: tarn.max }];
+    };
+    return [...read("web", this.knex), ...(this.workerKnex === this.knex ? [] : read("worker", this.workerKnex))];
   }
 
   async close(): Promise<void> {

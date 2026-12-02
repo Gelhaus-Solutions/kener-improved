@@ -283,6 +283,18 @@ NO_PROXY=localhost,127.0.0.1,prometheus.lan,.internal
 - An API or Prometheus monitor can set its own **Proxy URL** (for example `http://user:$PROXY_PASS@proxy.internal:3128`, with `$SECRET` substitution), which overrides these variables for that monitor.
 - A monitor error of `Failed to establish tunnel to host:443 via …` means the proxy refused the connection: check the proxy credentials, or add the host to `NO_PROXY`.
 
+### KENER_METRICS_TOKEN {#kener-metrics-token}
+
+**Purpose**: Turns on `/metrics`, Prometheus metrics about the instance, for a scrape that sends `Authorization: Bearer <token>`.
+
+**Default**: unset, and `/metrics` does not exist.
+
+```bash
+KENER_METRICS_TOKEN=$(openssl rand -hex 32)
+```
+
+See [Metrics](/docs/v4/setup/deployment#metrics) for what it serves.
+
 ### KENER_SSE_MAX_CONNECTIONS {#kener-sse-max-connections}
 
 **Purpose**: Cap the number of simultaneous [live update](/docs/v4/live-updates) connections a web process will hold. Public status pages keep one open connection per viewer, so this bounds what that can cost.
