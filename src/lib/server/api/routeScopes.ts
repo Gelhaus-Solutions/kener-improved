@@ -71,6 +71,12 @@ export const ROUTE_SCOPE_MAP: Record<string, MethodScopes> = {
     DELETE: "incidents.write",
   },
   "/(api)/api/v5/incidents/[incident_id]/comments": { GET: "incidents.read", POST: "incidents.write" },
+  // KENER-79. Related links, internal ones included.
+  "/(api)/api/v5/incidents/[incident_id]/links": { GET: "incidents.read", POST: "incidents.write" },
+  "/(api)/api/v5/incidents/[incident_id]/links/[link_id]": {
+    PATCH: "incidents.write",
+    DELETE: "incidents.write",
+  },
   // Postmortems map onto the incident permissions rather than a new pair, the
   // same call `orgPerms.ts` makes for the admin actions: a postmortem is the
   // incident's published account of itself.
