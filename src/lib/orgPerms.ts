@@ -183,6 +183,7 @@ export const ORG_ACTION_PERMISSION_MAP: Record<string, string | null> = {
   acknowledgeIncident: "incidents.write",
   publishIncident: "incidents.write",
   getIncidentMetrics: "incidents.read",
+  getIncidentBlastRadius: "incidents.read",
   // KENER-150. Write, though it only ever fills columns that are NULL: it
   // changes what the incident record says, and the audit trail should name who
   // pressed it.
