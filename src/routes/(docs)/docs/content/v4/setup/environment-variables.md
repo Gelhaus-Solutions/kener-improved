@@ -206,6 +206,24 @@ NODE_ENV=production
 - Controls logging verbosity
 - Enables/disables development-only features
 
+### LOG_LEVEL / LOG_FORMAT {#log-level}
+
+**Purpose**: How much the server logs, and in which shape.
+
+**Values**:
+
+- `LOG_LEVEL`: `debug`, `info`, `warn` or `error`. Default `info`.
+- `LOG_FORMAT`: `json` (one object per line, for a log aggregator) or `pretty`. Default `json` when `NODE_ENV=production`, otherwise `pretty`.
+
+**Example**:
+
+```bash
+LOG_LEVEL=warn
+LOG_FORMAT=json
+```
+
+A JSON line carries `time`, `level`, `msg`, the `request_id` and `org_id` of the request it belongs to, and its own fields. Fields named like secrets (`password`, `token`, `authorization` and the like) are written as `[redacted]`. Parts of the server not yet moved to the structured logger still write plain lines.
+
 ### BODY_SIZE_LIMIT {#body-size-limit}
 
 **Purpose**: Maximum allowed request body size. This is a SvelteKit setting that controls the largest payload the server will accept.
@@ -214,7 +232,7 @@ NODE_ENV=production
 
 **When to Change**: Increase if you need to upload larger images through the admin panel or send larger API payloads.
 
-**Format**: Number followed by unit — `K` (kilobytes), `M` (megabytes), or `Infinity` for no limit.
+**Format**: Number followed by unit: `K` (kilobytes), `M` (megabytes), or `Infinity` for no limit.
 
 **Example**:
 
@@ -242,7 +260,7 @@ NO_PROXY=localhost,127.0.0.1,prometheus.lan,.internal
 **Important**:
 
 - Requires Node.js `>= 24.14`; the Docker image satisfies this.
-- Proxy credentials go in the URL: `http://user:pass@proxy.internal:3128`. Percent-encode any reserved character in the username or password (`#` &rarr; `%23`, `/` &rarr; `%2F`, `?` &rarr; `%3F`, `@` &rarr; `%40`, `:` &rarr; `%3A`); an unencoded one changes where the URL ends. The same applies to a secret substituted into a monitor's **Proxy URL** &mdash; store the value already encoded.
+- Proxy credentials go in the URL: `http://user:pass@proxy.internal:3128`. Percent-encode any reserved character in the username or password (`#` &rarr; `%23`, `/` &rarr; `%2F`, `?` &rarr; `%3F`, `@` &rarr; `%40`, `:` &rarr; `%3A`); an unencoded one changes where the URL ends. The same applies to a secret substituted into a monitor's **Proxy URL**: store the value already encoded.
 - `NO_PROXY` accepts exact hosts, `host:port`, `.suffix`, `*.host`, and IPv4 ranges (`10.0.0.1-10.0.0.255`). CIDR is not supported. Put LAN Prometheus servers and Docker daemons here. Triggers, Resend and OIDC go through `fetch`, whose `NO_PROXY` matcher can differ from the monitors' on unusual entries; stick to hostnames and `.suffix` forms.
 - An API or Prometheus monitor can set its own **Proxy URL** (for example `http://user:$PROXY_PASS@proxy.internal:3128`, with `$SECRET` substitution), which overrides these variables for that monitor.
 - A monitor error of `Failed to establish tunnel to host:443 via …` means the proxy refused the connection: check the proxy credentials, or add the host to `NO_PROXY`.
