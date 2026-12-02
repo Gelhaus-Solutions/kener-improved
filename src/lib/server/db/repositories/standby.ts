@@ -198,6 +198,9 @@ export class StandbyRepository extends BaseRepository {
       incident_postmortems: await this.byIds(knex, "incident_postmortems", "incident_id", incidentIds, (q) =>
         q.where("status", "PUBLISHED"),
       ),
+      incident_links: await this.byIds(knex, "incident_links", "incident_id", incidentIds, (q) =>
+        q.where("is_public", "YES"),
+      ),
       maintenances: await this.byIds(knex, "maintenances", "id", maintenanceIds),
       maintenances_events: events.map(PortableRow),
       maintenance_monitors: await this.byIds(knex, "maintenance_monitors", "maintenance_id", maintenanceIds),

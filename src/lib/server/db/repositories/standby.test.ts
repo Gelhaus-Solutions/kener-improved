@@ -100,6 +100,13 @@ async function schema(db: KnexType, extraIncidentColumn = false): Promise<void> 
     t.integer("incident_id");
     t.string("status");
   });
+  await db.schema.createTable("incident_links", (t) => {
+    t.increments("id");
+    t.integer("org_id");
+    t.integer("incident_id");
+    t.string("url");
+    t.string("is_public");
+  });
   await db.schema.createTable("maintenances", (t) => {
     t.increments("id");
     t.integer("org_id");
@@ -204,6 +211,10 @@ async function seedPrimary(db: KnexType): Promise<void> {
     { org_id: 1, incident_id: 2, status: "PUBLISHED" },
     { org_id: 1, incident_id: 2, status: "DRAFT" },
   ]);
+  await db("incident_links").insert([
+    { org_id: 1, incident_id: 2, url: "https://vendor.example/advisory", is_public: "YES" },
+    { org_id: 1, incident_id: 2, url: "https://tracker.example/OPS-1", is_public: "NO" },
+  ]);
   await db("maintenances").insert([
     { id: 1, org_id: 1, title: "Upcoming" },
     { id: 2, org_id: 1, title: "Long gone" },
@@ -292,7 +303,14 @@ async function applyAll(pages: StandbyExportPage[]) {
 async function dump(db: KnexType) {
   const tables = ["orgs", "pages", "pages_monitors", "monitors", "incidents", "incident_monitors"];
   const out: Record<string, unknown[]> = {};
-  for (const table of [...tables, "incident_postmortems", "maintenances", "maintenances_events", "images"]) {
+  for (const table of [
+    ...tables,
+    "incident_postmortems",
+    "incident_links",
+    "maintenances",
+    "maintenances_events",
+    "images",
+  ]) {
     out[table] = await db(table).select("*").orderBy("id");
   }
   // A mirrored setting gets a fresh id on every pull; only its content is the mirror.
@@ -315,6 +333,7 @@ describe("the primary's export", () => {
     expect(snapshot.incidents!.map((i) => i.title).sort()).toEqual(["Open", "Recent"]);
     expect(snapshot.incident_monitors!.map((r) => r.incident_id)).toEqual([2]);
     expect(snapshot.incident_postmortems!.map((r) => r.status)).toEqual(["PUBLISHED"]);
+    expect(snapshot.incident_links!.map((r) => r.url)).toEqual(["https://vendor.example/advisory"]);
     expect(snapshot.maintenances!.map((m) => m.title)).toEqual(["Upcoming"]);
     expect(snapshot.maintenance_monitors!.map((r) => r.maintenance_id)).toEqual([1]);
     expect(snapshot.rollup_state!.map((r) => r.grain)).toEqual(["1h"]);
@@ -365,6 +384,7 @@ describe("the standby's apply", () => {
       "{}",
     );
     expect(once.incidents).toHaveLength(2);
+    expect(once.incident_links.map((r) => (r as { is_public: string }).is_public)).toEqual(["YES"]);
     expect(once.monitoring_data).toHaveLength(2);
     expect(once.monitor_rollup_1h).toHaveLength(2);
     expect(once.images).toHaveLength(1);
