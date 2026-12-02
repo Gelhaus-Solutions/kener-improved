@@ -202,6 +202,12 @@ export const ORG_ACTION_PERMISSION_MAP: Record<string, string | null> = {
   unpublishPostmortem: "incidents.write",
   deletePostmortem: "incidents.write",
 
+  // Incident links (KENER-79, C8). Same call as postmortems: a link is part of
+  // what the incident says about itself.
+  getIncidentLinks: "incidents.read",
+  saveIncidentLink: "incidents.write",
+  deleteIncidentLink: "incidents.write",
+
   // Incident templates (C4). Same call as postmortems: a template is incident
   // communication written in advance, so it reuses the incident permissions.
   // `applyIncidentTemplate` is a *read* - it renders a preview and writes
