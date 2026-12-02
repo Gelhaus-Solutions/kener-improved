@@ -79,6 +79,9 @@ export const MONITOR_EVENTS = [
   "monitor.resumed",
 ] as const;
 
+/** KENER-73 (B8). Incidents a dependency's own status feed reports. */
+export const UPSTREAM_EVENTS = ["upstream.incident_opened", "upstream.incident_resolved"] as const;
+
 /** Derived page state. Reserved by C2b; nothing emits this yet. */
 export const PAGE_EVENTS = ["page.status_changed"] as const;
 
@@ -134,6 +137,7 @@ export const EVENT_TYPES = [
   ...POSTMORTEM_EVENTS,
   ...MAINTENANCE_EVENTS,
   ...MONITOR_EVENTS,
+  ...UPSTREAM_EVENTS,
   ...PAGE_EVENTS,
   ...PROBE_EVENTS,
   ...ADMIN_EVENTS,
@@ -142,7 +146,15 @@ export const EVENT_TYPES = [
 export type EventType = (typeof EVENT_TYPES)[number];
 
 /** The part before the dot: the kind of thing an event is about. */
-export type EventDomain = "incident" | "postmortem" | "maintenance" | "monitor" | "page" | "probe" | "admin";
+export type EventDomain =
+  | "incident"
+  | "postmortem"
+  | "maintenance"
+  | "monitor"
+  | "upstream"
+  | "page"
+  | "probe"
+  | "admin";
 
 /**
  * What each event is about, for the `aggregate_type` column.
@@ -185,6 +197,8 @@ export const EVENT_AGGREGATE_TYPE: Record<EventType, string> = {
   "monitor.deleted": "monitor",
   "monitor.paused": "monitor",
   "monitor.resumed": "monitor",
+  "upstream.incident_opened": "upstream_incident",
+  "upstream.incident_resolved": "upstream_incident",
   "page.status_changed": "page",
   "probe.connected": "probe",
   "probe.disconnected": "probe",

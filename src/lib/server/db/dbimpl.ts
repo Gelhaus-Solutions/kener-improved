@@ -19,6 +19,7 @@ import { RollupsRepository } from "./repositories/rollups.js";
 import { SlaRepository } from "./repositories/sla.js";
 import { ReportsRepository } from "./repositories/reports.js";
 import { PostmortemsRepository } from "./repositories/postmortems.js";
+import { UpstreamRepository } from "./repositories/upstream.js";
 import { IncidentTemplatesRepository } from "./repositories/incidentTemplates.js";
 import { ImagesRepository } from "./repositories/images.js";
 import { PagesRepository } from "./repositories/pages.js";
@@ -68,6 +69,7 @@ class DbImpl {
   private sla!: SlaRepository;
   private reports!: ReportsRepository;
   private postmortems!: PostmortemsRepository;
+  private upstream!: UpstreamRepository;
   private incidentTemplates!: IncidentTemplatesRepository;
 
   // ============ Incident templates (C4) ============
@@ -87,6 +89,20 @@ class DbImpl {
   insertPostmortem!: PostmortemsRepository["insertPostmortem"];
   updatePostmortem!: PostmortemsRepository["updatePostmortem"];
   deletePostmortem!: PostmortemsRepository["deletePostmortem"];
+
+  // ============ Upstream status (B8) ============
+  getUpstreamProviders!: UpstreamRepository["getUpstreamProviders"];
+  getUpstreamProviderById!: UpstreamRepository["getUpstreamProviderById"];
+  insertUpstreamProvider!: UpstreamRepository["insertUpstreamProvider"];
+  updateUpstreamProvider!: UpstreamRepository["updateUpstreamProvider"];
+  setUpstreamProviderPollState!: UpstreamRepository["setUpstreamProviderPollState"];
+  deleteUpstreamProvider!: UpstreamRepository["deleteUpstreamProvider"];
+  getUpstreamIncidents!: UpstreamRepository["getUpstreamIncidents"];
+  getUpstreamIncidentsOverlapping!: UpstreamRepository["getUpstreamIncidentsOverlapping"];
+  getUpstreamIncidentByExternalId!: UpstreamRepository["getUpstreamIncidentByExternalId"];
+  getUpstreamIncidentById!: UpstreamRepository["getUpstreamIncidentById"];
+  insertUpstreamIncident!: UpstreamRepository["insertUpstreamIncident"];
+  updateUpstreamIncident!: UpstreamRepository["updateUpstreamIncident"];
 
   // ============ Component dependencies and rollup (C3) ============
   getAllDependencies!: DependenciesRepository["getAllDependencies"];
@@ -754,6 +770,20 @@ class DbImpl {
     this.insertPostmortem = this.postmortems.insertPostmortem.bind(this.postmortems);
     this.updatePostmortem = this.postmortems.updatePostmortem.bind(this.postmortems);
     this.deletePostmortem = this.postmortems.deletePostmortem.bind(this.postmortems);
+
+    this.upstream = new UpstreamRepository(this.knex);
+    this.getUpstreamProviders = this.upstream.getUpstreamProviders.bind(this.upstream);
+    this.getUpstreamProviderById = this.upstream.getUpstreamProviderById.bind(this.upstream);
+    this.insertUpstreamProvider = this.upstream.insertUpstreamProvider.bind(this.upstream);
+    this.updateUpstreamProvider = this.upstream.updateUpstreamProvider.bind(this.upstream);
+    this.setUpstreamProviderPollState = this.upstream.setUpstreamProviderPollState.bind(this.upstream);
+    this.deleteUpstreamProvider = this.upstream.deleteUpstreamProvider.bind(this.upstream);
+    this.getUpstreamIncidents = this.upstream.getUpstreamIncidents.bind(this.upstream);
+    this.getUpstreamIncidentsOverlapping = this.upstream.getUpstreamIncidentsOverlapping.bind(this.upstream);
+    this.getUpstreamIncidentByExternalId = this.upstream.getUpstreamIncidentByExternalId.bind(this.upstream);
+    this.getUpstreamIncidentById = this.upstream.getUpstreamIncidentById.bind(this.upstream);
+    this.insertUpstreamIncident = this.upstream.insertUpstreamIncident.bind(this.upstream);
+    this.updateUpstreamIncident = this.upstream.updateUpstreamIncident.bind(this.upstream);
 
     this.dependencies = new DependenciesRepository(this.knex);
     this.getAllDependencies = this.dependencies.getAllDependencies.bind(this.dependencies);

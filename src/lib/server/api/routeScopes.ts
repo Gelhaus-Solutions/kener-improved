@@ -35,6 +35,9 @@ export const ROUTE_SCOPE_MAP: Record<string, MethodScopes> = {
   // it is what decides whether a status page shows green.
   // B4. Read-only, and mapped explicitly because an unmapped route fails closed.
   "/(api)/api/v5/monitors/[monitor_tag]/latency": { GET: "monitors.read" },
+  // KENER-73. Upstream status feeds are monitor configuration.
+  "/(api)/api/v5/upstream-providers": { GET: "monitors.read", POST: "monitors.write" },
+  "/(api)/api/v5/upstream-providers/[provider_id]": { PATCH: "monitors.write", DELETE: "monitors.write" },
   "/(api)/api/v4/monitors/[monitor_tag]/data": { GET: "monitors.read", PATCH: "monitors.write" },
   "/(api)/api/v4/monitors/[monitor_tag]/data/[timestamp]": { GET: "monitors.read", PATCH: "monitors.write" },
 
@@ -71,6 +74,8 @@ export const ROUTE_SCOPE_MAP: Record<string, MethodScopes> = {
     DELETE: "incidents.write",
   },
   "/(api)/api/v5/incidents/[incident_id]/comments": { GET: "incidents.read", POST: "incidents.write" },
+  // KENER-73 (J2). Upstream incidents overlapping this one.
+  "/(api)/api/v5/incidents/[incident_id]/upstream": { GET: "incidents.read" },
   // Postmortems map onto the incident permissions rather than a new pair, the
   // same call `orgPerms.ts` makes for the admin actions: a postmortem is the
   // incident's published account of itself.

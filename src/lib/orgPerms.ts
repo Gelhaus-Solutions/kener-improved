@@ -225,6 +225,13 @@ export const ORG_ACTION_PERMISSION_MAP: Record<string, string | null> = {
   // permissions rather than inventing a pair nobody would think to grant.
   getMonitorDependencies: "monitors.read",
   getDependencyGraph: "monitors.read",
+  // Upstream status feeds (KENER-73, B8): the status of what monitors depend
+  // on is monitor configuration, so the monitor permissions again.
+  getUpstreamProviders: "monitors.read",
+  saveUpstreamProvider: "monitors.write",
+  deleteUpstreamProvider: "monitors.write",
+  // A read about an incident, so the incident permission.
+  getIncidentUpstreamCorrelation: "incidents.read",
 
   // Outbound webhooks (E10). The delivery log is a read; everything that can
   // change where events are sent, or cause a send, is a write.

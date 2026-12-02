@@ -27,6 +27,7 @@ Subscribe to exact types, or to a whole domain with a wildcard such as `incident
 | `maintenance` | `scheduled`, `reminder`, `started`, `completed`, `cancelled`, `updated`, `deleted`                                                                                                           |
 | `monitor`     | `status_changed`, `alert_triggered`, `alert_resolved`, `created`, `updated`, `deleted`, `paused`, `resumed`                                                                                  |
 | `postmortem`  | `drafted`, `updated`, `published`, `unpublished`                                                                                                                                             |
+| `upstream`    | `incident_opened`, `incident_resolved`                                                                                                                                                       |
 
 `incident.resolved` fires alongside `incident.state_changed`. Subscribe to whichever suits you; subscribing to both delivers two events.
 
