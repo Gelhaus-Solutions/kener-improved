@@ -201,6 +201,12 @@ export class StandbyRepository extends BaseRepository {
       maintenances: await this.byIds(knex, "maintenances", "id", maintenanceIds),
       maintenances_events: events.map(PortableRow),
       maintenance_monitors: await this.byIds(knex, "maintenance_monitors", "maintenance_id", maintenanceIds),
+      maintenance_updates: await this.byIds(
+        knex,
+        "maintenance_updates",
+        "maintenance_event_id",
+        events.map((e: Row) => e.id as number),
+      ),
       rollup_state: (
         await knex("rollup_state").select("*").whereIn("grain", MIRRORED_GRAINS).where("region_id", MERGED_REGION)
       ).map(PortableRow),

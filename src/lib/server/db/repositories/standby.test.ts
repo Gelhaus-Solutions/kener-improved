@@ -118,6 +118,12 @@ async function schema(db: KnexType, extraIncidentColumn = false): Promise<void> 
     t.integer("maintenance_id");
     t.string("monitor_tag");
   });
+  await db.schema.createTable("maintenance_updates", (t) => {
+    t.increments("id");
+    t.integer("org_id");
+    t.integer("maintenance_event_id");
+    t.text("update_text");
+  });
   await db.schema.createTable("images", (t) => {
     t.string("id").primary();
     t.integer("org_id");
@@ -216,6 +222,10 @@ async function seedPrimary(db: KnexType): Promise<void> {
     { org_id: 1, maintenance_id: 1, monitor_tag: "api" },
     { org_id: 1, maintenance_id: 2, monitor_tag: "api" },
   ]);
+  await db("maintenance_updates").insert([
+    { org_id: 1, maintenance_event_id: 1, update_text: "On schedule." },
+    { org_id: 1, maintenance_event_id: 2, update_text: "Long gone." },
+  ]);
   await db("images").insert({ id: "logo", org_id: 1, data: "aGVsbG8=", size: 5, updated_at: "2026-11-01 10:00:00" });
   await db("rollup_state").insert([
     { org_id: 1, grain: "1h", region_id: 0, watermark_ts: NOW - 3600, backfill_complete: true, updated_at: NOW },
@@ -292,7 +302,14 @@ async function applyAll(pages: StandbyExportPage[]) {
 async function dump(db: KnexType) {
   const tables = ["orgs", "pages", "pages_monitors", "monitors", "incidents", "incident_monitors"];
   const out: Record<string, unknown[]> = {};
-  for (const table of [...tables, "incident_postmortems", "maintenances", "maintenances_events", "images"]) {
+  for (const table of [
+    ...tables,
+    "incident_postmortems",
+    "maintenances",
+    "maintenances_events",
+    "maintenance_updates",
+    "images",
+  ]) {
     out[table] = await db(table).select("*").orderBy("id");
   }
   // A mirrored setting gets a fresh id on every pull; only its content is the mirror.
@@ -317,6 +334,7 @@ describe("the primary's export", () => {
     expect(snapshot.incident_postmortems!.map((r) => r.status)).toEqual(["PUBLISHED"]);
     expect(snapshot.maintenances!.map((m) => m.title)).toEqual(["Upcoming"]);
     expect(snapshot.maintenance_monitors!.map((r) => r.maintenance_id)).toEqual([1]);
+    expect(snapshot.maintenance_updates!.map((r) => r.update_text)).toEqual(["On schedule."]);
     expect(snapshot.rollup_state!.map((r) => r.grain)).toEqual(["1h"]);
     expect(snapshot.orgs![0].is_default).toBe(1);
     expect(page.delta.monitoring_data.map((r) => r.timestamp)).toEqual([NOW - 120, NOW - 60]);
@@ -365,6 +383,7 @@ describe("the standby's apply", () => {
       "{}",
     );
     expect(once.incidents).toHaveLength(2);
+    expect(once.maintenance_updates).toHaveLength(1);
     expect(once.monitoring_data).toHaveLength(2);
     expect(once.monitor_rollup_1h).toHaveLength(2);
     expect(once.images).toHaveLength(1);
