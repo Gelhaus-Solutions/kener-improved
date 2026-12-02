@@ -74,6 +74,10 @@
                     {
                       "title": "Standby Instance",
                       "content": "v4/setup/standby"
+                    },
+                    {
+                      "title": "Backup and Restore",
+                      "content": "v4/setup/backup-restore"
                     }
                   ]
                 },

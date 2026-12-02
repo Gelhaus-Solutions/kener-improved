@@ -25,7 +25,7 @@ On start Kener runs pending migrations, then the seeds, and only then opens the 
 To go back to an earlier release:
 
 1. Stop the container.
-2. Restore the database backup you took before upgrading.
+2. Restore the database backup you took before upgrading ([Backup and Restore](/docs/v4/setup/backup-restore)).
 3. Start the older image.
 
 If you have no backup, roll the schema back by hand before starting the older image. Each migration knows how to reverse itself:
