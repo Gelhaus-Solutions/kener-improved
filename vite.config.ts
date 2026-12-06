@@ -69,7 +69,7 @@ export default defineConfig(({ mode }) => {
             name: "server",
             environment: "node",
             env: { KENER_SECRET_KEY: "kener-test-secret" },
-            include: ["src/**/*.{test,spec}.{js,ts}"],
+            include: ["src/**/*.{test,spec}.{js,ts}", "probe-worker/**/*.{test,spec}.ts"],
             exclude: [...configDefaults.exclude, "src/**/*.svelte.{test,spec}.{js,ts}"],
           },
         },

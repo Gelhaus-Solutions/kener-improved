@@ -1,0 +1,22 @@
+# The Kener probe fleet Worker (KENER-112). Deploy steps: README.md.
+#
+# No secret lives here. KENER_FLEET_SECRET is set with `wrangler secret put`.
+
+name = "kener-probe-fleet"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[[durable_objects.bindings]]
+name = "REGION_PROBE"
+class_name = "RegionProbe"
+
+# SQLite-backed, the only kind the free plan can create. The object keeps no
+# state; the class is declared this way so the free plan accepts it.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RegionProbe"]
+
+[vars]
+# Checks handed to one Durable Object invocation. The free plan allows 50
+# external subrequests per invocation and every redirect hop is one.
+CHECKS_PER_INVOCATION = "22"
