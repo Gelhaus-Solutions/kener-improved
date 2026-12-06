@@ -28,6 +28,7 @@ For DNS-over-TLS (`transport: "TLS"`), `nameServer` is required.
 | `tlsPort`             | `number`      | `853`   | DoT port when `transport` is `TLS`                 |
 | `tlsServername`       | `string`      | `""`    | TLS SNI hostname for IP-based DoT resolvers        |
 | `allowSelfSignedCert` | `boolean`     | `false` | Disable TLS verification for private DoT resolvers |
+| `validateDnssec`      | `boolean`     | `false` | DOWN unless the resolver validated the DNSSEC chain |
 | `lookupRecord`        | `string`      | `A`     | Required                                           |
 | `matchType`           | `ANY\|ALL`    | `ANY`   | Required                                           |
 | `values`              | `string[]`    | `[]`    | Required (non-empty values)                        |
@@ -51,6 +52,20 @@ Common public resolvers:
 | Quad9    | `9.9.9.9` | `dns.quad9.net`     |
 
 When connecting to an IP address, set `tlsServername` to the provider's hostname if the resolver requires SNI.
+
+## DNSSEC validation {#dnssec-validation}
+
+With `validateDnssec: true` the monitor sends the query with the DO bit set to the configured `nameServer` (`8.8.8.8` when blank, no authoritative walk) and requires the resolver to set the AD bit. Use a validating resolver. The monitor is **DOWN** with one of these reasons:
+
+| Reason       | Meaning                                                                                  |
+| :----------- | :--------------------------------------------------------------------------------------- |
+| bogus        | Validation failed: SERVFAIL that disappears when the query is repeated with CD set       |
+| unvalidated  | Signatures are present but the resolver did not set AD                                   |
+| unsigned     | No signatures returned and no AD: the zone is not signed                                 |
+| SERVFAIL     | The resolver failed for a reason other than validation                                   |
+| truncated    | The response did not fit the transport, so the state is unknown                          |
+
+Expected values are compared only after validation succeeds.
 
 ## Match behavior {#match-behavior}
 
