@@ -333,6 +333,10 @@
                       "content": "v4/guides/custom-js-css-guide"
                     },
                     {
+                      "title": "Import from Statuspage",
+                      "content": "v4/guides/import-from-statuspage"
+                    },
+                    {
                       "title": "Kener vs Other Status Pages",
                       "content": "v4/guides/comparison"
                     }
