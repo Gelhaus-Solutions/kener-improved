@@ -1,3 +1,4 @@
+import { AssertCategoryNotManaged } from "$lib/server/config/managed.js";
 import db from "$lib/server/db/db.js";
 import { ActionError } from "../../types.js";
 import type { ActionDefinition } from "../../types.js";
@@ -21,6 +22,7 @@ export default {
     const name = String(data.name ?? "").trim();
     if (!name) throw new ActionError(400, "A category name is required");
 
+    await AssertCategoryNotManaged(name);
     const cleared = await db.recategoriseMonitors(name, null);
     if (cleared === 0) throw new ActionError(404, `No monitors are in "${name}"`);
     return { success: true, cleared };

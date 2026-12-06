@@ -4,6 +4,7 @@
   import * as Breadcrumb from "$lib/components/ui/breadcrumb/index.js";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import AlertTriangleIcon from "@lucide/svelte/icons/alert-triangle";
+  import FileLockIcon from "@lucide/svelte/icons/file-lock";
   import type { PageProps } from "./$types";
   import type { MonitorRecord } from "$lib/server/types/db.js";
   import type { MonitorType } from "$lib/types/monitor.js";
@@ -123,7 +124,8 @@
           is_hidden: m.is_hidden || "NO",
           confirmation_threshold: m.confirmation_threshold ?? 1,
           monitor_settings_json: m.monitor_settings_json || "",
-          external_url: m.external_url || ""
+          external_url: m.external_url || "",
+          managed_by: m.managed_by ?? null
         };
         // Parse type_data
         if (m.type_data) {
@@ -337,6 +339,14 @@
       </Card.Content>
     </Card.Root>
   {:else}
+    {#if monitor.managed_by === "config"}
+      <Alert.Root>
+        <FileLockIcon class="size-4" />
+        <Alert.Title>Defined in a configuration file</Alert.Title>
+        <Alert.Description>Change the file and apply it. Changes saved here are refused.</Alert.Description>
+      </Alert.Root>
+    {/if}
+
     <!-- Warning Alert if monitor is not on any page -->
     {#if !isNew && monitorPages.length === 0}
       <Alert.Root variant="destructive">

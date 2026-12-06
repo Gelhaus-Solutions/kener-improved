@@ -1,5 +1,6 @@
 import { GetMonitorsParsed } from "$lib/server/controllers/controller.js";
 import { CreateUpdateMonitor } from "$lib/server/controllers/controller.js";
+import { AssertMonitorNotManaged } from "$lib/server/config/managed.js";
 import type { ActionDefinition, LegacyPayload } from "../../types.js";
 
 /**
@@ -12,6 +13,8 @@ export default {
   handler: async (data: LegacyPayload) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let resp: any;
+    // KENER-97: a monitor a configuration file declares is changed there.
+    await AssertMonitorNotManaged(data.tag, data.id);
     resp = await CreateUpdateMonitor(data);
     return resp;
   },

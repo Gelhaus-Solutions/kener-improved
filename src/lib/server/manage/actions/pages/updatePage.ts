@@ -1,5 +1,6 @@
 import { GetPageById } from "$lib/server/controllers/pagesController.js";
 import { UpdatePage } from "$lib/server/controllers/pagesController.js";
+import { AssertPageNotManaged } from "$lib/server/config/managed.js";
 import type { ActionDefinition, LegacyPayload } from "../../types.js";
 
 /**
@@ -13,6 +14,7 @@ export default {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let resp: any;
     const { id, ...updateData } = data;
+    await AssertPageNotManaged(id);
     resp = await UpdatePage(id, updateData);
     return resp;
   },

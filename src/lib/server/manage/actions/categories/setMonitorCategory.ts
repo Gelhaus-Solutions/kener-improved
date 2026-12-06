@@ -1,3 +1,4 @@
+import { AssertMonitorNotManaged } from "$lib/server/config/managed.js";
 import db from "$lib/server/db/db.js";
 import { ActionError } from "../../types.js";
 import type { ActionDefinition } from "../../types.js";
@@ -24,6 +25,7 @@ export default {
     const monitor = await db.getMonitorByTag(tag);
     if (!monitor) throw new ActionError(404, "That monitor does not exist");
 
+    await AssertMonitorNotManaged(tag);
     const category = String(data.category ?? "").trim();
     await db.setMonitorCategory(tag, category.length > 0 ? category : null);
     return { success: true, tag, category: category.length > 0 ? category : null };

@@ -1,4 +1,5 @@
 import { ReorderPageMonitors } from "$lib/server/controllers/pagesController.js";
+import { AssertPageNotManaged } from "$lib/server/config/managed.js";
 import type { ActionDefinition, LegacyPayload } from "../../types.js";
 
 /**
@@ -9,6 +10,7 @@ export default {
   handler: async (data: LegacyPayload) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let resp: any;
+    await AssertPageNotManaged(data.page_id);
     await ReorderPageMonitors(data.page_id, data.monitor_tags);
     resp = { success: true };
     return resp;

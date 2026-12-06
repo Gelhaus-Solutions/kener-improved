@@ -3,6 +3,8 @@
   import { goto } from "$app/navigation";
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Breadcrumb from "$lib/components/ui/breadcrumb/index.js";
+  import * as Alert from "$lib/components/ui/alert/index.js";
+  import FileLockIcon from "@lucide/svelte/icons/file-lock";
   import * as Select from "$lib/components/ui/select/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
@@ -638,6 +640,13 @@
       <Spinner class="size-8" />
     </div>
   {:else}
+    {#if currentPage?.managed_by === "config"}
+      <Alert.Root>
+        <FileLockIcon class="size-4" />
+        <Alert.Title>Defined in a configuration file</Alert.Title>
+        <Alert.Description>Change the file and apply it. Changes saved here are refused.</Alert.Description>
+      </Alert.Root>
+    {/if}
     <!-- Breadcrumb & Header -->
     <div class="flex items-center justify-between">
       <Breadcrumb.Root>
