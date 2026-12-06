@@ -243,4 +243,39 @@ describe("subscriber lifecycle", () => {
     expect(held.subscriberMethods[0]).not.toHaveProperty("secret_encrypted");
     expect(held.deliveries[0]).not.toHaveProperty("request_body");
   });
+
+  it("finds the methods holding a value, for one channel only, ignoring surrounding spaces", async () => {
+    expect((await repo.getSubscriberMethodsByValue("email", "  ada@example.com ")).map((m) => m.id)).toEqual([10]);
+    expect(await repo.getSubscriberMethodsByValue("webhook", "ada@example.com")).toEqual([]);
+    expect(await repo.getSubscriberMethodsByValue("email", "nobody@example.com")).toEqual([]);
+  });
+
+  it("lists the classes a method is actively subscribed to, and only that method's", async () => {
+    await db("subscriber_subscriptions").insert([
+      {
+        subscriber_user_id: 1,
+        subscriber_method_id: 10,
+        scope_type: "ALL",
+        scope_id: "",
+        event_class: "maintenances",
+        status: "ACTIVE",
+      },
+      {
+        subscriber_user_id: 2,
+        subscriber_method_id: 20,
+        scope_type: "ALL",
+        scope_id: "",
+        event_class: "maintenances",
+        status: "INACTIVE",
+      },
+    ]);
+    const classes = await repo.getActiveClassesForMethods([10, 20, 99]);
+    expect([...(classes.get(10) ?? [])].sort()).toEqual(["incidents", "maintenances"]);
+    expect([...(classes.get(20) ?? [])]).toEqual(["incidents"]);
+    expect(classes.has(99)).toBe(false);
+  });
+
+  it("answers an empty map for no methods without querying", async () => {
+    expect((await repo.getActiveClassesForMethods([])).size).toBe(0);
+  });
 });
