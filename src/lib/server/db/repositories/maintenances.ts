@@ -39,6 +39,7 @@ export class MaintenancesRepository extends BaseRepository {
       // whitelist, so a field the caller passes but this object does not name is
       // silently dropped and the row takes the column default instead.
       suppress_alerts: data.suppress_alerts || "YES",
+      reminder_lead_times: data.reminder_lead_times ?? null,
       created_at: this.knexUnscoped.fn.now(),
       updated_at: this.knexUnscoped.fn.now(),
     };
@@ -226,6 +227,7 @@ export class MaintenancesRepository extends BaseRepository {
       start_date_time: data.start_date_time,
       end_date_time: data.end_date_time,
       status: data.status || GC.SCHEDULED,
+      last_reminder_lead: data.last_reminder_lead ?? null,
       created_at: this.knexUnscoped.fn.now(),
       updated_at: this.knexUnscoped.fn.now(),
     };
@@ -442,8 +444,8 @@ export class MaintenancesRepository extends BaseRepository {
   }
 
   /**
-   * Get SCHEDULED maintenance events that are about to start within the next N seconds
-   * These should be marked as READY
+   * Get SCHEDULED maintenance events that start within the next N seconds, with their parent's own
+   * reminder lead times. The caller picks the longest lead anyone can have and decides per event.
    */
   async getScheduledEventsStartingSoon(
     currentTimestamp: number,
@@ -456,7 +458,12 @@ export class MaintenancesRepository extends BaseRepository {
       .andWhere("maintenances.status", GC.ACTIVE)
       .andWhere("maintenances_events.start_date_time", ">", currentTimestamp)
       .andWhere("maintenances_events.start_date_time", "<=", futureTimestamp)
-      .select("maintenances_events.*", "maintenances.title", "maintenances.description");
+      .select(
+        "maintenances_events.*",
+        "maintenances.title",
+        "maintenances.description",
+        "maintenances.reminder_lead_times",
+      );
   }
 
   /**

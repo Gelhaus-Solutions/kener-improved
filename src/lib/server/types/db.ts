@@ -834,6 +834,8 @@ export interface MaintenanceRecord {
   created_at: DbTimestamp;
   updated_at: DbTimestamp;
   is_global: string;
+  /** KENER-82. JSON list of reminder lead times in minutes; null follows the site setting. */
+  reminder_lead_times?: string | null;
 }
 
 export interface MaintenanceRecordInsert {
@@ -847,6 +849,7 @@ export interface MaintenanceRecordInsert {
   duration_seconds: number;
   status?: "ACTIVE" | "INACTIVE";
   is_global?: string;
+  reminder_lead_times?: string | null;
 }
 
 // ============ maintenance_monitors table ============
@@ -903,6 +906,8 @@ export interface MaintenanceEventRecord {
    * retry. See migrations/20260908170000_add_maintenance_event_transition_seq.ts
    */
   transition_seq: number;
+  /** KENER-82. The smallest reminder lead (seconds) this occurrence has been reminded at. */
+  last_reminder_lead?: number | null;
   created_at: DbTimestamp;
   updated_at: DbTimestamp;
 }
@@ -917,6 +922,10 @@ export interface MaintenanceEventRecordDetailed {
   updated_at: DbTimestamp;
   title: string;
   description: string | null;
+  last_reminder_lead?: number | null;
+  transition_seq?: number;
+  /** The parent maintenance's own lead times, when the query joined them. */
+  reminder_lead_times?: string | null;
 }
 
 export interface MaintenanceEventRecordInsert {
@@ -924,6 +933,7 @@ export interface MaintenanceEventRecordInsert {
   start_date_time: number;
   end_date_time: number;
   status?: "SCHEDULED" | "READY" | "ONGOING" | "COMPLETED" | "CANCELLED";
+  last_reminder_lead?: number | null;
 }
 
 // ============ Maintenance Update (KENER-160) ============
