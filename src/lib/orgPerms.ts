@@ -282,7 +282,7 @@ export const ORG_ACTION_PERMISSION_MAP: Record<string, string | null> = {
 
   // The instance `site_data` layer (I3g), on the same gate and for a sharper
   // version of the same reason: these are the defaults every tenant inherits,
-  // and `mfaPolicy` and `oidcSettings` decide how people log in to all of them.
+  // and `mfaPolicy` decides how people log in to all of them.
   getInstanceDefaults: null,
   setInstanceDefault: null,
   // I5. A subject access export covers every org a person is in.

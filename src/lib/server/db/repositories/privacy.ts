@@ -58,6 +58,7 @@ export class PrivacyRepository extends BaseRepository {
         "is_verified",
         "is_owner",
         "auth_provider",
+        "oidc_issuer",
         "oidc_sub",
         "created_at",
         "updated_at",

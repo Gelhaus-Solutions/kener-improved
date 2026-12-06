@@ -1,6 +1,6 @@
 import db from "$lib/server/db/db.js";
 import { siteDataKeys } from "$lib/server/controllers/siteDataKeys.js";
-import { INSTANCE_SCOPED_KEYS } from "$lib/server/controllers/siteDataScope.js";
+import { INSTANCE_SCOPED_KEYS, isOrgOnly } from "$lib/server/controllers/siteDataScope.js";
 import type { ActionDefinition } from "../../types.js";
 
 /**
@@ -11,8 +11,8 @@ import type { ActionDefinition } from "../../types.js";
  * falls back to, so seeing an org's override here would be actively wrong.
  *
  * Superadmin only, for the same reason as the rest of the console: these values
- * are the starting point for every tenant, and `mfaPolicy` or `oidcSettings`
- * decide how people log in to all of them. No per-org permission could be the
+ * are the starting point for every tenant, and `mfaPolicy` decides how people
+ * log in to all of them. No per-org permission could be the
  * right gate, because granting it would hand one tenant's administrator the
  * whole instance.
  */
@@ -26,16 +26,19 @@ export default {
 
     // Driven by the key registry rather than by the rows, so a key that has
     // somehow never been written still appears - as empty, which is the honest
-    // answer and the one an operator can act on.
-    const keys = siteDataKeys.map((entry) => {
-      const row = byKey.get(entry.key);
-      return {
-        key: entry.key,
-        data_type: entry.data_type,
-        value: row?.value ?? null,
-        instance_scoped: INSTANCE_SCOPED_KEYS.has(entry.key),
-      };
-    });
+    // answer and the one an operator can act on. Org-only keys have no instance
+    // value to edit, so they are left out.
+    const keys = siteDataKeys
+      .filter((entry) => !isOrgOnly(entry.key))
+      .map((entry) => {
+        const row = byKey.get(entry.key);
+        return {
+          key: entry.key,
+          data_type: entry.data_type,
+          value: row?.value ?? null,
+          instance_scoped: INSTANCE_SCOPED_KEYS.has(entry.key),
+        };
+      });
 
     return {
       keys,

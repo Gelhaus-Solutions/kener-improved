@@ -1,6 +1,6 @@
 import db from "$lib/server/db/db.js";
 import { siteDataKeys } from "$lib/server/controllers/siteDataKeys.js";
-import { isInstanceScoped } from "$lib/server/controllers/siteDataScope.js";
+import { isInstanceScoped, isOrgOnly } from "$lib/server/controllers/siteDataScope.js";
 import { InvalidateInstanceSiteDataCache } from "$lib/server/cache/siteDataCache.js";
 import { ActionError } from "../../types.js";
 import type { ActionDefinition } from "../../types.js";
@@ -36,6 +36,7 @@ export default {
 
     const entry = siteDataKeys.find((k) => k.key === key);
     if (!entry) throw new ActionError(400, `Unknown setting: ${key}`);
+    if (isOrgOnly(key)) throw new ActionError(400, `${key} is set by each organisation, not for the instance`);
 
     const value = typeof data.value === "string" ? data.value : "";
     if (!entry.isValid(value)) throw new ActionError(400, `That is not a valid value for ${key}`);

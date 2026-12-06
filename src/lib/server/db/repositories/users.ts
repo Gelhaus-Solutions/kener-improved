@@ -76,6 +76,7 @@ export class UsersRepository extends BaseRepository {
     "is_verified",
     "is_owner",
     "auth_provider",
+    "oidc_issuer",
     "oidc_sub",
     "created_at",
     "updated_at",
@@ -141,6 +142,7 @@ export class UsersRepository extends BaseRepository {
       password_hash: data.password_hash,
       is_owner: data.is_owner || "NO",
       auth_provider: data.auth_provider || "local",
+      oidc_issuer: data.oidc_issuer || null,
       oidc_sub: data.oidc_sub || null,
       created_at: this.knexUnscoped.fn.now(),
       updated_at: this.knexUnscoped.fn.now(),
@@ -475,6 +477,7 @@ export class UsersRepository extends BaseRepository {
         "users.is_verified",
         "users.is_owner",
         "users.auth_provider",
+        "users.oidc_issuer",
         "users.oidc_sub",
         "users.created_at",
         "users.updated_at",
@@ -528,10 +531,17 @@ export class UsersRepository extends BaseRepository {
 
   // ============ OIDC ============
 
-  async getUserByOidcSub(oidcSub: string): Promise<UserRecordPublic | undefined> {
+  /**
+   * The account a provider's subject belongs to.
+   *
+   * By issuer and subject together: a `sub` is only unique within the provider
+   * that issued it, and each org brings its own provider, so looking up by `sub`
+   * alone would let one org's provider sign in as another org's user.
+   */
+  async getUserByOidcSubject(issuer: string, oidcSub: string): Promise<UserRecordPublic | undefined> {
     const row = await this.table("users")
       .select(...this.userColumns)
-      .where("oidc_sub", oidcSub)
+      .where({ oidc_issuer: issuer, oidc_sub: oidcSub })
       .first();
     if (!row) return undefined;
     return await this.enrichWithRoleIds(row);

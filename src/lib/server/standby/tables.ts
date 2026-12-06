@@ -1,4 +1,4 @@
-import { INSTANCE_SCOPED_KEYS } from "../controllers/siteDataScope.js";
+import { INSTANCE_SCOPED_KEYS, ORG_ONLY_KEYS } from "../controllers/siteDataScope.js";
 import { ROLLUP_TABLES, type RollupGrain } from "../types/db.js";
 
 /**
@@ -79,8 +79,8 @@ export const SNAPSHOT_TABLES = [
 
 export type SnapshotTable = (typeof SNAPSHOT_TABLES)[number];
 
-/** Instance settings (sign-in, retention, the event bus) the public page never reads. */
-export const EXCLUDED_SITE_DATA_KEYS: string[] = [...INSTANCE_SCOPED_KEYS];
+/** Sign-in, retention and event bus settings, which the public page never reads. */
+export const EXCLUDED_SITE_DATA_KEYS: string[] = [...INSTANCE_SCOPED_KEYS, ...ORG_ONLY_KEYS];
 const SECRET_LIKE_KEY = /secret|password|token|apikey|api_key|smtp/i;
 
 export function IsMirroredSiteDataKey(key: string): boolean {
