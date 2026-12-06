@@ -122,6 +122,11 @@ async function routeForHost(host: string): Promise<HostRoute | null> {
   return hostCache.byHost.get(host.toLowerCase()) ?? null;
 }
 
+/** The org whose `org_domains` or `page_domains` hold `host` (port stripped), or null. */
+export async function orgIdForHost(host: string): Promise<number | null> {
+  return (await routeForHost(host.replace(/:\d+$/, "")))?.orgId ?? null;
+}
+
 export const orgResolveHandle: Handle = async ({ event, resolve }) => {
   let pathname = event.url.pathname;
   if (BASE && pathname.startsWith(BASE)) pathname = pathname.slice(BASE.length) || "/";
