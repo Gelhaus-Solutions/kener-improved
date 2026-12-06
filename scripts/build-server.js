@@ -67,3 +67,17 @@ await esbuild.build({
 });
 
 console.log("Backup command build completed: build/backup.js");
+
+// Fork: the configuration command (docs/v4/setup/config-as-code), `node build/config.js`.
+await esbuild.build({
+  entryPoints: ["scripts/config.ts"],
+  bundle: true,
+  platform: "node",
+  target: "node20",
+  format: "esm",
+  outfile: "build/config.js",
+  external: externalDeps,
+  alias: { $lib: "./src/lib" },
+});
+
+console.log("Configuration command build completed: build/config.js");
