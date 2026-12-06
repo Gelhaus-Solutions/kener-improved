@@ -28,10 +28,50 @@ API monitors send HTTP requests and evaluate the response with JavaScript.
 | `tls_max_version`     | `"TLSv1.2"\|"TLSv1.3"`                         | -                | Highest TLS version accepted; set both to pin one                                                                                                              |
 | `client_cert`         | `string`                                       | -                | `$SECRET` reference to a PEM client certificate for mTLS; needs an `https://` URL                                                                              |
 | `client_key`          | `string`                                       | -                | `$SECRET` reference to the certificate's PEM key. A pasted PEM is refused on save                                                                              |
+| `steps`               | `step[]`                                       | `[]`             | Up to 5 requests that run first; see [Multi-step flows](#multi-step-flows)                                                                                     |
 | `eval`                | `string` (JS function)                         | built-in default | Receives response details                                                                                                                                      |
 
 > [!WARNING]
 > Header, body, URL and proxy values support `$SECRET` env substitution. If the URL (or an `http://` proxy) is unencrypted, the substituted secrets are sent in cleartext: use `https://` unless the endpoint is on a trusted network.
+
+## Multi-step flows {#multi-step-flows}
+
+`steps` run in order before the monitored request, for a check that first signs in or fetches an id. Each step has `name`, `method`, `url`, optional `headers`, `body` and `timeout`, and `extract`: the values to keep.
+
+```json
+{
+    "monitor_type": "API",
+    "type_data": {
+        "url": "https://api.example.com/orders",
+        "method": "GET",
+        "headers": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "steps": [
+            {
+                "name": "login",
+                "method": "POST",
+                "url": "https://auth.example.com/token",
+                "body": "{\"user\": \"probe\", \"password\": \"$PROBE_PASSWORD\"}",
+                "extract": [{ "variable": "token", "from": "json", "path": "access_token" }]
+            }
+        ]
+    }
+}
+```
+
+An extraction reads one value from the step's response:
+
+| `from`   | `path`                                                     |
+| :------- | :--------------------------------------------------------- |
+| `json`   | `access_token`, `data.items[0].id`                         |
+| `header` | A header name, any casing                                  |
+| `regex`  | A pattern: its first group, or the whole match without one |
+| `status` | Not used                                                   |
+
+- `{{name}}` works in the URL, headers and body of every later step and of the monitored request. A `{{...}}` no step defines stays as written.
+- A step that times out, answers outside `2xx` and `3xx`, or lacks a value to extract ends the check as DOWN, with the step named in the error. The monitored request is not sent.
+- The eval and the recorded latency are those of the monitored request.
+- Proxy, TLS, redirect and self-signed settings apply to every request. Values are held for one check and never stored.
+- An extracted value follows the same rule as a `$SECRET`: it is not sent over an unencrypted URL unless the monitor allows secrets over plaintext.
 
 ## Default eval behavior {#default-eval}
 
