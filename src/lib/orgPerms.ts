@@ -122,6 +122,10 @@ export const ORG_ACTION_PERMISSION_MAP: Record<string, string | null> = {
   updateProbeAgent: "probes.write",
   rotateProbeAgentToken: "probes.write",
   deleteProbeAgent: "probes.write",
+  // KENER-112. The fleet Worker is where checks run, so configuring or testing it is a write.
+  setProbeFleet: "probes.write",
+  deleteProbeFleet: "probes.write",
+  testProbeFleet: "probes.write",
   // B1e. The region's rule and a monitor's exception to it replaced the
   // per-agent assign/unassign pair. Both are the same permission: they decide
   // where a check runs, which is what `probes.write` has always meant.

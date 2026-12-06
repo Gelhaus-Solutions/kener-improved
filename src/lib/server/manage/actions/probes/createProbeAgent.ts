@@ -1,5 +1,7 @@
+import { randomBytes } from "node:crypto";
 import db from "$lib/server/db/db.js";
 import { generateProbeToken, hashProbeToken, tokenHintOf } from "$lib/server/probes/auth.js";
+import { LOCATION_HINTS, isLocationHint } from "$lib/server/probes/fleet/wire.js";
 import { normalizeRegionCode } from "$lib/server/db/regions.js";
 import { ActionError } from "../../types.js";
 import type { ActionDefinition } from "../../types.js";
@@ -18,6 +20,11 @@ interface Payload {
    * dead end an operator has no way out of.
    */
   new_region?: { code?: string; name?: string };
+  /**
+   * KENER-112. A Durable Object location hint makes this a fleet region run by
+   * the saved Worker instead of a daemon: no token is issued.
+   */
+  fleet_hint?: string;
 }
 
 /**
@@ -53,6 +60,30 @@ export default {
     }
 
     const weight = parseWeight(data.weight);
+
+    if (data.fleet_hint !== undefined) {
+      const hint = data.fleet_hint;
+      if (!isLocationHint(hint)) {
+        throw new ActionError(400, `fleet_hint must be one of ${LOCATION_HINTS.join(", ")}`);
+      }
+      if (!(await db.getProbeFleetConfig())) {
+        throw new ActionError(409, "Save the fleet Worker before adding a fleet region");
+      }
+      // The Worker runs HTTP checks only, so the agent says so and the plan skips
+      // every other type without a round trip. The hash is a placeholder that no
+      // token can produce, and `authenticateProbe` refuses the transport anyway.
+      const id = await db.createProbeAgent({
+        name,
+        region_id: regionId,
+        weight,
+        token_hash: `fleet:${randomBytes(16).toString("hex")}`,
+        token_hint: null,
+        transport: "FLEET",
+        fleet_hint: hint,
+        capabilities: JSON.stringify(["API"]),
+      });
+      return { id, token: null };
+    }
 
     const token = generateProbeToken();
     const id = await db.createProbeAgent({

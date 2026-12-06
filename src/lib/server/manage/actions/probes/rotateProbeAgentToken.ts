@@ -31,6 +31,8 @@ export default {
     const agent = await db.getProbeAgentById(id);
     if (!agent) throw new ActionError(404, "That probe agent does not exist");
 
+    if (agent.transport === "FLEET") throw new ActionError(400, "A fleet region has no token to rotate");
+
     const token = generateProbeToken();
     await db.updateProbeAgent(id, {
       token_hash: hashProbeToken(token),

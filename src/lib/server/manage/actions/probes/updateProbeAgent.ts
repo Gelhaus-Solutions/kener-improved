@@ -1,6 +1,7 @@
 import db from "$lib/server/db/db.js";
 import { ActionError } from "../../types.js";
 import type { ActionDefinition } from "../../types.js";
+import { dropFleetConnection } from "$lib/server/probes/fleet/connection.js";
 import { parseWeight } from "./createProbeAgent.js";
 
 interface Payload {
@@ -74,6 +75,8 @@ export default {
     if (Object.keys(patch).length === 0) return { updated: 0 };
 
     const updated = await db.updateProbeAgent(id, patch);
+    // A fleet connection caches the row it was built from.
+    if (agent.transport === "FLEET") dropFleetConnection(id);
     return { updated };
   },
 } satisfies ActionDefinition<Payload>;

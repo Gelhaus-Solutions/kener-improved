@@ -1,4 +1,5 @@
 import db from "$lib/server/db/db.js";
+import { dropFleetConnection } from "$lib/server/probes/fleet/connection.js";
 import { ActionError } from "../../types.js";
 import type { ActionDefinition } from "../../types.js";
 
@@ -28,6 +29,7 @@ export default {
     if (!Number.isFinite(id)) throw new ActionError(400, "id is required");
 
     const deleted = await db.deleteProbeAgent(id);
+    dropFleetConnection(id);
     if (deleted === 0) throw new ActionError(404, "That probe agent does not exist");
     return { deleted: true };
   },

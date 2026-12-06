@@ -2,6 +2,7 @@ import db from "$lib/server/db/db.js";
 import GC from "$lib/global-constants.js";
 import { MERGED_REGION_ID } from "$lib/server/db/regions.js";
 import { getConnection } from "$lib/server/probes/registry.js";
+import { LOCATION_HINTS } from "$lib/server/probes/fleet/wire.js";
 import { configuredPort } from "$lib/server/probes/wsServer.js";
 import { GetSiteDataByKey } from "$lib/server/controllers/siteDataController.js";
 import { parseMergeDefaults, MERGE_POLICIES, SOURCE_MODES, LOCAL_REGION_ID } from "$lib/server/probes/merge.js";
@@ -27,7 +28,7 @@ import type { ActionDefinition } from "../../types.js";
 export default {
   action: "getProbeFleet",
   handler: async () => {
-    const [agents, assignments, regions, monitors, mergeRegions, storedPolicy, regionRules, overrides] =
+    const [agents, assignments, regions, monitors, mergeRegions, storedPolicy, regionRules, overrides, fleetConfig] =
       await Promise.all([
         db.getProbeAgents(),
         db.getProbeAssignments(),
@@ -37,6 +38,7 @@ export default {
         GetSiteDataByKey("probeMergePolicy"),
         db.getProbeRegionRules(),
         db.getMonitorRegionOverrides(),
+        db.getProbeFleetConfig(),
       ]);
 
     // After the parallel block: it reads regions and agents, which are already
@@ -80,15 +82,28 @@ export default {
         // B1g. This projection is an allowlist, so a column left out of it
         // reaches the screen as undefined rather than as a missing field.
         weight: agent.weight ?? 1,
+        // KENER-112. A fleet region is reached by Kener over HTTPS, so there is
+        // no token and no socket to be live.
+        transport: agent.transport ?? "WS",
+        fleet_hint: agent.fleet_hint ?? null,
         status: agent.status,
         connection_state: agent.connection_state,
-        live: canSeeConnections ? !!getConnection(agent.id) : null,
+        live: agent.transport === "FLEET" ? null : canSeeConnections ? !!getConnection(agent.id) : null,
         token_hint: agent.token_hint,
         agent_version: agent.agent_version,
         capabilities: parseCapabilities(agent.capabilities),
         last_seen_at: agent.last_seen_at,
       })),
       assignments,
+
+      // KENER-112. The Worker fleet regions run from. The key is never sent, only
+      // the hint of it, so the screen can say a key is stored.
+      fleet: {
+        configured: !!fleetConfig,
+        url: fleetConfig?.url ?? null,
+        secret_hint: fleetConfig?.secret_hint ?? null,
+        location_hints: LOCATION_HINTS,
+      },
 
       // B1e. The region is the unit of configuration now, so the screen is
       // given the rule and the exceptions rather than being left to infer them
