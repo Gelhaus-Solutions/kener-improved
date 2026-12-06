@@ -1,0 +1,104 @@
+{
+  "page": { "id": "pg1abc", "name": "Acme Status", "subdomain": "acmestatus", "url": "https://acmestatus.statuspage.io" },
+  "components": [
+    { "id": "c1", "name": "API", "description": "Public REST API", "group": false, "group_id": "g1", "position": 1, "status": "operational", "showcase": true },
+    { "id": "c2", "name": "Web App", "group": false, "group_id": "g1", "position": 2, "status": "operational", "showcase": true },
+    { "id": "c3", "name": "Billing Portal", "group": false, "group_id": null, "position": 3, "status": "degraded_performance", "showcase": true },
+    { "id": "c4", "name": "Légacy Mail", "group": false, "group_id": "g2", "position": 4, "status": "operational", "only_show_if_degraded": true },
+    { "id": "c5", "name": "Billing Portal", "group": false, "group_id": null, "position": 5, "status": "operational", "showcase": false },
+    { "id": "g1", "name": "Core", "group": true, "position": 1, "components": ["c1", "c2"] },
+    { "id": "g2", "name": "Mail", "group": true, "position": 2, "components": ["c4"] }
+  ],
+  "incidents": [
+    {
+      "id": "i1",
+      "name": "Elevated API errors",
+      "status": "resolved",
+      "impact": "major",
+      "created_at": "2026-03-02T10:00:00.000Z",
+      "started_at": "2026-03-02T10:05:00.000Z",
+      "resolved_at": "2026-03-02T12:00:00.000Z",
+      "postmortem_body": "Root cause was a bad deploy.",
+      "components": [{ "id": "c1", "name": "API", "status": "operational" }],
+      "incident_updates": [
+        { "id": "u4", "status": "resolved", "body": "Fixed.", "created_at": "2026-03-02T12:00:00.000Z", "display_at": "2026-03-02T12:00:00.000Z", "affected_components": [{ "code": "c1", "name": "API", "old_status": "partial_outage", "new_status": "operational" }] },
+        { "id": "u3", "status": "monitoring", "body": "", "created_at": "2026-03-02T11:30:00.000Z", "display_at": "2026-03-02T11:30:00.000Z", "affected_components": [] },
+        { "id": "u2", "status": "identified", "body": "Found the cause.", "created_at": "2026-03-02T10:40:00.000Z", "display_at": "2026-03-02T10:40:00.000Z", "affected_components": [{ "code": "c1", "name": "API", "old_status": "degraded_performance", "new_status": "partial_outage" }] },
+        { "id": "u1", "status": "investigating", "body": "Looking into it.", "created_at": "2026-03-02T09:58:00.000Z", "display_at": "2026-03-02T09:58:00.000Z", "affected_components": [{ "code": "c1", "name": "API", "old_status": "operational", "new_status": "degraded_performance" }] }
+      ]
+    },
+    {
+      "id": "i2",
+      "name": "Slow invoices",
+      "status": "resolved",
+      "impact": "minor",
+      "created_at": "2026-04-10T08:00:00.000Z",
+      "resolved_at": "2026-04-10T09:00:00.000Z",
+      "components": [{ "id": "c3", "name": "Billing Portal", "status": "operational" }],
+      "incident_updates": [
+        { "id": "u6", "status": "resolved", "body": "Back to normal.", "created_at": "2026-04-10T09:00:00.000Z" },
+        { "id": "u5", "status": "investigating", "body": "Invoices are slow.", "created_at": "2026-04-10T08:00:00.000Z" }
+      ]
+    },
+    {
+      "id": "i3",
+      "name": "Database failover",
+      "status": "investigating",
+      "impact": "critical",
+      "created_at": "2026-12-05T10:00:00.000Z",
+      "components": [{ "id": "c1", "name": "API" }],
+      "incident_updates": [{ "id": "u7", "status": "investigating", "body": "Failing over.", "created_at": "2026-12-05T10:00:00.000Z" }]
+    },
+    {
+      "id": "i4",
+      "name": "Long degradation",
+      "status": "resolved",
+      "impact": "minor",
+      "created_at": "2025-01-01T00:00:00.000Z",
+      "resolved_at": "2025-06-01T00:00:00.000Z",
+      "components": [{ "id": "c1" }],
+      "incident_updates": []
+    },
+    {
+      "id": "i5",
+      "name": "Old SMS outage",
+      "status": "resolved",
+      "impact": "major",
+      "created_at": "2026-02-01T10:00:00.000Z",
+      "resolved_at": "2026-02-01T11:00:00.000Z",
+      "components": [{ "id": "gone1", "name": "SMS" }],
+      "incident_updates": [{ "id": "u8", "status": "resolved", "body": "Done.", "created_at": "2026-02-01T11:00:00.000Z" }]
+    },
+    {
+      "id": "m1",
+      "name": "Database upgrade",
+      "status": "completed",
+      "impact": "maintenance",
+      "created_at": "2026-05-01T08:00:00.000Z",
+      "scheduled_for": "2026-05-03T01:00:00.000Z",
+      "scheduled_until": "2026-05-03T03:00:00.000Z",
+      "components": [{ "id": "c1" }, { "id": "c2" }],
+      "incident_updates": [
+        { "id": "mu3", "status": "completed", "body": "Maintenance is complete.", "created_at": "2026-05-03T03:00:00.000Z" },
+        { "id": "mu2", "status": "in_progress", "body": "Maintenance has started.", "created_at": "2026-05-03T01:00:00.000Z" },
+        { "id": "mu1", "status": "scheduled", "body": "We will upgrade the database.", "created_at": "2026-05-01T08:00:00.000Z" }
+      ]
+    },
+    {
+      "id": "m2",
+      "name": "Network window",
+      "status": "scheduled",
+      "impact": "maintenance",
+      "created_at": "2026-12-01T08:00:00.000Z",
+      "scheduled_for": "2026-12-20T01:00:00.000Z",
+      "scheduled_until": "2026-12-20T02:00:00.000Z",
+      "components": [{ "id": "c1" }],
+      "incident_updates": []
+    }
+  ],
+  "subscribers": [
+    { "id": "s1", "email": "a@example.com", "mode": "email" },
+    { "id": "s2", "email": "b@example.com", "mode": "email" },
+    { "id": "s3", "endpoint": "https://hooks.example.com/x", "mode": "webhook" }
+  ]
+}
