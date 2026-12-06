@@ -1,11 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { db, subscriberQueue, row, pending } = vi.hoisted(() => {
+const { db, emit, row } = vi.hoisted(() => {
   const row: Record<string, unknown> = {};
   return {
     row,
-    // Fork: the legacy subscriber mail is deferred past the commit (`afterCommit`).
-    pending: [] as Promise<unknown>[],
     db: {
       withTransaction: vi.fn(async (fn: () => unknown) => fn()),
       getIncidentById: vi.fn(async () => ({ ...row })),
@@ -29,24 +27,28 @@ const { db, subscriberQueue, row, pending } = vi.hoisted(() => {
         return 1;
       }),
       getMonitorsByIncidentId: vi.fn(async () => [{ monitor_tag: "api", monitor_impact: "DOWN" }]),
+      getSubscriberMethodById: vi.fn(async (id: number) => ({ id, method_value: "reader@example.com" })),
     },
-    subscriberQueue: { push: vi.fn() },
+    emit: vi.fn(async (_input: { type: string; payload?: unknown; aggregate_id?: unknown; suppress?: boolean }) => ({
+      event_id: "evt-1",
+    })),
   };
 });
 vi.mock("$lib/server/db/db", () => ({ default: db }));
-vi.mock("$lib/server/queues/subscriberQueue", () => ({ default: subscriberQueue }));
-vi.mock("$lib/server/events/emit", () => ({ emit: vi.fn(async () => ({ event_id: "evt-1" })) }));
+vi.mock("$lib/server/events/emit", () => ({ emit }));
 vi.mock("$lib/server/events/eventContext", () => ({ currentOrgId: () => 1 }));
-vi.mock("$lib/server/db/trxContext", () => ({
-  afterCommit: (fn: () => Promise<unknown>) => {
-    pending.push(fn());
-  },
+vi.mock("$lib/server/queues/emailQueue", () => ({ default: { push: vi.fn() } }));
+vi.mock("$lib/server/controllers/generalTemplateController", () => ({
+  GetGeneralEmailTemplateById: async () => ({ template_html_body: "", template_subject: "", template_text_body: "" }),
 }));
+vi.mock("$lib/server/controllers/userSubscriptionsController", () => ({ ResolveRecipients: async () => [] }));
 vi.mock("$lib/server/controllers/siteDataController", () => ({
   GetAllSiteData: vi.fn(async () => ({ siteURL: "https://status.example.com", siteName: "Example", colors: {} })),
 }));
 
 import { POST } from "./+server";
+import subscribersConsumer from "$lib/server/events/consumers/subscribers";
+import type { OutboxEvent } from "$lib/server/events/types";
 
 const incident = {
   id: 12,
@@ -79,7 +81,6 @@ describe("POST /api/v4/incidents/{incident_id}/comments", () => {
     const response = await post({ comment: "  We found the cause  ", state: "IDENTIFIED", timestamp: 2000 });
 
     expect(response.status, JSON.stringify(await response.clone().json())).toBe(201);
-    await Promise.all(pending.splice(0));
     expect(await response.json()).toEqual({
       comment: {
         id: 99,
@@ -91,14 +92,33 @@ describe("POST /api/v4/incidents/{incident_id}/comments", () => {
         updated_at: expect.any(String),
       },
     });
-    expect(subscriberQueue.push).toHaveBeenCalledOnce();
-    expect(subscriberQueue.push.mock.calls[0][0]).toMatchObject({
+
+    const comments = emit.mock.calls.map(([input]) => input).filter((input) => input.type === "incident.comment_added");
+    expect(comments).toHaveLength(1);
+    expect(comments[0].suppress).toBeFalsy();
+    const event = {
+      event_id: "evt-1",
+      type: comments[0].type,
+      aggregate_id: String(comments[0].aggregate_id),
+      payload: JSON.stringify(comments[0].payload),
+      occurred_at: 2000,
+      suppress: false,
+    } as unknown as OutboxEvent;
+    const result = await subscribersConsumer.deliver(
+      event,
+      { target_type: "subscriber_method", target_id: "1" },
+      {
+        dryRun: true,
+      },
+    );
+    expect(result.ok, String(result.error)).toBe(true);
+    expect(JSON.parse(String(result.request_body)).variables).toMatchObject({
       event_type: "incidents",
       update_state: "IDENTIFIED",
       is_identified: true,
       incident_impact: "DOWN",
+      update_id: "99",
     });
-    expect(subscriberQueue.push.mock.calls[0][1]).toEqual({ deduplication: { id: "subscriber-incidents-99" } });
   });
 
   it("sets the end time when the comment resolves the incident", async () => {
@@ -124,6 +144,6 @@ describe("POST /api/v4/incidents/{incident_id}/comments", () => {
     });
     expect(db.insertIncidentComment).not.toHaveBeenCalled();
     expect(db.updateIncident).not.toHaveBeenCalled();
-    expect(subscriberQueue.push).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 });

@@ -22,7 +22,7 @@ vi.mock("$lib/server/cache/cache", () => ({
   setCache: async () => {},
   deleteCache: async () => {},
 }));
-vi.mock("$lib/server/queues/subscriberQueue", () => ({ default: { push: vi.fn() } }));
+vi.mock("$lib/server/queues/emailQueue", () => ({ default: { push: vi.fn() } }));
 vi.mock("$lib/server/queues/eventRelayQueue", () => ({ nudge: async () => {} }));
 
 import db from "$lib/server/db/db";
@@ -37,7 +37,7 @@ import {
   PostMaintenanceUpdate,
 } from "$lib/server/controllers/maintenanceController";
 import { AdminAddSubscriber } from "$lib/server/controllers/userSubscriptionsController";
-import subscriberQueue from "$lib/server/queues/subscriberQueue";
+import { outboxMailer } from "$lib/server/events/consumers/outboxMailer.testSupport";
 import subscribersConsumer from "$lib/server/events/consumers/subscribers";
 import { serializeAggregate } from "$lib/server/events/serializers/index";
 import { resolveEventScopeSubject } from "$lib/server/events/scope";
@@ -47,14 +47,15 @@ import { seed as seedTemplates } from "../../../../seeds/generate_template";
 
 const migrations = import.meta.glob<Knex.Migration>("/migrations/*.ts", { eager: true });
 const knex = defaultOrgKnex((db as unknown as { knex: Knex }).knex);
+const mailer = outboxMailer(knex);
 const FUTURE = Math.floor(Date.now() / 1000) + 30 * 86400;
 
 let maintenanceId: number;
 let eventId: number;
 
-// CreateMaintenance queues its own "created" mail; only the post's count here.
-const updatePushes = () =>
-  vi.mocked(subscriberQueue.push).mock.calls.filter(([variables]) => String(variables.update_id).includes("_update_"));
+// CreateMaintenance emits its own "created" event; only the post's mail counts here.
+const updateMails = async () =>
+  (await mailer.drain()).filter(({ variables }) => String(variables.update_id).includes("_update_"));
 
 const postedEvents = () => knex("event_outbox").where({ type: "maintenance.update_posted" }).orderBy("id");
 
@@ -94,7 +95,6 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  vi.mocked(subscriberQueue.push).mockClear();
   await knex("event_outbox").del();
   await knex("maintenance_updates").del();
   await knex("maintenances_events").del();
@@ -108,6 +108,7 @@ beforeEach(async () => {
     })
   ).maintenance_id;
   eventId = (await knex("maintenances_events").where({ maintenance_id: maintenanceId }).first()).id;
+  await mailer.skipExisting();
 });
 
 afterAll(async () => {
@@ -139,18 +140,22 @@ describe("PostMaintenanceUpdate", () => {
     });
   });
 
-  it("queues the legacy mail once, keyed on the post", async () => {
+  it("mails subscribers once, keyed on the post", async () => {
     const update = await PostMaintenanceUpdate(maintenanceId, eventId, "Replica is syncing.");
-    await vi.waitFor(() => expect(updatePushes()).toHaveLength(1));
+    const mails = await updateMails();
+    expect(mails).toHaveLength(1);
 
-    const [variables, options] = updatePushes()[0];
+    const { to, variables } = mails[0];
+    expect(to).toBe("ops@example.com");
     expect(variables).toMatchObject({
       update_subject: "Maintenance Update: Database upgrade",
       update_id: `maintenance_${eventId}_update_${update.id}`,
       event_type: "maintenances",
     });
     expect(variables.update_text).toContain("Replica is syncing.");
-    expect(options).toEqual({ deduplication: { id: `subscriber-maintenance-update-${update.id}` } });
+    expect((await knex("event_outbox").where({ type: "maintenance.update_posted" }))[0]).toMatchObject({
+      idempotency_key: `maintenance.update_posted:${update.id}`,
+    });
   });
 
   it("refuses an event of another maintenance and an empty text", async () => {
@@ -175,10 +180,8 @@ describe("maintenance.update_posted on the bus", () => {
     }
   });
 
-  it("renders what the legacy push sends, and the text as posted after an edit", async () => {
+  it("renders the text as posted after an edit", async () => {
     const update = await PostMaintenanceUpdate(maintenanceId, eventId, "Replica is syncing.");
-    await vi.waitFor(() => expect(updatePushes()).toHaveLength(1));
-    const legacy = updatePushes()[0][0];
     await EditMaintenanceUpdate(maintenanceId, eventId, update.id, "Replica synced.");
 
     const event = await outboxEvent();
@@ -187,7 +190,11 @@ describe("maintenance.update_posted on the bus", () => {
 
     expect(result.ok, String(result.error)).toBe(true);
     const job = JSON.parse(String(result.request_body));
-    expect(job.variables).toMatchObject(legacy);
+    expect(job.variables).toMatchObject({
+      update_subject: "Maintenance Update: Database upgrade",
+      update_id: `maintenance_${eventId}_update_${update.id}`,
+      event_type: "maintenances",
+    });
     expect(job.variables.update_text).toContain("Replica is syncing.");
   });
 
@@ -212,7 +219,6 @@ describe("maintenance.update_posted on the bus", () => {
 describe("editing and deleting a post", () => {
   it("is silent", async () => {
     const update = await PostMaintenanceUpdate(maintenanceId, eventId, "Replica is syncing.");
-    await vi.waitFor(() => expect(updatePushes()).toHaveLength(1));
     const outboxBefore = (await knex("event_outbox").count({ n: "*" }))[0];
 
     const edited = await EditMaintenanceUpdate(maintenanceId, eventId, update.id, "Replica synced.");
@@ -221,7 +227,7 @@ describe("editing and deleting a post", () => {
 
     expect(await knex("maintenance_updates").where({ id: update.id })).toHaveLength(0);
     expect((await knex("event_outbox").count({ n: "*" }))[0]).toEqual(outboxBefore);
-    expect(updatePushes()).toHaveLength(1);
+    expect(await updateMails()).toHaveLength(1);
   });
 
   it("refuses a post of another occurrence", async () => {

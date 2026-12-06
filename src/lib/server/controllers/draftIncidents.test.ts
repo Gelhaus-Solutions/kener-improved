@@ -22,7 +22,10 @@ vi.mock("$lib/server/cache/cache", () => ({
   setCache: async () => {},
   deleteCache: async () => {},
 }));
-vi.mock("$lib/server/queues/subscriberQueue", () => ({ default: { push: vi.fn() } }));
+vi.mock("$lib/server/queues/emailQueue", () => ({ default: { push: vi.fn() } }));
+vi.mock("$lib/server/controllers/generalTemplateController", () => ({
+  GetGeneralEmailTemplateById: async () => ({ template_html_body: "", template_subject: "", template_text_body: "" }),
+}));
 vi.mock("$lib/server/queues/eventRelayQueue", () => ({ nudge: async () => {} }));
 
 import db from "$lib/server/db/db";
@@ -40,11 +43,13 @@ import {
 } from "$lib/server/controllers/incidentController";
 import { GetIncidentById } from "$lib/server/controllers/dashboardController";
 import { CreateMonitorAlertConfig } from "$lib/server/controllers/monitorAlertConfigController";
-import subscriberQueue from "$lib/server/queues/subscriberQueue";
+import { AdminAddSubscriber } from "$lib/server/controllers/userSubscriptionsController";
+import { outboxMailer } from "$lib/server/events/consumers/outboxMailer.testSupport";
 import { seed as seedSiteData } from "../../../../seeds/site_data";
 
 const migrations = import.meta.glob<Knex.Migration>("/migrations/*.ts", { eager: true });
 const knex = defaultOrgKnex((db as unknown as { knex: Knex }).knex);
+const mailer = outboxMailer(knex);
 const NOW = Math.floor(Date.now() / 1000);
 const START = NOW - 600;
 
@@ -75,6 +80,7 @@ beforeAll(async () => {
   });
   await knex("site_data").del();
   await seedSiteData(knex);
+  await AdminAddSubscriber("reader@example.com", true, true);
   await knex("monitors").insert({
     tag: "api",
     name: "Public API",
@@ -87,11 +93,11 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  vi.mocked(subscriberQueue.push).mockClear();
   await knex("event_outbox").del();
   await knex("incident_comments").del();
   await knex("incident_monitors").del();
   await knex("incidents").del();
+  await mailer.skipExisting();
 });
 
 afterAll(async () => {
@@ -108,8 +114,7 @@ describe("a draft incident", () => {
     expect(isSuppressed(created)).toBe(true);
     expect(isSuppressed(comment)).toBe(true);
     expect(isSuppressed(impact)).toBe(true);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(subscriberQueue.push).not.toHaveBeenCalled();
+    expect(await mailer.drain()).toEqual([]);
   });
 
   it("is not on the status page and does not change any status", async () => {
@@ -137,7 +142,7 @@ describe("a draft incident", () => {
     const row = await db.getIncidentById(id);
     expect(row).toMatchObject({ status: GC.DRAFT, state: GC.RESOLVED, end_date_time: NOW });
     expect((await events("incident.resolved")).every(isSuppressed)).toBe(true);
-    expect(subscriberQueue.push).not.toHaveBeenCalled();
+    expect(await mailer.drain()).toEqual([]);
   });
 
   it("is not published by an edit, and a published incident cannot become a draft", async () => {
@@ -171,9 +176,9 @@ describe("PublishIncident", () => {
       comment: "Checkout is failing for some customers",
     });
 
-    await vi.waitFor(() => expect(subscriberQueue.push).toHaveBeenCalledTimes(1));
-    const [variables] = vi.mocked(subscriberQueue.push).mock.calls[0];
-    expect(String(variables.update_text)).toContain("Checkout is failing for some customers");
+    const mails = await mailer.drain();
+    expect(mails).toHaveLength(1);
+    expect(String(mails[0].variables.update_text)).toContain("Checkout is failing for some customers");
   });
 
   it("refuses an incident that is not a draft", async () => {

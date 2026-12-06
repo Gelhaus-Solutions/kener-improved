@@ -278,10 +278,10 @@ export async function deliverArtifact(
 /**
  * The `event_deliveries` row for one recipient of one report (F4b).
  *
- * Mirrors `subscriberQueue.createDeliveryRow` down to the status, and for the
- * same reasons. Kept as its own function here rather than shared with that one
- * because the two differ in what identifies a recipient: a subscriber has a
- * method id, and a report recipient is a literal address on the schedule.
+ * Mirrors the delivery row the `subscribers` consumer writes down to the
+ * status, and for the same reasons. A separate function because the two differ
+ * in what identifies a recipient: a subscriber has a method id, and a report
+ * recipient is a literal address on the schedule.
  *
  * **Never throws.** A delivery row is bookkeeping; failing the send because the
  * bookkeeping failed would turn a logging gap into a missing report.

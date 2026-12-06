@@ -5,24 +5,18 @@ import type { EventConsumer, OutboxEvent, DeliveryTarget, DeliveryResult } from 
 // Subscriber email, as far as the delivery log is concerned.
 //
 // **This consumer creates no deliveries of its own.** `targets()` returns an
-// empty list on purpose, so the relay never routes an event here. Subscriber
-// email still flows the way it always has, from `subscriberQueue` into
-// `emailQueue`, and that path writes its own `event_deliveries` rows so a failed
-// email is visible next to a failed webhook.
+// empty list on purpose, so the relay never routes an event here.
 //
-// What this consumer exists for is the other half of that screen: the retry
-// button. A dispatch goes through the consumer registry, so a delivery whose
-// consumer is not registered goes DEAD with "no consumer registered as email".
-// Registering this makes an emailed delivery retryable without the consumer
-// itself owning the primary send path.
+// It exists for the retry button. A dispatch goes through the consumer
+// registry, so a delivery whose consumer is not registered goes DEAD with "no
+// consumer registered as email".
 //
-// **After the P6 cutover this consumer serves history, and it has to stay
-// registered for exactly that reason.** Once `subscribers` is live,
-// `subscriberQueue.push` returns without doing anything, so no new rows are
-// written under this name - but every row written before the flip is still on
-// the delivery log with `email` in its consumer column, and deregistering this
-// would turn each one's retry button into "no consumer registered as email".
-// The rows are the reason, not the code path.
+// **It serves history, and it has to stay registered for exactly that reason.**
+// The old subscriber sender is gone and no new rows are written under this name,
+// but every row written before the cutover is still on the delivery log with
+// `email` in its consumer column, and deregistering this would turn each one's
+// retry button into "no consumer registered as email". The rows are the reason,
+// not the code path.
 
 export const EMAIL_CONSUMER = "email";
 

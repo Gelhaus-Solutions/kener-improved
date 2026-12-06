@@ -46,9 +46,8 @@ export const registeredQueues = (): Queue[] => [...created.values()];
  * the worker - and there is no version of this codebase where all ten stay
  * correct through a sync.
  *
- * A payload that already names an `org_id` keeps it: `subscriberQueue` and the
- * event relay pass one explicitly, and an explicit value is always the more
- * specific intent.
+ * A payload that already names an `org_id` keeps it: the event relay passes one
+ * explicitly, and an explicit value is always the more specific intent.
  *
  * Under `runAcrossOrgs` nothing is stamped, which is what lets the three
  * cross-tenant schedulers enqueue per-org work without inheriting a scope they

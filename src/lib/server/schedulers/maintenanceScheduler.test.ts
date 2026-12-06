@@ -24,7 +24,10 @@ vi.mock("$lib/server/cache/cache", () => ({
   setCache: async () => {},
   deleteCache: async () => {},
 }));
-vi.mock("$lib/server/queues/subscriberQueue", () => ({ default: { push: vi.fn() } }));
+vi.mock("$lib/server/queues/emailQueue", () => ({ default: { push: vi.fn() } }));
+vi.mock("$lib/server/controllers/generalTemplateController", () => ({
+  GetGeneralEmailTemplateById: async () => ({ template_html_body: "", template_subject: "", template_text_body: "" }),
+}));
 vi.mock("$lib/server/queues/alertingQueue", () => ({ default: { push: vi.fn() } }));
 vi.mock("$lib/server/queues/q", () => ({
   default: {
@@ -45,13 +48,15 @@ import {
   UpdateMaintenance,
   UpdateMaintenanceEventStatuses,
 } from "$lib/server/controllers/maintenanceController";
-import subscriberQueue from "$lib/server/queues/subscriberQueue";
+import { AdminAddSubscriber } from "$lib/server/controllers/userSubscriptionsController";
+import { outboxMailer } from "$lib/server/events/consumers/outboxMailer.testSupport";
 import scheduler from "./maintenanceScheduler";
 import { seed as seedSiteData } from "../../../../seeds/site_data";
 
 const migrations = import.meta.glob<Knex.Migration>("/migrations/*.ts", { eager: true });
 // Fork (I3): fixture rows in tenant tables belong to the default org.
 const knex = defaultOrgKnex((db as unknown as { knex: Knex }).knex);
+const mailer = outboxMailer(knex);
 const NEW_YORK = "America/New_York";
 const HOUR = 3600;
 const DAY = 24 * HOUR;
@@ -102,6 +107,7 @@ beforeAll(async () => {
   });
   await knex("site_data").del();
   await seedSiteData(knex);
+  await AdminAddSubscriber("reader@example.com", true, true);
   await scheduler.start();
 });
 
@@ -344,9 +350,9 @@ describe("UpdateMaintenance with a timezone", () => {
 describe("CreateMaintenance", () => {
   const fields = { title: "Patch", start_date_time: seconds("2026-07-10T14:00:00Z"), rrule: "FREQ=DAILY" };
 
-  beforeEach(() => {
+  beforeEach(async () => {
     setClock("2026-07-06T12:00:00Z");
-    vi.mocked(subscriberQueue.push).mockClear();
+    await mailer.skipExisting();
   });
 
   it.each([
@@ -400,10 +406,11 @@ describe("CreateMaintenance", () => {
 
     await CreateMaintenance({ ...fields, duration_seconds: 60, description: "Kernel patches" });
     await hourlyRun("2026-07-06T12:30:00Z");
+    // Drained while the setting is still on: the consumer reads the gates when it delivers.
+    const notifications = (await mailer.drain()).map((mail) => JSON.stringify(mail.variables));
     await knex("site_data").where({ key }).update({ value: row.value });
     await InvalidateSiteDataCache();
 
-    const notifications = vi.mocked(subscriberQueue.push).mock.calls.map((call) => JSON.stringify(call));
     expect(notifications.length).toBeGreaterThan(1);
     expect(notifications.filter((text) => !text.includes("Kernel patches"))).toEqual([]);
   });

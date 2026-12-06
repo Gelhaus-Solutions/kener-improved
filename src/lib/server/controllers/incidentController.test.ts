@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { db, subscriberQueue, pending } = vi.hoisted(() => ({
+const { db, emit } = vi.hoisted(() => ({
   db: {
     withTransaction: vi.fn(async (fn: () => unknown) => fn()),
     getIncidentMonitorsByIncidentID: vi.fn(async () => []),
@@ -12,26 +12,28 @@ const { db, subscriberQueue, pending } = vi.hoisted(() => ({
     createIncident: vi.fn(),
     getMonitorByTag: vi.fn(),
     insertIncidentMonitorWithMerge: vi.fn(),
+    getSubscriberMethodById: vi.fn(async (id: number) => ({ id, method_value: "reader@example.com" })),
   },
-  subscriberQueue: { push: vi.fn() },
-  // Fork: the legacy subscriber mail is deferred past the commit (`afterCommit`).
-  pending: [] as Promise<unknown>[],
+  emit: vi.fn(async (_input: { type: string; payload?: unknown; aggregate_id?: unknown; suppress?: boolean }) => ({
+    event_id: "evt-1",
+  })),
 }));
 vi.mock("../db/db.js", () => ({ default: db }));
-vi.mock("../queues/subscriberQueue.js", () => ({ default: subscriberQueue }));
-vi.mock("../events/emit.js", () => ({ emit: vi.fn(async () => ({ event_id: "evt-1" })) }));
+vi.mock("../events/emit.js", () => ({ emit }));
 vi.mock("../events/eventContext.js", () => ({ currentOrgId: () => 1 }));
-vi.mock("../db/trxContext.js", () => ({
-  afterCommit: (fn: () => Promise<unknown>) => {
-    pending.push(fn());
-  },
-}));
 vi.mock("./siteDataController.js", () => ({
   GetAllSiteData: vi.fn(async () => ({ siteURL: "https://status.example.com", siteName: "Example", colors: {} })),
 }));
+vi.mock("./generalTemplateController.js", () => ({
+  GetGeneralEmailTemplateById: async () => ({ template_html_body: "", template_subject: "", template_text_body: "" }),
+}));
+vi.mock("./userSubscriptionsController.js", () => ({ ResolveRecipients: async () => [] }));
+vi.mock("../queues/emailQueue.js", () => ({ default: { push: vi.fn() } }));
 
 import { AddIncidentComment, CreateNewIncidentWithCommentAndMonitor } from "./incidentController.js";
 import { alertIncidentComponentImpact } from "../incidents/impact.js";
+import subscribersConsumer from "../events/consumers/subscribers.js";
+import type { OutboxEvent } from "../events/types.js";
 
 const incident = {
   id: 12,
@@ -43,10 +45,30 @@ const incident = {
   end_date_time: null,
 };
 
+// What a subscriber is mailed for the comment just posted: the event the controller
+// emitted, rendered by the `subscribers` consumer.
 async function pushedVariables() {
-  await Promise.all(pending.splice(0));
-  expect(subscriberQueue.push).toHaveBeenCalledOnce();
-  return subscriberQueue.push.mock.calls[0][0];
+  const comments = emit.mock.calls.map(([input]) => input).filter((input) => input.type === "incident.comment_added");
+  expect(comments).toHaveLength(1);
+  const [comment] = comments;
+  expect(comment.suppress).toBeFalsy();
+  const event = {
+    event_id: "evt-1",
+    type: comment.type,
+    aggregate_id: String(comment.aggregate_id),
+    payload: JSON.stringify(comment.payload),
+    occurred_at: 2000,
+    suppress: false,
+  } as unknown as OutboxEvent;
+  const result = await subscribersConsumer.deliver(
+    event,
+    { target_type: "subscriber_method", target_id: "1" },
+    {
+      dryRun: true,
+    },
+  );
+  expect(result.ok, String(result.error)).toBe(true);
+  return JSON.parse(String(result.request_body)).variables;
 }
 
 describe("AddIncidentComment: subscriber mail variables", () => {
@@ -96,7 +118,6 @@ describe("AddIncidentComment: subscriber mail variables", () => {
 
   it("still sends the mail, without impact, when the monitors cannot be read", async () => {
     db.getMonitorsByIncidentId.mockRejectedValue(new Error("connection reset"));
-    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
 
     await AddIncidentComment(12, "Looking into it", "INVESTIGATING", 2000);
 
@@ -106,8 +127,6 @@ describe("AddIncidentComment: subscriber mail variables", () => {
       is_down: false,
       is_degraded: false,
     });
-    expect(logged).toHaveBeenCalled();
-    logged.mockRestore();
   });
 
   it("leaves the impact empty for an incident without monitors", async () => {
@@ -130,7 +149,7 @@ describe("AddIncidentComment: subscriber mail variables", () => {
 
     expect(db.insertIncidentComment).not.toHaveBeenCalled();
     expect(db.updateIncident).not.toHaveBeenCalled();
-    expect(subscriberQueue.push).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 

@@ -1,29 +1,21 @@
 import db from "../db/db.js";
-import { addDays, formatDistanceStrict } from "date-fns";
+import { addDays } from "date-fns";
 import { getOccurrences, isValidTimezone } from "../../maintenanceOccurrences.js";
 import type {
   MaintenanceRecord,
   MaintenanceRecordInsert,
   MaintenanceEventRecord,
   MaintenanceEventRecordInsert,
-  MaintenanceEventRecordDetailed,
   MaintenanceMonitorRecord,
   MaintenanceFilter,
   MaintenanceEventFilter,
   MaintenanceUpdateRecord,
 } from "../types/db.js";
 import { GetMinuteStartNowTimestampUTC, GetNowTimestampUTC } from "../tool.js";
-import {
-  maintenanceToVariables,
-  maintenanceUpdateToVariables,
-  siteDataToVariables,
-} from "../notification/notification_utils.js";
 import { GetAllSiteData } from "./controller.js";
-import subscriberQueue from "../queues/subscriberQueue.js";
 import GC from "../../global-constants";
 import seedSiteData from "../db/seedSiteData.js";
 import { emit } from "../events/emit.js";
-import { afterCommit } from "../db/trxContext.js";
 import { currentOrgId } from "../events/eventContext.js";
 import type { EventType } from "$lib/event-taxonomy.js";
 
@@ -49,16 +41,7 @@ import type { EventType } from "$lib/event-taxonomy.js";
  * between updating the status and pushing the notification lost the
  * notification permanently.
  */
-/**
- * Emits one maintenance transition and returns the event id.
- *
- * The id is returned so the subscriber notification that follows can be tied
- * back to the event that caused it. Without that link the maintenance emails
- * write no `event_deliveries` rows at all, and the H8c shadow diff has a
- * rehearsal on one side and nothing on the other, which is unreadable: an empty
- * live side looks identical whether the old path sent nothing or simply never
- * recorded what it sent.
- */
+/** Emits one maintenance transition and returns the event id. */
 async function emitMaintenanceTransition(
   type: EventType,
   event: Pick<MaintenanceEventRecord, "id" | "maintenance_id" | "start_date_time" | "end_date_time" | "status">,
@@ -187,31 +170,6 @@ export function determineEventStatus(
   return "SCHEDULED";
 }
 
-// ============ Helper to create a maintenance event with notification ============
-
-// Subscribers hear only of maintenances a status page shows: global, or with a monitor that is not hidden.
-const pushMaintenanceUpdate = async (
-  event: MaintenanceEventRecordDetailed,
-  statusMessage: string,
-  updateIdSuffix: string,
-  subjectPrefix: string,
-  siteUrl: string,
-  /** The bus event this notification belongs to, so each delivery row points back at it. */
-  eventId: string,
-): Promise<void> => {
-  const [maintenance, monitors] = await Promise.all([
-    db.getMaintenanceById(event.maintenance_id),
-    db.getMonitorsByMaintenanceId(event.maintenance_id),
-  ]);
-  if (maintenance?.is_global !== "YES" && monitors.length === 0) return;
-  const monitorNames = monitors.map((m) => `${m.monitor_name}(${m.monitor_impact})`).join(", ");
-  await subscriberQueue.push(
-    maintenanceToVariables(event, monitorNames, statusMessage, updateIdSuffix, subjectPrefix, siteUrl),
-    undefined,
-    { event_id: eventId, org_id: currentOrgId() },
-  );
-};
-
 export const CreateMaintenanceEventWithNotification = async (
   maintenance_id: number,
   start_date_time: number,
@@ -224,7 +182,7 @@ export const CreateMaintenanceEventWithNotification = async (
     siteData.globalMaintenanceNotificationSettings || seedSiteData.globalMaintenanceNotificationSettings;
   const reminderBufferSeconds = notificationSettings.reminder_buffer_hours * 3600;
 
-  const { event, eventId } = await db.withTransaction(async () => {
+  return await db.withTransaction(async () => {
     const created = await db.createMaintenanceEvent({
       maintenance_id,
       start_date_time,
@@ -240,39 +198,9 @@ export const CreateMaintenanceEventWithNotification = async (
     // one would match only as long as every caller happened to pass the parent's
     // values. Putting them on the event makes the rehearsal reproduce what was
     // actually rendered instead of what usually equals it.
-    const id = await emitMaintenanceTransition("maintenance.scheduled", created, 0, { title, description });
-    return { event: created, eventId: id };
+    await emitMaintenanceTransition("maintenance.scheduled", created, 0, { title, description });
+    return created;
   });
-
-  try {
-    if (notificationSettings.event_types.created) {
-      const siteVars = siteDataToVariables(siteData);
-      const siteUrl = siteVars.site_url;
-      const eventDetailed: MaintenanceEventRecordDetailed = {
-        id: event.id,
-        maintenance_id,
-        start_date_time,
-        end_date_time,
-        status: event.status as MaintenanceEventRecordDetailed["status"],
-        created_at: new Date(),
-        updated_at: new Date(),
-        title,
-        description,
-      };
-      await pushMaintenanceUpdate(
-        eventDetailed,
-        "**has been created**",
-        "created",
-        "Maintenance Created",
-        siteUrl,
-        eventId,
-      );
-    }
-  } catch (err) {
-    console.error(`Error sending created notification for maintenance event ${event.id}:`, err);
-  }
-
-  return event;
 };
 
 // ============ Helper to generate upcoming events from RRULE ============
@@ -494,37 +422,21 @@ const rescheduleEvent = async (
   const title = maintenance.title;
   const description = maintenance.description || null;
 
-  const { moved, eventId } = await db.withTransaction(async () => {
+  await db.withTransaction(async () => {
     // Writing the status bumps transition_seq, which gives this move its own idempotency key
     await db.updateMaintenanceEvent(event.id, { start_date_time: start, end_date_time: end, status });
     const row = await db.getMaintenanceEventById(event.id);
     if (!row) {
       throw new Error(`Maintenance event with id ${event.id} does not exist`);
     }
-    const id = await emitMaintenanceTransition("maintenance.scheduled", row, row.transition_seq, {
+    await emitMaintenanceTransition("maintenance.scheduled", row, row.transition_seq, {
       title,
       description,
       rescheduled: true,
       previous_start_date_time: event.start_date_time,
       previous_end_date_time: event.end_date_time,
     });
-    return { moved: row, eventId: id };
   });
-
-  try {
-    if (notificationSettings.event_types.created) {
-      await pushMaintenanceUpdate(
-        { ...moved, title, description },
-        "**has been rescheduled**",
-        "rescheduled",
-        "Maintenance Rescheduled",
-        siteDataToVariables(siteData).site_url,
-        eventId,
-      );
-    }
-  } catch (err) {
-    console.error(`Error sending rescheduled notification for maintenance event ${event.id}:`, err);
-  }
 };
 
 const replaceUpcomingEvents = async (maintenance: MaintenanceRecord, isOneTime: boolean): Promise<void> => {
@@ -742,7 +654,7 @@ export const UpdateMaintenanceEventStatus = async (id: number, status: string): 
   // The status write and the event are one transaction: before the outbox, a
   // crash between updating the status and pushing the notification lost the
   // notification with no trace. Now either both land or neither does.
-  const { updated, eventId } = await db.withTransaction(async () => {
+  return await db.withTransaction(async () => {
     if (existing.status === GC.ONGOING) {
       // Ended now, but never before its first minute nor after its planned end
       const endDateTime = Math.min(
@@ -759,42 +671,14 @@ export const UpdateMaintenanceEventStatus = async (id: number, status: string): 
       throw new Error(`Maintenance event with id ${id} does not exist`);
     }
 
-    const id2 = await emitMaintenanceTransition(
+    await emitMaintenanceTransition(
       targetStatus === GC.COMPLETED ? "maintenance.completed" : "maintenance.cancelled",
       row,
       row.transition_seq,
       { previous_status: existing.status },
     );
-    return { updated: row, eventId: id2 };
+    return row;
   });
-
-  try {
-    const siteData = await GetAllSiteData();
-    const notificationSettings =
-      siteData.globalMaintenanceNotificationSettings || seedSiteData.globalMaintenanceNotificationSettings;
-    if (notificationSettings.event_types.ended) {
-      const siteVars = siteDataToVariables(siteData);
-      const siteUrl = siteVars.site_url;
-      const maintenance = await db.getMaintenanceById(updated.maintenance_id);
-      const eventDetailed: MaintenanceEventRecordDetailed = {
-        ...updated,
-        title: maintenance?.title || "",
-        description: maintenance?.description || null,
-      };
-      await pushMaintenanceUpdate(
-        eventDetailed,
-        targetStatus === GC.COMPLETED ? "**has been completed**" : "**has been cancelled**",
-        targetStatus === GC.COMPLETED ? "completed" : "cancelled",
-        targetStatus === GC.COMPLETED ? "Maintenance Completed" : "Maintenance Cancelled",
-        siteUrl,
-        eventId,
-      );
-    }
-  } catch (err) {
-    console.error(`Error sending ${targetStatus} notification for maintenance event ${id}:`, err);
-  }
-
-  return updated;
 };
 
 /**
@@ -856,32 +740,6 @@ const updateOf = async (eventId: number, updateId: number): Promise<MaintenanceU
 export const GetMaintenanceUpdates = async (eventId: number): Promise<MaintenanceUpdateRecord[]> =>
   await db.getMaintenanceUpdatesByEventId(eventId);
 
-// The legacy sender's half of a post. Every post mails, so there is no gate here
-// (operator, 2026-12-01); only the status page visibility rule applies.
-const pushMaintenanceUpdatePost = async (
-  event: MaintenanceEventRecord,
-  update: MaintenanceUpdateRecord,
-  eventId: string,
-): Promise<void> => {
-  try {
-    const [maintenance, monitors] = await Promise.all([
-      db.getMaintenanceById(event.maintenance_id),
-      db.getMonitorsByMaintenanceId(event.maintenance_id),
-    ]);
-    if (!maintenance || (maintenance.is_global !== "YES" && monitors.length === 0)) return;
-    const monitorNames = monitors.map((m) => `${m.monitor_name}(${m.monitor_impact})`).join(", ");
-    const siteUrl = siteDataToVariables(await GetAllSiteData()).site_url;
-    const detailed = { ...event, title: maintenance.title, description: maintenance.description };
-    await subscriberQueue.push(
-      maintenanceUpdateToVariables(detailed, update.update_text, update.id, monitorNames, siteUrl),
-      { deduplication: { id: `subscriber-maintenance-update-${update.id}` } },
-      { event_id: eventId, org_id: currentOrgId() },
-    );
-  } catch (err) {
-    console.error(`Error sending subscriber notification for maintenance update ${update.id}:`, err);
-  }
-};
-
 export const PostMaintenanceUpdate = async (
   maintenanceId: number,
   eventId: number,
@@ -902,7 +760,7 @@ export const PostMaintenanceUpdate = async (
       event_status: event.status,
       posted_at: postedAt,
     });
-    const { event_id } = await emit({
+    await emit({
       org_id: currentOrgId(),
       type: "maintenance.update_posted",
       aggregate_id: update.id,
@@ -916,8 +774,6 @@ export const PostMaintenanceUpdate = async (
         posted_at: postedAt,
       },
     });
-    // After the commit: a worker picking the job up first would read no update.
-    afterCommit(() => pushMaintenanceUpdatePost(event, update, event_id));
     return update;
   });
 };
@@ -1050,8 +906,6 @@ export const formatDurationSeconds = (seconds: number): string => {
 export const UpdateMaintenanceEventStatuses = async (): Promise<void> => {
   const currentTimestamp = GetMinuteStartNowTimestampUTC();
   const siteData = await GetAllSiteData();
-  const siteVars = siteDataToVariables(siteData);
-  const siteUrl = siteVars.site_url;
   //get global maintenance notification settings
   const notificationSettings =
     siteData.globalMaintenanceNotificationSettings || seedSiteData.globalMaintenanceNotificationSettings;
@@ -1061,35 +915,20 @@ export const UpdateMaintenanceEventStatuses = async (): Promise<void> => {
     // 1. Mark SCHEDULED events starting within the reminder buffer as READY
     const scheduledEvents = await db.getScheduledEventsStartingSoon(currentTimestamp, reminderBufferSeconds);
     for (const event of scheduledEvents) {
-      // Status and event together; the subscriber push stays outside, because a
-      // job enqueued inside a transaction can be picked up before it commits.
-      const reminderEventId = await db.withTransaction(async () => {
+      // Status and event together; the event is what notifies subscribers.
+      await db.withTransaction(async () => {
         const seq = await db.updateMaintenanceEventStatus(event.id, GC.READY);
         return await emitMaintenanceTransition("maintenance.reminder", { ...event, status: "READY" }, seq, {
           previous_status: event.status,
         });
       });
       console.log(`Maintenance event ${event.id} marked as READY (starts at ${event.start_date_time})`);
-      const timeUntilStart = formatDistanceStrict(
-        new Date(event.start_date_time * 1000),
-        new Date(currentTimestamp * 1000),
-      );
-      if (notificationSettings.event_types.reminder) {
-        await pushMaintenanceUpdate(
-          event,
-          `**is starting in ${timeUntilStart}**`,
-          "starting_soon",
-          "Maintenance Starting Soon",
-          siteUrl,
-          reminderEventId,
-        );
-      }
     }
 
     // 2. Catch-up: SCHEDULED events that missed the READY window and already started → ONGOING
     const scheduledStartedEvents = await db.getScheduledEventsAlreadyStarted(currentTimestamp);
     for (const event of scheduledStartedEvents) {
-      const catchUpEventId = await db.withTransaction(async () => {
+      await db.withTransaction(async () => {
         const seq = await db.updateMaintenanceEventStatus(event.id, GC.ONGOING);
         return await emitMaintenanceTransition("maintenance.started", { ...event, status: "ONGOING" }, seq, {
           previous_status: event.status,
@@ -1099,22 +938,12 @@ export const UpdateMaintenanceEventStatuses = async (): Promise<void> => {
         });
       });
       console.log(`Maintenance event ${event.id} marked as ONGOING (catch-up from SCHEDULED)`);
-      if (notificationSettings.event_types.started) {
-        await pushMaintenanceUpdate(
-          event,
-          "**is now in progress**",
-          "ongoing",
-          "Maintenance In Progress",
-          siteUrl,
-          catchUpEventId,
-        );
-      }
     }
 
     // 3. Mark READY events that are now in progress as ONGOING
     const readyEvents = await db.getReadyEventsInProgress(currentTimestamp);
     for (const event of readyEvents) {
-      const startedEventId = await db.withTransaction(async () => {
+      await db.withTransaction(async () => {
         const seq = await db.updateMaintenanceEventStatus(event.id, GC.ONGOING);
         return await emitMaintenanceTransition("maintenance.started", { ...event, status: "ONGOING" }, seq, {
           previous_status: event.status,
@@ -1122,38 +951,18 @@ export const UpdateMaintenanceEventStatuses = async (): Promise<void> => {
         });
       });
       console.log(`Maintenance event ${event.id} marked as ONGOING`);
-      if (notificationSettings.event_types.started) {
-        await pushMaintenanceUpdate(
-          event,
-          "**is now in progress**",
-          "ongoing",
-          "Maintenance In Progress",
-          siteUrl,
-          startedEventId,
-        );
-      }
     }
 
     // 4. Mark ONGOING events that have ended as COMPLETED
     const ongoingEvents = await db.getOngoingEventsCompleted(currentTimestamp);
     for (const event of ongoingEvents) {
-      const completedEventId = await db.withTransaction(async () => {
+      await db.withTransaction(async () => {
         const seq = await db.updateMaintenanceEventStatus(event.id, GC.COMPLETED);
         return await emitMaintenanceTransition("maintenance.completed", { ...event, status: "COMPLETED" }, seq, {
           previous_status: event.status,
         });
       });
       console.log(`Maintenance event ${event.id} marked as COMPLETED`);
-      if (notificationSettings.event_types.ended) {
-        await pushMaintenanceUpdate(
-          event,
-          "**has been completed**",
-          "completed",
-          "Maintenance Completed",
-          siteUrl,
-          completedEventId,
-        );
-      }
     }
   } catch (error) {
     console.error("Error updating maintenance event statuses:", error);

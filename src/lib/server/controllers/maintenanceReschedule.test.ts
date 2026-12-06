@@ -22,7 +22,10 @@ vi.mock("$lib/server/cache/cache", () => ({
   setCache: async () => {},
   deleteCache: async () => {},
 }));
-vi.mock("$lib/server/queues/subscriberQueue", () => ({ default: { push: vi.fn() } }));
+vi.mock("$lib/server/queues/emailQueue", () => ({ default: { push: vi.fn() } }));
+vi.mock("$lib/server/controllers/generalTemplateController", () => ({
+  GetGeneralEmailTemplateById: async () => ({ template_html_body: "", template_subject: "", template_text_body: "" }),
+}));
 vi.mock("$lib/server/queues/eventRelayQueue", () => ({ nudge: async () => {} }));
 
 import db from "$lib/server/db/db";
@@ -37,11 +40,13 @@ import {
   UpdateMaintenanceEventStatuses,
   rescheduledStatus,
 } from "$lib/server/controllers/maintenanceController";
-import subscriberQueue from "$lib/server/queues/subscriberQueue";
+import { AdminAddSubscriber } from "$lib/server/controllers/userSubscriptionsController";
+import { outboxMailer } from "$lib/server/events/consumers/outboxMailer.testSupport";
 import { seed as seedSiteData } from "../../../../seeds/site_data";
 
 const migrations = import.meta.glob<Knex.Migration>("/migrations/*.ts", { eager: true });
 const knex = defaultOrgKnex((db as unknown as { knex: Knex }).knex);
+const mailer = outboxMailer(knex);
 const HOUR = 3600;
 const DAY = 24 * HOUR;
 const ONE_TIME = "FREQ=MINUTELY;COUNT=1";
@@ -74,13 +79,14 @@ beforeAll(async () => {
   });
   await knex("site_data").del();
   await seedSiteData(knex);
+  await AdminAddSubscriber("reader@example.com", true, true);
 });
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.mocked(subscriberQueue.push).mockClear();
   await knex("maintenances_events").del();
   await knex("maintenances").del();
+  await mailer.skipExisting();
 });
 
 afterEach(() => {
@@ -205,12 +211,13 @@ describe("a moved event tells its subscribers it was rescheduled", () => {
     setClock("2026-07-06T12:00:00Z");
     const id = await createMaintenance(seconds("2026-07-10T14:00:00Z"), ONE_TIME);
     const [event] = await eventRows(id);
-    vi.mocked(subscriberQueue.push).mockClear();
+    await mailer.skipExisting();
 
     await UpdateMaintenance(id, { start_date_time: seconds("2026-07-11T14:00:00Z") });
 
-    expect(subscriberQueue.push).toHaveBeenCalledTimes(1);
-    const [variables] = vi.mocked(subscriberQueue.push).mock.calls[0];
+    const mails = await mailer.drain();
+    expect(mails).toHaveLength(1);
+    const { variables } = mails[0];
     expect(variables.update_subject).toBe("Maintenance Rescheduled: Patch window");
     expect(String(variables.cta_url)).toMatch(new RegExp(`maintenances/${event.id}$`));
 
@@ -230,12 +237,12 @@ describe("a moved event tells its subscribers it was rescheduled", () => {
     setClock("2026-07-06T12:00:00Z");
     const id = await createMaintenance(seconds("2026-07-01T14:00:00Z"), "FREQ=WEEKLY;BYDAY=FR");
     const before = await eventRows(id);
-    vi.mocked(subscriberQueue.push).mockClear();
+    await mailer.skipExisting();
 
     await UpdateMaintenance(id, { rrule: "FREQ=WEEKLY;BYDAY=FR;INTERVAL=1" });
 
     expect(await eventRows(id)).toEqual(before);
-    expect(subscriberQueue.push).not.toHaveBeenCalled();
+    expect(await mailer.drain()).toEqual([]);
   });
 });
 
@@ -252,7 +259,7 @@ describe("UpdateMaintenanceEvent extends or shortens one occurrence", () => {
     await UpdateMaintenanceEventStatuses();
     const [before] = await eventRows(id);
     expect(before.status).toBe("ONGOING");
-    vi.mocked(subscriberQueue.push).mockClear();
+    await mailer.skipExisting();
 
     await UpdateMaintenanceEvent(before.id, { end_date_time: seconds("2026-07-06T15:30:00Z") });
 
@@ -262,7 +269,7 @@ describe("UpdateMaintenanceEvent extends or shortens one occurrence", () => {
       end_date_time: seconds("2026-07-06T15:30:00Z"),
       status: "ONGOING",
     });
-    expect(vi.mocked(subscriberQueue.push).mock.calls.map(([variables]) => variables.update_subject)).toEqual([
+    expect((await mailer.drain()).map(({ variables }) => variables.update_subject)).toEqual([
       "Maintenance Rescheduled: Patch window",
     ]);
   });

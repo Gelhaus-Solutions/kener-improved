@@ -23,7 +23,6 @@ vi.mock("$lib/server/cache/cache", () => ({
   setCache: async () => {},
   deleteCache: async () => {},
 }));
-vi.mock("$lib/server/queues/subscriberQueue", () => ({ default: { push: vi.fn() } }));
 vi.mock("$lib/server/queues/eventRelayQueue", () => ({ nudge: async () => {} }));
 
 import db from "$lib/server/db/db";

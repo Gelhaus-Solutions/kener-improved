@@ -115,13 +115,9 @@ monitorResponseQueue ── Stores results in DB, updates cache
     │
     ▼
 alertingQueue ────────── Evaluates alert rules, creates/resolves incidents
-    │
-    ▼
-subscriberQueue ──────── Fans out notifications to subscribers
-    │
-    ▼
-emailQueue ───────────── Sends individual emails
 ```
+
+Notifications do not run through a queue of their own. Incident comments, maintenance changes and alerts are recorded as events, and the `subscribers` and `triggers` consumers deliver them, each with a delivery row per recipient and its own retries. Subscriber emails are handed to `emailQueue`, which sends them.
 
 Each queue has configurable retries (3 attempts with exponential backoff) and deduplication to prevent duplicate processing.
 

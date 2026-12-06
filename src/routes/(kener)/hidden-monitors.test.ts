@@ -15,8 +15,10 @@ vi.mock("$lib/server/cache/cache", () => ({
   deleteCache: async () => {},
 }));
 
-const { subscriberQueue } = vi.hoisted(() => ({ subscriberQueue: { push: vi.fn() } }));
-vi.mock("$lib/server/queues/subscriberQueue", () => ({ default: subscriberQueue }));
+vi.mock("$lib/server/queues/emailQueue", () => ({ default: { push: vi.fn() } }));
+vi.mock("$lib/server/controllers/generalTemplateController", () => ({
+  GetGeneralEmailTemplateById: async () => ({ template_html_body: "", template_subject: "", template_text_body: "" }),
+}));
 
 import db from "$lib/server/db/db";
 import { enterOrg, DEFAULT_ORG_ID } from "$lib/server/db/orgContext";
@@ -31,7 +33,8 @@ import {
   UpdateMaintenanceEventStatuses,
 } from "$lib/server/controllers/maintenanceController";
 import { AddIncidentComment } from "$lib/server/controllers/incidentController";
-import type { SubscriptionVariableMap } from "$lib/server/notification/types";
+import { AdminAddSubscriber } from "$lib/server/controllers/userSubscriptionsController";
+import { outboxMailer } from "$lib/server/events/consumers/outboxMailer.testSupport";
 import type { APIServerRequest } from "$lib/server/types/api-server";
 import monitorBars from "$lib/server/api-server/monitor-bars/get";
 import monitorBar from "$lib/server/api-server/monitor-bar/get";
@@ -345,7 +348,8 @@ describe("hidden monitor billing-db, by viewer", () => {
 });
 
 describe("subscriber emails", () => {
-  const emails = () => subscriberQueue.push.mock.calls.map(([variables]) => variables as SubscriptionVariableMap);
+  const mailer = outboxMailer(knex);
+  const emails = async () => (await mailer.drain()).map((job) => job.variables);
 
   beforeAll(async () => {
     await knex("site_data").insert([
@@ -361,14 +365,16 @@ describe("subscriber emails", () => {
     ]);
     // Fork: site data is memoised per process, and the layouts above already read it.
     await InvalidateSiteDataCache();
+    await AdminAddSubscriber("reader@example.com", true, true);
   });
 
-  beforeEach(() => subscriberQueue.push.mockClear());
+  beforeEach(() => mailer.skipExisting());
 
   it("maintenance emails leave out hidden monitor billing-db", async () => {
     await CreateMaintenanceEventWithNotification(maintenanceId, 2000, 2060, "DB upgrade", null);
-    expect(subscriberQueue.push).toHaveBeenCalledOnce();
-    const email = JSON.stringify(emails()[0]);
+    const sent = await emails();
+    expect(sent).toHaveLength(1);
+    const email = JSON.stringify(sent[0]);
     expect(email).toContain("Public API");
     expect(mentionsHidden(email)).toBe(false);
   });
@@ -394,8 +400,9 @@ describe("subscriber emails", () => {
     );
     await knex("incident_monitors").insert(monitors.map((m) => ({ ...m, incident_id: id })));
     await AddIncidentComment(id, "Looking into it", "INVESTIGATING", 1100);
-    expect(emails().map((e) => [e.title, e.incident_impact])).toEqual(sends ? [[title, impact]] : []);
-    expect(mentionsHidden(emails())).toBe(false);
+    const sent = await emails();
+    expect(sent.map((e) => [e.title, e.incident_impact])).toEqual(sends ? [[title, impact]] : []);
+    expect(mentionsHidden(sent)).toBe(false);
   });
 
   it.each(events)("maintenance emails on all 6 paths for $title", async ({ title, is_global, monitors, sends }) => {
@@ -424,7 +431,7 @@ describe("subscriber emails", () => {
     await UpdateMaintenanceEventStatus(cancelledId, "CANCELLED");
     await UpdateMaintenanceEventStatuses();
 
-    const sent = emails().filter((e) => e.title.endsWith(`: ${title}`));
+    const sent = (await emails()).filter((e) => e.title.endsWith(`: ${title}`));
     expect(sent.map((e) => e.update_id.replace(/^maintenance_\d+_/, "")).sort()).toEqual(
       sends ? ["cancelled", "completed", "created", "ongoing", "ongoing", "starting_soon"] : [],
     );

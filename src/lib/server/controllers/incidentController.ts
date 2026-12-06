@@ -25,14 +25,8 @@ import {
   type ComponentImpact,
 } from "../incidents/impact.js";
 import { getUnixTime, differenceInSeconds } from "date-fns";
-import { siteDataToVariables } from "../notification/notification_utils.js";
-import { GetAllSiteData } from "./siteDataController.js";
-import subscriberQueue from "../queues/subscriberQueue.js";
-import mdToHTML from "../../marked.js";
-import type { SubscriptionVariableMap } from "../notification/types.js";
 import { emit } from "../events/emit.js";
 import { currentOrgId } from "../events/eventContext.js";
-import { afterCommit } from "../db/trxContext.js";
 
 interface IncidentsDashboardInput {
   page: number;
@@ -879,7 +873,7 @@ export const PublishIncident = async (incident_id: number): Promise<void> => {
     if (!first) return;
     // Its own key: the draft's own `comment_added` for this comment was recorded
     // under the plain one, suppressed, and would swallow this one.
-    const commentEvent = await emit({
+    await emit({
       org_id: currentOrgId(),
       type: "incident.comment_added",
       aggregate_id: incident_id,
@@ -893,9 +887,6 @@ export const PublishIncident = async (incident_id: number): Promise<void> => {
       idempotency_key: `incident.comment_added:${first.id}:published`,
       suppress: suppressed,
     });
-    if (!suppressed && incident.incident_type === GC.INCIDENT) {
-      afterCommit(() => notifySubscribersOfComment(published, first, commentEvent.event_id));
-    }
   });
 };
 
@@ -951,62 +942,6 @@ export const UpdateCommentByID = async (
     return c;
   });
 };
-// Subscriber notifications are driven solely by incident comments: the comment
-// timeline is the incident's public communication channel, so posting a comment
-// is the one event that emails "incidents" subscribers — regardless of whether
-// the incident came from an alert, the dashboard, or the API. This is the single
-// choke point; alertingQueue must not push its own incident notifications, or
-// alert-driven incidents would notify twice.
-const notifySubscribersOfComment = async (
-  incident: Pick<IncidentRecord, "id" | "title" | "is_global">,
-  comment: IncidentCommentRecord,
-  /** The `incident.comment_added` event this notification belongs to. */
-  eventId?: string,
-): Promise<void> => {
-  try {
-    const siteData = await GetAllSiteData();
-    const siteUrl = siteDataToVariables(siteData).site_url;
-    // Failing to read the impact must not cost the mail itself; it goes out without the flags.
-    let impacts: Array<string | null> | null = null;
-    try {
-      impacts = (await db.getMonitorsByIncidentId(incident.id)).map((m) => m.monitor_impact);
-    } catch (err) {
-      console.error(`Error reading monitors of incident ${incident.id} for its subscriber mail:`, err);
-    }
-    // Subscribers hear only of incidents a status page shows: global, or with a monitor that is not hidden.
-    if (incident.is_global !== "YES" && impacts?.length === 0) return;
-    const impact = impacts?.includes(GC.DOWN) ? GC.DOWN : impacts?.includes(GC.DEGRADED) ? GC.DEGRADED : "";
-    const variables: SubscriptionVariableMap = {
-      title: incident.title,
-      cta_url: `${siteUrl}incidents/${incident.id}`,
-      cta_text: "View Incident",
-      update_text: mdToHTML(comment.comment),
-      update_subject: `[#${incident.id}:${comment.state}] ${incident.title}`,
-      update_id: String(comment.id),
-      event_type: "incidents",
-      update_state: comment.state,
-      is_investigating: comment.state === GC.INVESTIGATING,
-      is_identified: comment.state === GC.IDENTIFIED,
-      is_monitoring: comment.state === GC.MONITORING,
-      is_resolved: comment.state === GC.RESOLVED,
-      incident_impact: impact,
-      is_down: impact === GC.DOWN,
-      is_degraded: impact === GC.DEGRADED,
-    };
-    // Stable dedup id per comment so a retried/double push notifies once — without
-    // it subscriberQueue falls back to a Date.now()-suffixed id that never dedupes.
-    await subscriberQueue.push(
-      variables,
-      { deduplication: { id: `subscriber-incidents-${comment.id}` } },
-      // Ties each recipient's delivery row back to the event, which is what puts
-      // a failed subscriber email on the same screen as a failed webhook.
-      { event_id: eventId, org_id: currentOrgId() },
-    );
-  } catch (err) {
-    console.error(`Error sending subscriber notification for incident ${incident.id}:`, err);
-  }
-};
-
 export const AddIncidentComment = async (
   incident_id: number,
   comment: string,
@@ -1032,7 +967,7 @@ export const AddIncidentComment = async (
 
     const suppressed = isQuiet(incidentExists);
 
-    const commentEvent = await emit({
+    await emit({
       org_id: currentOrgId(),
       type: "incident.comment_added",
       aggregate_id: incident_id,
@@ -1062,20 +997,6 @@ export const AddIncidentComment = async (
         }
       }
       await UpdateIncident(incident_id, incidentUpdate);
-
-      // Deferred past the commit rather than awaited here. A queue push inside a
-      // transaction can be picked up by a worker before the transaction commits,
-      // and the worker then reads a comment that does not exist yet.
-      //
-      // **The legacy path needs its own guard.** `suppress` stops the bus from
-      // delivering anything, but this call does not go through the bus - it is
-      // the pre-cutover sender, still live wherever the `subscribers` consumer
-      // has not been flipped. Relying on the event flag alone would suppress
-      // exactly the installs that had already migrated and mail everybody on the
-      // ones that had not.
-      if (!suppressed) {
-        afterCommit(() => notifySubscribersOfComment(incidentExists, c, commentEvent.event_id));
-      }
     }
 
     return c;
