@@ -13,6 +13,7 @@ interface User {
 
 const users: User[] = [];
 const members = new Set<string>();
+const deactivated = new Set<string>();
 
 vi.mock("$lib/server/db/db", () => ({
   default: {
@@ -27,6 +28,12 @@ vi.mock("$lib/server/db/db", () => ({
       return [id];
     }),
     isOrgMember: vi.fn(async (orgId: number, userId: number) => members.has(`${orgId}:${userId}`)),
+    getOrgMembership: vi.fn(async (orgId: number, userId: number) =>
+      members.has(`${orgId}:${userId}`)
+        ? { org_id: orgId, user_id: userId, is_active: deactivated.has(`${orgId}:${userId}`) ? 0 : 1 }
+        : undefined,
+    ),
+    getScimGroupNamesForUser: vi.fn(async () => []),
     addOrgMember: vi.fn(async (orgId: number, userId: number) => {
       members.add(`${orgId}:${userId}`);
     }),
@@ -62,6 +69,7 @@ describe("FindOrCreateOidcUser", () => {
   beforeEach(() => {
     users.length = 0;
     members.clear();
+    deactivated.clear();
     users.push({ id: 1, email: "enno@acme.example", oidc_issuer: ACME, oidc_sub: "s-1" });
     members.add("2:1");
   });
@@ -119,6 +127,21 @@ describe("FindOrCreateOidcUser", () => {
       }),
     );
     expect(members.has("3:1")).toBe(true);
+  });
+
+  it("refuses a member their org's provisioning deactivated, whatever auto-create says", async () => {
+    deactivated.add("2:1");
+    await expect(
+      runWithOrg(2, () =>
+        FindOrCreateOidcUser(settings(true), {
+          issuer: ACME,
+          sub: "s-1",
+          email: "enno@acme.example",
+          name: "Enno",
+          groups: [],
+        }),
+      ),
+    ).rejects.toMatchObject({ code: "account_deactivated" });
   });
 });
 

@@ -342,6 +342,9 @@ export const ManualUpdateUserData = async (
       throw new Error("An organisation owner cannot be deactivated. Remove their ownership first.");
     }
     const result = await db.updateUserIsActive(forUser.id, data.is_active);
+    // Activating here also lifts a deactivation the org's provisioning made
+    // (KENER-166), which only ever touched this org's membership.
+    if (data.is_active === 1) await runAcrossOrgs(() => db.setOrgMemberActive(orgId, targetUserId, true));
     if (data.is_active === 0) {
       // Deactivation has to reach sessions that already exist. `ResolveSession`
       // also refuses an inactive user, so this is belt and braces - but it is

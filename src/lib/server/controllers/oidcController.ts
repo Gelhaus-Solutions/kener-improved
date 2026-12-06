@@ -24,7 +24,7 @@ import GC from "../../global-constants.js";
  */
 export class OidcLoginError extends Error {
   constructor(
-    public code: "not_provisioned" | "email_conflict",
+    public code: "not_provisioned" | "email_conflict" | "account_deactivated",
     message: string,
   ) {
     super(message);
@@ -335,7 +335,10 @@ export async function FindOrCreateOidcUser(
 
   // Sync roles and update profile data from the IdP.
   // Never move an email that another account already owns (no account merging).
-  await SyncOidcUserRoles(user.id, oidcData.groups, settings);
+  // Groups the provider pushed over SCIM (KENER-166) count as well, so a token
+  // without a groups claim does not undo the roles provisioning gave.
+  const scimGroups = await db.getScimGroupNamesForUser(user.id);
+  await SyncOidcUserRoles(user.id, [...new Set([...oidcData.groups, ...scimGroups])], settings);
   const emailOwner = await db.getUserByEmail(oidcData.email);
   const emailTaken = !!emailOwner && emailOwner.id !== user.id;
   if (emailTaken) {
@@ -360,7 +363,12 @@ export async function FindOrCreateOidcUser(
 async function JoinThisOrg(userId: number, settings: OidcSettings): Promise<void> {
   const orgId = getOrgContext()?.orgId ?? null;
   if (orgId === null) return;
-  if (await runAcrossOrgs(() => db.isOrgMember(orgId, userId))) return;
+  const membership = await runAcrossOrgs(() => db.getOrgMembership(orgId, userId));
+  // Deactivated here by the org's provisioning (KENER-166): signing in must not undo that.
+  if (membership && !membership.is_active) {
+    throw new OidcLoginError("account_deactivated", `OIDC user ${userId} is deactivated in org ${orgId}`);
+  }
+  if (membership) return;
   if (!settings.auto_create_users) {
     throw new OidcLoginError(
       "not_provisioned",
@@ -374,7 +382,7 @@ async function JoinThisOrg(userId: number, settings: OidcSettings): Promise<void
  * Synchronize a user's roles based on their current OIDC groups.
  * Manually assigned roles (not from any OIDC mapping) are preserved.
  */
-async function SyncOidcUserRoles(userId: number, oidcGroups: string[], settings: OidcSettings): Promise<void> {
+export async function SyncOidcUserRoles(userId: number, oidcGroups: string[], settings: OidcSettings): Promise<void> {
   const allMappings = await db.getAllOidcGroupRoleMappings();
   const allMappedRoleIds = new Set(allMappings.map((m) => m.role_id));
 
