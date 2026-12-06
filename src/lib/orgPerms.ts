@@ -172,6 +172,10 @@ export const ORG_ACTION_PERMISSION_MAP: Record<string, string | null> = {
   // service is deployed rather than a place a check runs from.
   getMultiRegionEndpoints: "monitors.read",
   setMultiRegionEndpoints: "monitors.write",
+  // B12d. Folding changes what a group is and hides its members, so it is a
+  // monitor write; a dry run is the same action without `confirm`.
+  foldGroupMonitor: "monitors.write",
+  unfoldMultiRegionMonitor: "monitors.write",
   getPageDomains: "pages.read",
   savePageDomain: "pages.write",
   deletePageDomain: "pages.write",
