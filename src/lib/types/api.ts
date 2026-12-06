@@ -130,6 +130,9 @@ export interface CreateMonitorRequest {
   confirmation_threshold?: number | null;
   monitor_settings_json?: MonitorSettings | null;
   external_url?: string | null;
+  /** `config` hands the monitor to a configuration file (KENER-97); `config_hash` is then required. */
+  managed_by?: "config" | null;
+  config_hash?: string | null;
 }
 
 export interface CreateMonitorResponse {
@@ -151,6 +154,8 @@ export interface UpdateMonitorRequest {
   confirmation_threshold?: number | null;
   monitor_settings_json?: MonitorSettings | null;
   external_url?: string | null;
+  managed_by?: "config" | null;
+  config_hash?: string | null;
 }
 
 export interface UpdateMonitorResponse {
@@ -531,6 +536,8 @@ export interface PageResponse {
   page_logo: string | null;
   page_settings: PageSettings;
   monitors: PageMonitorResponse[];
+  managed_by: string | null;
+  config_hash: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -551,6 +558,8 @@ export interface CreatePageRequest {
   page_logo?: string | null;
   page_settings?: PageSettingsPatch;
   monitors?: string[];
+  managed_by?: "config" | null;
+  config_hash?: string | null;
 }
 
 export interface CreatePageResponse {
@@ -565,6 +574,8 @@ export interface UpdatePageRequest {
   page_logo?: string | null;
   page_settings?: PageSettingsPatch;
   monitors?: string[];
+  managed_by?: "config" | null;
+  config_hash?: string | null;
 }
 
 export interface UpdatePageResponse {

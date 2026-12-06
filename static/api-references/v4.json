@@ -1843,6 +1843,13 @@
                 "type": "null"
               }
             ]
+          },
+          "managed_by": {
+            "type": ["string", "null"],
+            "description": "`config` when a configuration file declares this resource."
+          },
+          "config_hash": {
+            "type": ["string", "null"]
           }
         },
         "additionalProperties": true
@@ -1977,6 +1984,16 @@
                 "type": "null"
               }
             ]
+          },
+          "managed_by": {
+            "type": ["string", "null"],
+            "enum": ["config", null],
+            "description": "`config` hands the resource to a configuration file: the dashboard then refuses to change it, and `config_hash` is required. `null` hands it back."
+          },
+          "config_hash": {
+            "type": ["string", "null"],
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "SHA-256 of the declaration last applied. Required with `managed_by: config`."
           }
         }
       },
@@ -2104,6 +2121,16 @@
                 "type": "null"
               }
             ]
+          },
+          "managed_by": {
+            "type": ["string", "null"],
+            "enum": ["config", null],
+            "description": "`config` hands the resource to a configuration file: the dashboard then refuses to change it, and `config_hash` is required. `null` hands it back."
+          },
+          "config_hash": {
+            "type": ["string", "null"],
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "SHA-256 of the declaration last applied. Required with `managed_by: config`."
           }
         }
       },
@@ -2383,6 +2410,13 @@
             "items": {
               "$ref": "#/components/schemas/Monitor"
             }
+          },
+          "managed_by": {
+            "type": ["string", "null"],
+            "description": "`config` when a configuration file declares this resource."
+          },
+          "config_hash": {
+            "type": ["string", "null"]
           }
         },
         "additionalProperties": true
@@ -2431,6 +2465,16 @@
             "items": {
               "type": "string"
             }
+          },
+          "managed_by": {
+            "type": ["string", "null"],
+            "enum": ["config", null],
+            "description": "`config` hands the resource to a configuration file: the dashboard then refuses to change it, and `config_hash` is required. `null` hands it back."
+          },
+          "config_hash": {
+            "type": ["string", "null"],
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "SHA-256 of the declaration last applied. Required with `managed_by: config`."
           }
         }
       },
@@ -2475,6 +2519,16 @@
             "items": {
               "type": "string"
             }
+          },
+          "managed_by": {
+            "type": ["string", "null"],
+            "enum": ["config", null],
+            "description": "`config` hands the resource to a configuration file: the dashboard then refuses to change it, and `config_hash` is required. `null` hands it back."
+          },
+          "config_hash": {
+            "type": ["string", "null"],
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "SHA-256 of the declaration last applied. Required with `managed_by: config`."
           }
         }
       },

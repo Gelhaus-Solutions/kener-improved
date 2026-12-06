@@ -17,6 +17,7 @@ import type {
   DeleteMonitorResponse,
   BadRequestResponse,
 } from "$lib/types/api";
+import { parseManagedChange } from "$lib/server/config/managed";
 import { readRequestBody } from "$lib/server/requestBody";
 
 export const GET: RequestHandler = async ({ locals }) => {
@@ -37,6 +38,12 @@ export const PATCH: RequestHandler = async ({ locals, request }) => {
 
   const body = await readRequestBody<UpdateMonitorRequest>(request, "PATCH /api/v4/monitors/{monitor_tag}");
   if (body instanceof Response) return body;
+
+  const managed = parseManagedChange(body);
+  if ("error" in managed) {
+    const errorResponse: BadRequestResponse = { error: { code: "BAD_REQUEST", message: managed.error } };
+    return json(errorResponse, { status: 400 });
+  }
 
   // Build update data - only include fields that are provided
   const updateData: Record<string, unknown> = {
@@ -148,6 +155,8 @@ export const PATCH: RequestHandler = async ({ locals, request }) => {
   }
 
   await UpdateMonitor(monitorToSave);
+  if (managed.change)
+    await db.setMonitorManaged(existingMonitor.id, managed.change.managed_by, managed.change.config_hash);
 
   // Fetch the updated monitor
   const updatedMonitor = await GetMonitorsParsed({ tag: monitorTag }).then((monitors) => monitors[0]);

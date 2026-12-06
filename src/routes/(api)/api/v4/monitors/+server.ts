@@ -15,6 +15,7 @@ import {
   ValidateTypeDataProxy,
   WithValidHeartbeatSecret,
 } from "$lib/server/controllers/monitorsController";
+import { parseManagedChange } from "$lib/server/config/managed";
 import { readRequestBody } from "$lib/server/requestBody";
 
 export const GET: RequestHandler = async ({ url }) => {
@@ -76,6 +77,12 @@ export const POST: RequestHandler = async ({ request }) => {
     return json(errorResponse, { status: 400 });
   }
 
+  const managed = parseManagedChange(body);
+  if ("error" in managed) {
+    const errorResponse: BadRequestResponse = { error: { code: "BAD_REQUEST", message: managed.error } };
+    return json(errorResponse, { status: 400 });
+  }
+
   // Check if monitor with this tag already exists
   const existingMonitor = await db.getMonitorByTag(body.tag);
   if (existingMonitor) {
@@ -132,6 +139,10 @@ export const POST: RequestHandler = async ({ request }) => {
   }
 
   await CreateUpdateMonitor(monitorToInsert);
+  if (managed.change) {
+    const created = await db.getMonitorByTag(monitorToInsert.tag);
+    if (created) await db.setMonitorManaged(created.id, managed.change.managed_by, managed.change.config_hash);
+  }
 
   // Fetch the created monitor
   const createdMonitor = await GetMonitorsParsed({ tag: body.tag }).then((monitors) =>

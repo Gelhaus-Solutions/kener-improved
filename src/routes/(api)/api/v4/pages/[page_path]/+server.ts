@@ -20,6 +20,7 @@ import {
   RemoveMonitorFromPage,
   UpdatePage,
 } from "$lib/server/controllers/pagesController";
+import { parseManagedChange } from "$lib/server/config/managed";
 import { readRequestBody } from "$lib/server/requestBody";
 
 async function formatPageResponse(page: PageRecord): Promise<PageResponse> {
@@ -36,6 +37,8 @@ async function formatPageResponse(page: PageRecord): Promise<PageResponse> {
     page_subheader: page.page_subheader,
     page_logo: page.page_logo,
     page_settings: pageSettings,
+    managed_by: page.managed_by ?? null,
+    config_hash: page.config_hash ?? null,
     monitors: pageMonitors.map((pm) => ({ monitor_tag: pm.monitor_tag, position: pm.position })),
     created_at: parseDbTimestamp(page.created_at).toISOString(),
     updated_at: parseDbTimestamp(page.updated_at).toISOString(),
@@ -121,6 +124,12 @@ export const PATCH: RequestHandler = async ({ locals, request }) => {
 
     // Store sanitized path for later use
     body.page_path = sanitizedPagePath;
+  }
+
+  const managed = parseManagedChange(body);
+  if ("error" in managed) {
+    const errorResponse: BadRequestResponse = { error: { code: "BAD_REQUEST", message: managed.error } };
+    return json(errorResponse, { status: 400 });
   }
 
   // Validate page_title if provided
@@ -219,6 +228,8 @@ export const PATCH: RequestHandler = async ({ locals, request }) => {
   if (Object.keys(updateData).length > 0) {
     await UpdatePage(page.id, updateData);
   }
+
+  if (managed.change) await db.setPageManaged(page.id, managed.change.managed_by, managed.change.config_hash);
 
   // Handle monitors update - replace all monitors
   if (body.monitors !== undefined) {

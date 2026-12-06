@@ -12,6 +12,7 @@ import type { PageRecord } from "$lib/server/types/db";
 import GC from "$lib/global-constants";
 import { toApiPageSettings, applyPageSettingsPatch, validatePageSettings } from "$lib/server/pageSettings";
 import { AddMonitorToPage, CreatePage } from "$lib/server/controllers/pagesController";
+import { parseManagedChange } from "$lib/server/config/managed";
 import { readRequestBody } from "$lib/server/requestBody";
 
 async function formatPageResponse(page: PageRecord): Promise<PageResponse> {
@@ -28,6 +29,8 @@ async function formatPageResponse(page: PageRecord): Promise<PageResponse> {
     page_subheader: page.page_subheader,
     page_logo: page.page_logo,
     page_settings: pageSettings,
+    managed_by: page.managed_by ?? null,
+    config_hash: page.config_hash ?? null,
     monitors: pageMonitors.map((pm) => ({ monitor_tag: pm.monitor_tag, position: pm.position })),
     created_at: parseDbTimestamp(page.created_at).toISOString(),
     updated_at: parseDbTimestamp(page.updated_at).toISOString(),
@@ -100,6 +103,12 @@ export const POST: RequestHandler = async ({ request }) => {
     return json(errorResponse, { status: 400 });
   }
 
+  const managed = parseManagedChange(body);
+  if ("error" in managed) {
+    const errorResponse: BadRequestResponse = { error: { code: "BAD_REQUEST", message: managed.error } };
+    return json(errorResponse, { status: 400 });
+  }
+
   // Validate monitors if provided
   if (body.monitors) {
     for (const monitorTag of body.monitors) {
@@ -147,7 +156,11 @@ export const POST: RequestHandler = async ({ request }) => {
     page_settings_json: body.page_settings === undefined ? null : applyPageSettingsPatch(null, body.page_settings),
   };
 
-  const createdPage = await CreatePage(pageData);
+  let createdPage = await CreatePage(pageData);
+  if (managed.change) {
+    await db.setPageManaged(createdPage.id, managed.change.managed_by, managed.change.config_hash);
+    createdPage = (await db.getPageById(createdPage.id)) ?? createdPage;
+  }
 
   // Add monitors to the page
   if (body.monitors) {
