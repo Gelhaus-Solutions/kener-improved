@@ -2525,6 +2525,20 @@
             "description": "IANA time zone the rrule repeats in, such as America/New_York. Empty or null repeats in UTC. An unknown zone returns 400.",
             "examples": ["America/New_York"]
           },
+          "reminder_lead_times": {
+            "oneOf": [
+              {
+                "type": "array",
+                "items": { "type": "integer", "minimum": 1, "maximum": 129600 },
+                "maxItems": 8
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Minutes before the start at which a reminder goes out, each once. The smallest also marks the occurrence ready. Null follows the site setting. An out of range value returns 400.",
+            "examples": [[1440, 60]]
+          },
           "duration_seconds": {
             "type": "integer",
             "minimum": 1
@@ -2586,6 +2600,20 @@
             "description": "IANA time zone the rrule repeats in, such as America/New_York. Empty or null repeats in UTC. An unknown zone returns 400.",
             "examples": ["America/New_York"]
           },
+          "reminder_lead_times": {
+            "oneOf": [
+              {
+                "type": "array",
+                "items": { "type": "integer", "minimum": 1, "maximum": 129600 },
+                "maxItems": 8
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Minutes before the start at which a reminder goes out, each once. The smallest also marks the occurrence ready. Null follows the site setting. An out of range value returns 400.",
+            "examples": [[1440, 60]]
+          },
           "duration_seconds": {
             "type": "integer",
             "minimum": 1
@@ -2631,6 +2659,20 @@
             ],
             "description": "IANA time zone the rrule repeats in, such as America/New_York. Empty or null repeats in UTC. An unknown zone returns 400.",
             "examples": ["America/New_York"]
+          },
+          "reminder_lead_times": {
+            "oneOf": [
+              {
+                "type": "array",
+                "items": { "type": "integer", "minimum": 1, "maximum": 129600 },
+                "maxItems": 8
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Minutes before the start at which a reminder goes out, each once. The smallest also marks the occurrence ready. Null follows the site setting. An out of range value returns 400.",
+            "examples": [[1440, 60]]
           },
           "duration_seconds": {
             "type": "integer",

@@ -19,6 +19,7 @@ import { GetSiteURL } from "$lib/server/controllers/siteDataController";
 import serverResolver from "$lib/server/resolver";
 import { readRequestBody } from "$lib/server/requestBody";
 import { isValidRrule, isValidTimezone } from "$lib/maintenanceOccurrences";
+import { leadTimesBodyError, leadTimesToMinutes } from "$lib/maintenanceLeadTimes";
 
 async function buildMaintenanceResponse(maintenanceId: number): Promise<MaintenanceResponse | null> {
   const maintenance = await db.getMaintenanceById(maintenanceId);
@@ -33,6 +34,7 @@ async function buildMaintenanceResponse(maintenanceId: number): Promise<Maintena
     start_date_time: maintenance.start_date_time,
     rrule: maintenance.rrule,
     timezone: maintenance.timezone,
+    reminder_lead_times: leadTimesToMinutes(maintenance.reminder_lead_times),
     duration_seconds: maintenance.duration_seconds,
     status: maintenance.status as "ACTIVE" | "INACTIVE",
     monitors: monitors.map((m) => ({
@@ -106,6 +108,12 @@ export const PATCH: RequestHandler = async ({ locals, request }) => {
     return json(errorResponse, { status: 400 });
   }
 
+  const leadTimesError = leadTimesBodyError(body.reminder_lead_times);
+  if (leadTimesError) {
+    const errorResponse: BadRequestResponse = { error: { code: "BAD_REQUEST", message: leadTimesError } };
+    return json(errorResponse, { status: 400 });
+  }
+
   // Validate duration_seconds if provided
   if (body.duration_seconds !== undefined) {
     if (body.duration_seconds <= 0) {
@@ -161,6 +169,9 @@ export const PATCH: RequestHandler = async ({ locals, request }) => {
   }
   if (body.timezone !== undefined) {
     updateData.timezone = body.timezone;
+  }
+  if (body.reminder_lead_times !== undefined) {
+    updateData.reminder_lead_times = body.reminder_lead_times;
   }
   if (body.duration_seconds !== undefined) {
     updateData.duration_seconds = body.duration_seconds;

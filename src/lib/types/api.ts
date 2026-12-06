@@ -314,6 +314,8 @@ export interface MaintenanceResponse {
   start_date_time: number;
   rrule: string;
   timezone: string | null;
+  /** Minutes before the start at which a reminder goes out, largest first; null follows the site setting. */
+  reminder_lead_times: number[] | null;
   duration_seconds: number;
   status: "ACTIVE" | "INACTIVE";
   monitors: MaintenanceMonitor[];
@@ -342,6 +344,8 @@ export interface CreateMaintenanceRequest {
   start_date_time: number;
   rrule: string;
   timezone?: string | null;
+  /** Minutes before the start at which a reminder goes out (1 minute to 90 days, at most 8); null follows the site setting. */
+  reminder_lead_times?: number[] | null;
   duration_seconds: number;
   monitors?: MaintenanceMonitor[];
 }
@@ -356,6 +360,7 @@ export interface UpdateMaintenanceRequest {
   start_date_time?: number;
   rrule?: string;
   timezone?: string | null;
+  reminder_lead_times?: number[] | null;
   duration_seconds?: number;
   status?: "ACTIVE" | "INACTIVE";
   monitors?: MaintenanceMonitor[];
