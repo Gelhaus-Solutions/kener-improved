@@ -50,8 +50,7 @@ export function hashProbeToken(token: string): string {
 }
 
 export type ProbeAuthResult =
-  | { ok: true; agent: ProbeAgentRecord }
-  | { ok: false; reason: "missing" | "unknown" | "disabled" };
+  { ok: true; agent: ProbeAgentRecord } | { ok: false; reason: "missing" | "unknown" | "disabled" };
 
 /**
  * Resolves a presented token to the agent that holds it.
@@ -85,6 +84,13 @@ export async function authenticateProbe(token: unknown): Promise<ProbeAuthResult
   // which for two hex digests of the same function can only mean a truncated or
   // hand-edited row. Refusing is right either way.
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return { ok: false, reason: "unknown" };
+  }
+
+  // A fleet region has no token to present: its row carries a placeholder
+  // hash so the column stays non-null, and Kener is the one that calls out to
+  // it. Refusing here keeps that placeholder from ever being a credential.
+  if (agent.transport === "FLEET") {
     return { ok: false, reason: "unknown" };
   }
 

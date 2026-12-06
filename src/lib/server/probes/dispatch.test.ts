@@ -21,6 +21,9 @@ vi.mock("../db/db.js", () => ({
   },
 }));
 
+const fleet = { fleetConnectionFor: vi.fn<(id: number) => Promise<unknown>>() };
+vi.mock("./fleet/connection.js", () => ({ fleetConnectionFor: (id: number) => fleet.fleetConnectionFor(id) }));
+
 vi.mock("../controllers/siteDataController.js", () => ({
   GetSiteDataByKey: () => fake.GetSiteDataByKey(),
 }));
@@ -75,6 +78,7 @@ function monitor(overrides: Partial<MonitorRecordTyped> = {}): MonitorRecordType
 beforeEach(() => {
   registry.clear("test reset");
   for (const spy of Object.values(fake)) spy.mockReset();
+  fleet.fleetConnectionFor.mockReset();
   fake.getProbeTargetsForMonitor.mockResolvedValue([]);
   fake.getMergeRegions.mockResolvedValue([]);
   fake.getMonitorMergePolicy.mockResolvedValue(undefined);
@@ -90,6 +94,79 @@ describe("isProbeEligible", () => {
     for (const type of ["GROUP", "HEARTBEAT", "SQL", "PROMETHEUS", "DOCKER", "NONE"]) {
       expect(isProbeEligible(type)).toBe(false);
     }
+  });
+});
+
+describe("planProbeExecution with a fleet region", () => {
+  function fleetConnection(overrides: Partial<ProbeAgentRecord> = {}) {
+    return {
+      agent: agent({
+        id: 7,
+        region_id: 4,
+        transport: "FLEET",
+        fleet_hint: "weur",
+        capabilities: '["API"]',
+        ...overrides,
+      }),
+      send: vi.fn(),
+      close: vi.fn(),
+      lastHeartbeatAt: 0,
+      missedHeartbeats: 0,
+      disconnectedEmitted: false,
+      pending: new Map(),
+    };
+  }
+
+  it("votes through the fleet connection, with no socket in the registry", async () => {
+    const connection = fleetConnection();
+    fleet.fleetConnectionFor.mockResolvedValue(connection);
+    fake.getProbeTargetsForMonitor.mockResolvedValue([target({ agent_id: 7, region_id: 4, transport: "FLEET" })]);
+
+    const plan = await planProbeExecution(monitor());
+
+    expect(fleet.fleetConnectionFor).toHaveBeenCalledWith(7);
+    expect(plan.voting.map((s) => [s.connection, s.regionId])).toEqual([[connection, 4]]);
+  });
+
+  it("is absent when the fleet cannot be used, so the monitor is checked locally", async () => {
+    fleet.fleetConnectionFor.mockResolvedValue(undefined);
+    fake.getProbeTargetsForMonitor.mockResolvedValue([target({ agent_id: 7, region_id: 4, transport: "FLEET" })]);
+
+    const plan = await planProbeExecution(monitor());
+    expect(plan.voting).toEqual([]);
+    expect(plan.localSlots).toEqual([]);
+  });
+
+  it("skips a monitor type the Worker does not run, from the capabilities it reports", async () => {
+    fleet.fleetConnectionFor.mockResolvedValue(fleetConnection());
+    fake.getProbeTargetsForMonitor.mockResolvedValue([target({ agent_id: 7, region_id: 4, transport: "FLEET" })]);
+
+    const plan = await planProbeExecution(monitor({ monitor_type: "TCP", type_data: { host: "h", port: 1 } }));
+    expect(plan.voting).toEqual([]);
+  });
+
+  it("never asks the fleet about a daemon target", async () => {
+    registry.register(agent({ id: 2, region_id: 3 }), vi.fn(), vi.fn());
+    fake.getProbeTargetsForMonitor.mockResolvedValue([target({ agent_id: 2, region_id: 3, transport: "WS" })]);
+
+    await planProbeExecution(monitor());
+    expect(fleet.fleetConnectionFor).not.toHaveBeenCalled();
+  });
+
+  it("keeps a monitor that carries a secret off the fleet unless it opted in", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    fleet.fleetConnectionFor.mockResolvedValue(fleetConnection());
+    fake.getProbeTargetsForMonitor.mockResolvedValue([target({ agent_id: 7, region_id: 4, transport: "FLEET" })]);
+    process.env.FLEET_TEST_TOKEN = "s3cret";
+
+    const carrying = { url: "https://example.com/$FLEET_TEST_TOKEN", timeout: 1000 };
+    expect((await planProbeExecution(monitor({ type_data: carrying }))).voting).toEqual([]);
+    expect(
+      (await planProbeExecution(monitor({ type_data: { ...carrying, allowPlaintextSecrets: true } }))).voting,
+    ).toHaveLength(1);
+
+    delete process.env.FLEET_TEST_TOKEN;
+    warn.mockRestore();
   });
 });
 

@@ -6,6 +6,8 @@ import { MERGED_REGION_ID } from "../db/regions.js";
 import { currentOrgIdOrDefault } from "../db/orgContext.js";
 import { encode, newMessageId, type AssignMessage } from "./protocol.js";
 import { getConnection, type AssignmentOutcome, type ProbeConnection } from "./registry.js";
+import { DEFAULT_ASSIGNMENT_TIMEOUT_MS, REMOTE_SLACK_MS } from "./timing.js";
+import { fleetConnectionFor } from "./fleet/connection.js";
 import { resolveTypeDataSecrets, typeDataCarriesSecret } from "./secrets.js";
 import type { ProbeTarget } from "../db/repositories/probes.js";
 import {
@@ -53,19 +55,6 @@ import { GetSiteDataByKey } from "../controllers/siteDataController.js";
  * about a live socket goes with it; the message envelope, `region_id` end to
  * end, and the eligibility rule are what stay.
  */
-
-/** How long to wait for a region-0 probe before checking it ourselves, when the monitor sets no timeout. */
-const DEFAULT_ASSIGNMENT_TIMEOUT_MS = 10_000;
-
-/**
- * Added to the monitor's own timeout to get the deadline for a remote check.
- *
- * The probe is running the same service class with the same timeout, so waiting
- * exactly that long would race its own answer and fall back to local at almost
- * the moment the result arrived - doubling the check and throwing away the one
- * that worked. The slack covers the round trip and the probe's own scheduling.
- */
-const REMOTE_SLACK_MS = 5_000;
 
 /** One connected agent, with the region its samples mean and the mode it observes under. */
 export interface ProbeSource {
@@ -170,7 +159,12 @@ export async function planProbeExecution(monitor: MonitorRecordTyped): Promise<P
   // Connected, capable agents, with the region each one's samples actually mean.
   const connected: Array<{ connection: ProbeConnection; regionId: number }> = [];
   for (const target of targets) {
-    const connection = getConnection(target.agent_id);
+    // A fleet region has no socket in the registry: it is reached over HTTPS and
+    // its connection is built on demand. Either way what comes back is a
+    // `ProbeConnection`, so nothing below knows which kind it holds.
+    const connection =
+      getConnection(target.agent_id) ??
+      (target.transport === "FLEET" ? await fleetConnectionFor(target.agent_id) : undefined);
     if (!connection) continue;
 
     // The agent reports what it can actually run, and it is intersected with the
