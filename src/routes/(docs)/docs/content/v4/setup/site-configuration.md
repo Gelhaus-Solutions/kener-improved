@@ -123,9 +123,13 @@ If `eventListPlacement` is not set, Kener uses `aside` when `showInlineEvents` i
 | `started`  | Event enters ONGOING state      | On      |
 | `ended`    | Event enters COMPLETED state    | On      |
 
-### Reminder buffer {#reminder-buffer}
+### Reminder lead times {#reminder-lead-times}
 
-`reminder_buffer_hours` (default `1`, minimum `1`) sets how many hours before the event start time the status transitions from SCHEDULED to READY.
+`reminder_lead_times_minutes` is a list of up to 8 values, each 1 minute to 90 days. A `reminder` notification goes out once at each lead time before the event starts. The smallest lead time also moves the event from SCHEDULED to READY. When several lead times are due at once, one reminder goes out for the smallest.
+
+An event created or moved inside a lead time is not reminded at it; the creation notice covers it. A maintenance can set its own list, which replaces this one.
+
+Without the list, `reminder_buffer_hours` (default `1`, minimum `1`) is the single lead time.
 
 See [Maintenance Events → Subscriber Notifications](/docs/v4/maintenances/events#subscriber-notifications) for the full lifecycle flow.
 

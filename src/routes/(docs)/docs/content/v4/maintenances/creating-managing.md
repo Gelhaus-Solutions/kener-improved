@@ -93,8 +93,9 @@ Use **Manage → Maintenances** to create and manage planned work windows.
     - Start date/time
     - Duration
 4. For a recurring maintenance, check **Timezone**. A new maintenance uses your browser timezone, and the start time is local time in that zone. Choose **None (repeat in UTC)** to repeat at one UTC time. See [Time Zones and Daylight Saving](/docs/v4/maintenances/rrule-patterns#timezone-considerations).
-5. Select affected monitors and set impact.
-6. Click **Create Maintenance**.
+5. Optionally set **Reminder lead times**: minutes before the start at which subscribers are reminded, such as `1440, 60`. Empty follows the site setting. See [Reminder lead times](/docs/v4/setup/site-configuration#reminder-lead-times).
+6. Select affected monitors and set impact.
+7. Click **Create Maintenance**.
    **First Occurrence Date/Time** (Required)
 
 ## Impact settings {#impact-settings}
@@ -254,6 +255,8 @@ From the maintenances list:
 - RRULE (frequency, interval, days)
 - Timezone
 - Duration
+
+**Reminder lead times** can be edited at any time and do not move events.
 
 **Warning:** Changing schedule settings affects event generation:
 
