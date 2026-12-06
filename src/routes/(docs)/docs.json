@@ -78,6 +78,10 @@
                     {
                       "title": "Backup and Restore",
                       "content": "v4/setup/backup-restore"
+                    },
+                    {
+                      "title": "Configuration as Code",
+                      "content": "v4/setup/config-as-code"
                     }
                   ]
                 },
