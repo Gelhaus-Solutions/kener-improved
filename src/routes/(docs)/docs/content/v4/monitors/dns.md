@@ -20,17 +20,18 @@ For DNS-over-TLS (`transport: "TLS"`), `nameServer` is required.
 
 ## Configuration fields {#configuration-fields}
 
-| Field                 | Type          | Default | Notes                                              |
-| :-------------------- | :------------ | :------ | :------------------------------------------------- |
-| `host`                | `string`      | —       | Required                                           |
-| `transport`           | `UDP\|TLS`    | `UDP`   | Query transport                                    |
-| `nameServer`          | `string`      | `""`    | Optional for UDP; required for TLS                   |
-| `tlsPort`             | `number`      | `853`   | DoT port when `transport` is `TLS`                 |
-| `tlsServername`       | `string`      | `""`    | TLS SNI hostname for IP-based DoT resolvers        |
-| `allowSelfSignedCert` | `boolean`     | `false` | Disable TLS verification for private DoT resolvers |
-| `lookupRecord`        | `string`      | `A`     | Required                                           |
-| `matchType`           | `ANY\|ALL`    | `ANY`   | Required                                           |
-| `values`              | `string[]`    | `[]`    | Required (non-empty values)                        |
+| Field                 | Type       | Default | Notes                                              |
+| :-------------------- | :--------- | :------ | :------------------------------------------------- |
+| `host`                | `string`   |         | Required                                           |
+| `transport`           | `UDP\|TLS` | `UDP`   | Query transport                                    |
+| `nameServer`          | `string`   | `""`    | Optional for UDP; required for TLS                 |
+| `tlsPort`             | `number`   | `853`   | DoT port when `transport` is `TLS`                 |
+| `tlsServername`       | `string`   | `""`    | TLS SNI hostname for IP-based DoT resolvers        |
+| `allowSelfSignedCert` | `boolean`  | `false` | Disable TLS verification for private DoT resolvers |
+| `validateDnssec`      | `boolean`  | `false` | DOWN unless the DNSSEC chain validates             |
+| `lookupRecord`        | `string`   | `A`     | Required                                           |
+| `matchType`           | `ANY\|ALL` | `ANY`   | Required                                           |
+| `values`              | `string[]` | `[]`    | Required (non-empty values)                        |
 
 ## Transport modes {#transport-modes}
 
@@ -40,17 +41,33 @@ Standard DNS over UDP port 53. When `nameServer` is blank, Kener walks authorita
 
 ### DNS-over-TLS (DoT)
 
-Encrypted DNS over TCP port 853 (RFC 7858). Queries go directly to the configured resolver — authoritative lookup is not used.
+Encrypted DNS over TCP port 853 (RFC 7858). Queries go directly to the configured resolver; authoritative lookup is not used.
 
 Common public resolvers:
 
-| Resolver | Address   | TLS Server Name     |
-| :------- | :-------- | :------------------ |
-| Google   | `8.8.8.8` | `dns.google`        |
+| Resolver   | Address   | TLS Server Name      |
+| :--------- | :-------- | :------------------- |
+| Google     | `8.8.8.8` | `dns.google`         |
 | Cloudflare | `1.1.1.1` | `cloudflare-dns.com` |
-| Quad9    | `9.9.9.9` | `dns.quad9.net`     |
+| Quad9      | `9.9.9.9` | `dns.quad9.net`      |
 
 When connecting to an IP address, set `tlsServername` to the provider's hostname if the resolver requires SNI.
+
+## DNSSEC validation {#dnssec-validation}
+
+With `validateDnssec: true`, Kener validates the answer itself, from the root trust anchor down through each zone's DS and DNSKEY records. The query goes to `nameServer` (`8.8.8.8` when blank) over the configured transport; the resolver does not need to validate. CNAMEs are followed and validated in their own zones.
+
+The monitor is **DOWN** when the chain does not validate, and the error names the zone and record that failed:
+
+| Failure     | Example                                                                            |
+| :---------- | :--------------------------------------------------------------------------------- |
+| unsigned    | `example.com. has no DS record in its parent: the zone is not signed`              |
+| bogus       | `no DNSKEY of example.com. matches the DS in the parent (key 2371)`                |
+| expired     | `the signature on example.com. A (key 2371) expired at 2026-12-01T00:00:00.000Z`   |
+| unsupported | `example.com. is only vouched for with DSA or digests this validator cannot check` |
+| resolver    | `query for com. DNSKEY failed: no answer from 8.8.8.8:53 within 3000 ms`           |
+
+Expected values are compared only against the validated records.
 
 ## Match behavior {#match-behavior}
 
