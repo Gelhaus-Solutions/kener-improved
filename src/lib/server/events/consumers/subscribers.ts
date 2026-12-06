@@ -16,6 +16,7 @@ import type { MaintenanceEventRecordDetailed } from "../../types/db.js";
 import type { EventType } from "$lib/event-taxonomy.js";
 import type { EventConsumer, OutboxEvent, DeliveryTarget, DeliveryResult, DeliveryOptions } from "../types.js";
 import GC from "../../../global-constants.js";
+import { UnsubscribeHeaders } from "../../subscribers/unsubscribe.js";
 
 // Subscriber email as a consumer of the bus.
 //
@@ -163,7 +164,7 @@ async function maintenanceGates(): Promise<Record<string, boolean>> {
  * is indistinguishable from a row saying "resolved nobody because the query
  * broke", and the second is the bug this is looking for.
  */
-async function isNotifiable(event: OutboxEvent): Promise<boolean> {
+export async function isNotifiable(event: OutboxEvent): Promise<boolean> {
   if (event.type === "incident.comment_added") return await isShownOnStatusPage(event);
 
   // C1. The second incident-family event this consumer listens to, and the only
@@ -392,7 +393,7 @@ async function renderMaintenanceUpdate(event: OutboxEvent): Promise<Subscription
   return maintenanceUpdateToVariables(detailed, String(payload.update_text ?? ""), updateId, monitorNames, siteUrl);
 }
 
-async function renderVariables(event: OutboxEvent): Promise<SubscriptionVariableMap | null> {
+export async function renderVariables(event: OutboxEvent): Promise<SubscriptionVariableMap | null> {
   if (event.type === "incident.comment_added") return await renderIncidentComment(event);
   if (event.type === "maintenance.update_posted") return await renderMaintenanceUpdate(event);
   if (event.type === "postmortem.published") return await renderPostmortem(event);
@@ -437,7 +438,7 @@ async function findDeliveryId(eventId: string, target: DeliveryTarget): Promise<
  * floor, so the scoped query resolves exactly the set the unscoped one did until
  * somebody creates a scoped subscription on purpose.
  */
-async function recipientQueryFor(event: OutboxEvent): Promise<RecipientQuery> {
+export async function recipientQueryFor(event: OutboxEvent): Promise<RecipientQuery> {
   const payload = payloadOf(event);
 
   // Both incident-family events resolve recipients the same way, because a
@@ -530,12 +531,15 @@ export const subscribersConsumer: EventConsumer = {
     // means a delivery row written before the cutover and one written after are
     // still the same kind of thing, so the retry in `email.ts` and the retry
     // here replay identically.
+    const siteVariables = siteDataToVariables(await GetAllSiteData());
     const emailJob = {
       toEmails: [method.method_value],
       templateHtmlBody: template.template_html_body || "",
       templateSubject: template.template_subject || "Event Update",
       templateTextBody: template.template_text_body || "",
-      variables: { ...siteDataToVariables(await GetAllSiteData()), ...variables },
+      variables: { ...siteVariables, ...variables },
+      // A way out that needs no login, on every notification (E3).
+      headers: UnsubscribeHeaders(siteVariables.site_url, method.id),
     };
 
     const request = {

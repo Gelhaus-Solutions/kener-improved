@@ -272,7 +272,7 @@
       } else {
         showAddDialog = false;
         resetAddForm();
-        toast.success("Subscriber added successfully");
+        toast.success(result.status === "invited" ? "Invitation sent" : "Subscriber added");
         await fetchSubscribers();
       }
     } catch (error) {

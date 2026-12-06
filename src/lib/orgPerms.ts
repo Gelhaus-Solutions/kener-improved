@@ -24,6 +24,11 @@ export const orgPermissions: Array<{ id: string; permission_name: string }> = [
   // Audit log (P1)
   { id: "audit.read", permission_name: "View the audit log" },
 
+  // Subscriber list export (E3). Its own permission, granted to admin only like
+  // every fork permission: the list is the one thing an attacker with a stolen
+  // session most wants, and `subscribers.read` is held by far more people.
+  { id: "subscribers.export", permission_name: "Export the subscriber list" },
+
   // Sessions (P3). Reading and revoking your *own* sessions needs no permission
   // at all: a user must always be able to see whether somebody else is using
   // their account. This one is only for acting on somebody else's.
@@ -90,6 +95,9 @@ export const orgPermissions: Array<{ id: string; permission_name: string }> = [
  */
 export const ORG_ACTION_PERMISSION_MAP: Record<string, string | null> = {
   getAuditLog: "audit.read",
+  exportSubscribers: "subscribers.export",
+  // Bulk add is `subscribers.write` like adding one; the export is the privileged half.
+  importSubscribers: "subscribers.write",
 
   // Retention (F6c). A fork-invented action mapped onto the upstream settings
   // permission rather than a new one: it reads the retention policy and reports

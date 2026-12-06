@@ -14,6 +14,8 @@ export default async function send(
   to: string[],
   from?: string,
   emailTextBody?: string,
+  /** Extra mail headers; subscriber mail carries `List-Unsubscribe`. */
+  headers?: Record<string, string>,
 ) {
   // Implementation for sending email notification using the provided triggerRecord, variables, and template
 
@@ -50,6 +52,7 @@ export default async function send(
         subject: subject,
         html: htmlBody,
         text: textBody,
+        ...(headers ? { headers } : {}),
       };
       let resp = await resend.emails.send(emailBody);
       if (!!resp.error) {
@@ -65,6 +68,7 @@ export default async function send(
         subject: subject, // email subject
         text: textBody, // plain text body
         html: htmlBody, // HTML body (if any)
+        ...(headers ? { headers } : {}),
       };
       return await transport.sendMail(mailOptions);
     } else {

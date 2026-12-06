@@ -15,6 +15,7 @@ import { EMAIL_CONSUMER } from "../events/consumers/email.js";
 import { effectiveMode } from "../events/consumers.js";
 import subscribersConsumer from "../events/consumers/subscribers.js";
 import emailQueue from "./emailQueue.js";
+import { UnsubscribeHeaders } from "../subscribers/unsubscribe.js";
 let subscriberQueue: Queue | null = null;
 let worker: Worker | null = null;
 const queueName = "subscriberQueue";
@@ -131,6 +132,9 @@ const addWorker = () => {
           templateSubject: template.template_subject || "Event Update",
           templateTextBody: template.template_text_body || "",
           variables: emailVars,
+          // Identical to what the bus consumer builds, so the shadow diff has
+          // nothing to report about it.
+          headers: UnsubscribeHeaders(templateSiteVars.site_url, recipient.subscriber_method_id),
         };
 
         // One row per recipient, written before the send so a message that never

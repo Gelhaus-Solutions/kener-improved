@@ -7,6 +7,7 @@ import { GetSiteDataByKey } from "../controllers/siteDataController.js";
 import { GetNowTimestampUTC } from "../tool.js";
 import { ensurePartitions } from "../db/partitions.js";
 import { runRetention } from "../services/retention.js";
+import { PurgeUnconfirmed } from "../subscribers/admission.js";
 
 let dailyCleanupQueue: Queue | null = null;
 let worker: Worker | null = null;
@@ -82,6 +83,16 @@ const pruneAuditLog = async (): Promise<number> => {
     // with; that is the job people actually notice not running.
     console.error("Audit log pruning failed:", error);
     return 0;
+  }
+};
+
+/** Invitations nobody accepted and phone numbers nobody confirmed (E3). Housekeeping, so it never fails the job. */
+const purgeUnconfirmedSubscribers = async (): Promise<void> => {
+  try {
+    const removed = await PurgeUnconfirmed();
+    if (removed > 0) console.log(`Removed ${removed} subscriber(s) that never confirmed`);
+  } catch (error) {
+    console.error("Unconfirmed subscriber purge failed:", error);
   }
 };
 
@@ -202,6 +213,7 @@ const addWorker = () => {
         const perOrg = await runWithOrg(orgId, async () => {
           const result = await runDailyCleanup();
           const audit = await pruneAuditLog();
+          await purgeUnconfirmedSubscribers();
           return { result, audit };
         });
         deletedRows += perOrg.result.deletedRows;

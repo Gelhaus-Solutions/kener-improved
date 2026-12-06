@@ -228,35 +228,12 @@ export async function AdminUpdateSubscriptionStatus(
 }
 
 /**
- * Admin: Delete a subscriber completely (user, method, and all subscriptions)
+ * Admin: Delete a subscriber completely (method, subscriptions, and the user if it was their last).
+ *
+ * Delivery history stays, anonymised; see `subscribers/erasure.ts`.
  */
 export async function AdminDeleteSubscriber(methodId: number): Promise<{ success: boolean; error?: string }> {
-  // Get method to find user
-  const method = await db.getSubscriberMethodById(methodId);
-  if (!method) {
-    return { success: false, error: "Subscriber not found" };
-  }
-
-  // Delete all subscriptions for this method
-  const subscriptions = await db.getUserSubscriptionsV2({
-    subscriber_method_id: methodId,
-  });
-
-  for (const sub of subscriptions) {
-    await db.deleteUserSubscriptionV2(sub.id);
-  }
-
-  // Delete the method
-  await db.deleteSubscriberMethod(methodId);
-
-  // Check if user has any other methods
-  const otherMethods = await db.getSubscriberMethodsByUserId(method.subscriber_user_id);
-  if (otherMethods.length === 0) {
-    // Delete the user too
-    await db.deleteSubscriberUser(method.subscriber_user_id);
-  }
-
-  return { success: true };
+  return await EraseSubscriberMethod(methodId);
 }
 
 /**
@@ -426,6 +403,8 @@ export interface RecipientQuery {
   severity?: string | null;
   /** True for an incident marked global. */
   is_global?: boolean;
+  /** The channel to resolve for. Email when absent. */
+  method_type?: SubscriptionMethodType;
 }
 
 /**
@@ -455,12 +434,15 @@ export async function ResolveRecipients(query: RecipientQuery): Promise<ActiveEm
     page_ids: pageIds,
     acceptable_min_severities: query.event_class === "incidents" ? acceptableFloorsFor(query.severity) : null,
     is_global: isGlobal,
+    method_type: query.method_type,
   });
 }
 
 // ============ Public Subscription Functions ============
 
 import { GenerateTokenWithExpiry, VerifyToken } from "./commonController.js";
+import { EraseSubscriberMethod } from "../subscribers/erasure.js";
+import { Unsuppress } from "../subscribers/suppression.js";
 import { GenerateRandomNumber, ValidateEmail, GetNowTimestampUTC } from "../tool.js";
 import sendEmail from "../notification/email_notification.js";
 import { GetAllSiteData } from "./controller.js";
@@ -512,6 +494,30 @@ export async function VerifySubscriberToken(token: string): Promise<{
   };
 
   return { success: true, user, method, subscriptions };
+}
+
+/**
+ * Verifies the token and, when `methodId` is given, targets that channel instead.
+ *
+ * The token is minted for the email method a person confirmed. A webhook or a
+ * phone number they add later is another method of the same subscriber, and
+ * everything that edits a subscription has to be able to address it. Ownership is
+ * checked here, once: a token for one subscriber must never reach another's
+ * channel by guessing an id.
+ */
+export async function VerifySubscriberTokenFor(
+  token: string,
+  methodId?: number,
+): Promise<Awaited<ReturnType<typeof VerifySubscriberToken>>> {
+  const result = await VerifySubscriberToken(token);
+  if (!result.success || methodId === undefined || methodId === result.method?.id) return result;
+
+  const target = await db.getSubscriberMethodById(Number(methodId));
+  if (!target || target.subscriber_user_id !== result.user?.id) {
+    return { success: false, error: "Channel not found" };
+  }
+  if (target.status !== "ACTIVE") return { success: false, error: "Channel is not active" };
+  return { ...result, method: target };
 }
 
 /**
@@ -612,6 +618,9 @@ export async function VerifySubscriberOTP(
     verification_code: null,
     verification_expires_at: null,
   });
+  // They typed the code we mailed them: whatever an earlier unsubscribe said, this
+  // is the person saying yes again.
+  await Unsuppress("email", normalizedEmail);
 
   // Create or get email method
   let method = await db.getSubscriberMethodByUserAndType(user.id, "email", normalizedEmail);
@@ -621,7 +630,14 @@ export async function VerifySubscriberOTP(
       method_type: "email",
       method_value: normalizedEmail,
       status: "ACTIVE",
+      confirmed_at: new Date(),
     });
+  } else if (method.status === "BOUNCED" || method.status === "PENDING") {
+    // A code that arrived proves the mailbox takes mail, which is what a bounce
+    // wanted to find out and what an invitation was waiting for. An address an
+    // administrator added is PENDING until here, and the subscriptions they chose
+    // start to deliver the moment it is not.
+    await db.reactivateMethod(method.id);
   }
 
   // Generate token (1 year expiry)
@@ -664,9 +680,11 @@ export async function UpdateSubscriberScope(
     scope_id?: string;
     min_severity?: string;
     enabled?: boolean;
+    /** The channel to edit; the token's own email method when absent. */
+    method_id?: number;
   },
 ): Promise<{ success: boolean; error?: string }> {
-  const verifyResult = await VerifySubscriberToken(token);
+  const verifyResult = await VerifySubscriberTokenFor(token, scope.method_id);
   if (!verifyResult.success || !verifyResult.user || !verifyResult.method) {
     return { success: false, error: verifyResult.error || "Invalid token" };
   }
@@ -786,9 +804,9 @@ export async function GetScopeMode(methodId: number, eventClass: string): Promis
  */
 export async function RemoveSubscriberScope(
   token: string,
-  scope: { event_class: SubscriptionEventType; scope_type: string; scope_id: string },
+  scope: { event_class: SubscriptionEventType; scope_type: string; scope_id: string; method_id?: number },
 ): Promise<{ success: boolean; error?: string; widened?: boolean }> {
-  const verifyResult = await VerifySubscriberToken(token);
+  const verifyResult = await VerifySubscriberTokenFor(token, scope.method_id);
   if (!verifyResult.success || !verifyResult.user || !verifyResult.method) {
     return { success: false, error: verifyResult.error || "Invalid token" };
   }
@@ -803,7 +821,7 @@ export async function RemoveSubscriberScope(
   );
   if (remaining.length > 0) return { success: true, widened: false };
 
-  await SetSubscriberScopeMode(token, scope.event_class, "ALL");
+  await SetSubscriberScopeMode(token, scope.event_class, "ALL", scope.method_id);
   return { success: true, widened: true };
 }
 
@@ -824,15 +842,21 @@ export async function SetSubscriberScopeMode(
   token: string,
   eventClass: SubscriptionEventType,
   mode: "ALL" | "NARROW",
+  methodId?: number,
 ): Promise<{ success: boolean; error?: string }> {
-  const verifyResult = await VerifySubscriberToken(token);
+  const verifyResult = await VerifySubscriberTokenFor(token, methodId);
   if (!verifyResult.success || !verifyResult.user || !verifyResult.method) {
     return { success: false, error: verifyResult.error || "Invalid token" };
   }
 
   if (mode === "ALL") {
     await db.deleteNarrowScopedSubscriptions(verifyResult.method.id, eventClass);
-    return await UpdateSubscriberScope(token, { event_class: eventClass, scope_type: "ALL", enabled: true });
+    return await UpdateSubscriberScope(token, {
+      event_class: eventClass,
+      scope_type: "ALL",
+      enabled: true,
+      method_id: methodId,
+    });
   }
 
   // Narrowing with nothing chosen yet would be a total unsubscribe, so the
@@ -843,14 +867,20 @@ export async function SetSubscriberScopeMode(
   if (narrow.length === 0) {
     return { success: false, error: "Choose at least one page or component before narrowing" };
   }
-  return await UpdateSubscriberScope(token, { event_class: eventClass, scope_type: "ALL", enabled: false });
+  return await UpdateSubscriberScope(token, {
+    event_class: eventClass,
+    scope_type: "ALL",
+    enabled: false,
+    method_id: methodId,
+  });
 }
 
 export async function UpdateSubscriberPreferences(
   token: string,
   preferences: { incidents?: boolean; maintenances?: boolean },
+  methodId?: number,
 ): Promise<{ success: boolean; error?: string }> {
-  const verifyResult = await VerifySubscriberToken(token);
+  const verifyResult = await VerifySubscriberTokenFor(token, methodId);
   if (!verifyResult.success || !verifyResult.user || !verifyResult.method) {
     return { success: false, error: verifyResult.error || "Invalid token" };
   }

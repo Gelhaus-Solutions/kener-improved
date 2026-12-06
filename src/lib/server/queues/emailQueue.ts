@@ -4,12 +4,13 @@
  * Each job sends to exactly one recipient for privacy
  */
 
-import { Queue, Worker, Job, type JobsOptions } from "bullmq";
+import { Queue, Worker, Job, UnrecoverableError, type JobsOptions } from "bullmq";
 import q from "./q.js";
 import sendEmail from "../notification/email_notification.js";
 import { CreateMD5Hash } from "../controllers/commonController.js";
 import db from "../db/db.js";
 import { nextAttemptAt, MAX_DELIVERY_ATTEMPTS } from "../events/retry.js";
+import { RecordEmailFailure, RecordEmailSuccess } from "../subscribers/bounce.js";
 
 let emailQueue: Queue | null = null;
 let worker: Worker | null = null;
@@ -23,6 +24,8 @@ export interface EmailJobData {
   templateTextBody?: string;
   variables: Record<string, string | number | boolean>;
   fromEmail?: string;
+  /** Extra mail headers, for the one-click unsubscribe of subscriber mail. */
+  headers?: Record<string, string>;
   /**
    * The `event_deliveries` row this send belongs to, when there is one.
    *
@@ -59,6 +62,8 @@ async function recordDeliveryOutcome(
   ok: boolean,
   error: string | null,
   durationMs: number,
+  /** The mailbox refused for good, so the ladder is skipped and the row goes DEAD. */
+  permanent = false,
 ): Promise<void> {
   if (!deliveryId) return;
   try {
@@ -67,7 +72,7 @@ async function recordDeliveryOutcome(
     if (!delivery) return;
 
     const attempts = delivery.attempts + 1;
-    const next = ok ? null : nextAttemptAt(attempts, now);
+    const next = ok || permanent ? null : nextAttemptAt(attempts, now);
     await db.completeEventDeliveryAttempt(deliveryId, {
       status: ok ? "DELIVERED" : next === null ? "DEAD" : "FAILED",
       attempts,
@@ -86,11 +91,35 @@ async function recordDeliveryOutcome(
   }
 }
 
+/**
+ * Tells the subscriber list how a send went, and says whether the mailbox is gone.
+ *
+ * Never throws: bookkeeping about an address must not change whether the send
+ * is retried. The list is touched only when the mailbox is the problem, see
+ * `classifyEmailFailure`.
+ */
+async function noteMailboxOutcome(toEmails: string[], error: unknown, final: boolean): Promise<boolean> {
+  let hard = false;
+  for (const address of toEmails) {
+    try {
+      if (error === null) {
+        await RecordEmailSuccess(address);
+      } else {
+        const result = await RecordEmailFailure(address, error, final);
+        hard = hard || result.kind === "hard";
+      }
+    } catch (e) {
+      console.error(`email: could not record the outcome for ${address}:`, e);
+    }
+  }
+  return hard;
+}
+
 const addWorker = () => {
   if (worker) return worker;
 
   worker = q.createWorker(getQueue(), async (job: Job): Promise<void> => {
-    const { toEmails, templateHtmlBody, templateSubject, templateTextBody, variables, fromEmail } =
+    const { toEmails, templateHtmlBody, templateSubject, templateTextBody, variables, fromEmail, headers } =
       job.data as EmailJobData;
 
     const { delivery_id } = job.data as EmailJobData;
@@ -104,17 +133,24 @@ const addWorker = () => {
         toEmails, // Single recipient array
         fromEmail,
         templateTextBody,
+        headers,
       );
       await recordDeliveryOutcome(delivery_id, true, null, Date.now() - startedAt);
+      await noteMailboxOutcome(toEmails, null, false);
       // console.log(`📧 Email sent to ${toEmails}`);
     } catch (error) {
       console.error(`Failed to send email to ${toEmails}:`, error);
+      const final = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
+      const hard = await noteMailboxOutcome(toEmails, error, final);
       await recordDeliveryOutcome(
         delivery_id,
         false,
         error instanceof Error ? error.message : String(error),
         Date.now() - startedAt,
+        hard,
       );
+      // A mailbox that does not exist will not exist on the next attempt either.
+      if (hard) throw new UnrecoverableError(error instanceof Error ? error.message : String(error));
       throw error; // Re-throw to trigger retry
     }
   });
