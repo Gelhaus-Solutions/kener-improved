@@ -924,6 +924,66 @@ export class MaintenancesRepository extends BaseRepository {
   }
 
   /**
+   * Every occurrence that overlaps `[from, to)`, with its maintenance (J5).
+   *
+   * Overlap rather than "started inside", and hidden monitors are not filtered
+   * out: this feeds an authenticated evidence export, where an occurrence that
+   * began before the period but ran into it is part of what the period's
+   * numbers were adjusted for. The public events list answers a different
+   * question and keeps its own query.
+   */
+  async getMaintenanceEventsOverlapping(
+    from: number,
+    to: number,
+  ): Promise<
+    Array<{
+      event_id: number;
+      maintenance_id: number;
+      title: string;
+      description: string | null;
+      is_global: string;
+      suppress_alerts: string | null;
+      status: string;
+      start_date_time: number;
+      end_date_time: number;
+    }>
+  > {
+    return await this.table("maintenances_events")
+      .join("maintenances", "maintenances_events.maintenance_id", "maintenances.id")
+      .select(
+        "maintenances_events.id as event_id",
+        "maintenances_events.maintenance_id",
+        "maintenances.title",
+        "maintenances.description",
+        "maintenances.is_global",
+        "maintenances.suppress_alerts",
+        "maintenances_events.status",
+        "maintenances_events.start_date_time",
+        "maintenances_events.end_date_time",
+      )
+      .where("maintenances_events.start_date_time", "<", to)
+      .andWhere("maintenances_events.end_date_time", ">", from)
+      .orderBy("maintenances_events.start_date_time", "asc")
+      .orderBy("maintenances_events.id", "asc");
+  }
+
+  /** The component tags for many maintenances at once (J5). */
+  async getMonitorTagsForMaintenances(maintenanceIds: ReadonlyArray<number>): Promise<Map<number, string[]>> {
+    const byMaintenance = new Map<number, string[]>();
+    if (maintenanceIds.length === 0) return byMaintenance;
+    const rows = await this.table("maintenance_monitors")
+      .select("maintenance_id", "monitor_tag")
+      .whereIn("maintenance_id", maintenanceIds as number[]);
+    for (const row of rows as Array<{ maintenance_id: number; monitor_tag: string }>) {
+      const id = Number(row.maintenance_id);
+      const list = byMaintenance.get(id);
+      if (list) list.push(String(row.monitor_tag));
+      else byMaintenance.set(id, [String(row.monitor_tag)]);
+    }
+    return byMaintenance;
+  }
+
+  /**
    * Get maintenance events with maintenance details for API listing
    * Supports filtering by monitor tags, event status, maintenance_id, and start_date_time
    * Returns paginated results with total count

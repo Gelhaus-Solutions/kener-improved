@@ -448,6 +448,8 @@ class DbImpl {
   getMaintenanceEventsForEventsByDateRangeMonitor!: MaintenancesRepository["getMaintenanceEventsForEventsByDateRangeMonitor"];
   getMaintenanceCalendarEvents!: MaintenancesRepository["getMaintenanceCalendarEvents"];
   getMaintenanceEventsWithDetails!: MaintenancesRepository["getMaintenanceEventsWithDetails"];
+  getMaintenanceEventsOverlapping!: MaintenancesRepository["getMaintenanceEventsOverlapping"];
+  getMonitorTagsForMaintenances!: MaintenancesRepository["getMonitorTagsForMaintenances"];
 
   // ============ Monitor Alert Config ============
   insertMonitorAlertConfig!: MonitorAlertConfigRepository["insertMonitorAlertConfig"];
@@ -460,6 +462,8 @@ class DbImpl {
   getAuditLogCount!: AuditRepository["getAuditLogCount"];
   getAuditLogByRequestId!: AuditRepository["getAuditLogByRequestId"];
   pruneAuditLog!: AuditRepository["prune"];
+  streamAuditLog!: AuditRepository["streamAuditLog"];
+  getEarliestAuditTs!: AuditRepository["getEarliestAuditTs"];
 
   // Event bus. See events/emit.ts for the write side and events/relay.ts for the
   // read side; nothing outside those two files should need these directly.
@@ -1167,6 +1171,8 @@ class DbImpl {
       this.maintenances.getMaintenanceEventsForEventsByDateRangeMonitor.bind(this.maintenances);
     this.getMaintenanceCalendarEvents = this.maintenances.getMaintenanceCalendarEvents.bind(this.maintenances);
     this.getMaintenanceEventsWithDetails = this.maintenances.getMaintenanceEventsWithDetails.bind(this.maintenances);
+    this.getMaintenanceEventsOverlapping = this.maintenances.getMaintenanceEventsOverlapping.bind(this.maintenances);
+    this.getMonitorTagsForMaintenances = this.maintenances.getMonitorTagsForMaintenances.bind(this.maintenances);
     this.getScheduledEventsStartingSoon = this.maintenances.getScheduledEventsStartingSoon.bind(this.maintenances);
     this.getScheduledEventsAlreadyStarted = this.maintenances.getScheduledEventsAlreadyStarted.bind(this.maintenances);
     this.getReadyEventsInProgress = this.maintenances.getReadyEventsInProgress.bind(this.maintenances);
@@ -1190,6 +1196,8 @@ class DbImpl {
     this.getAuditLogCount = this.audit.getAuditLogCount.bind(this.audit);
     this.getAuditLogByRequestId = this.audit.getAuditLogByRequestId.bind(this.audit);
     this.pruneAuditLog = this.audit.prune.bind(this.audit);
+    this.streamAuditLog = this.audit.streamAuditLog.bind(this.audit);
+    this.getEarliestAuditTs = this.audit.getEarliestAuditTs.bind(this.audit);
     this.getMonitorTagsWithActiveAlertConfigs = this.monitorAlertConfig.getMonitorTagsWithActiveAlertConfigs.bind(
       this.monitorAlertConfig,
     );

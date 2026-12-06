@@ -35,6 +35,27 @@ export class AuditRepository extends BaseRepository {
     return await this.applyFilter(this.table("audit_log").count("* as count"), filter).first<CountResult>();
   }
 
+  /**
+   * Every row matching the filter, oldest first, as a stream (J5).
+   *
+   * Streamed because an evidence export reads a whole period and must not hold
+   * it. Ordered by `(ts, id)` ascending so the file reads as the history it is,
+   * and so two exports of the same period are byte-identical. Read only, like
+   * everything else here.
+   */
+  streamAuditLog(filter: AuditLogFilter): NodeJS.ReadableStream {
+    return this.applyFilter(this.table("audit_log").select("*"), filter)
+      .orderBy("ts", "asc")
+      .orderBy("id", "asc")
+      .stream();
+  }
+
+  /** The oldest surviving row, so an export can say where retention cut the trail short. */
+  async getEarliestAuditTs(): Promise<number | null> {
+    const row = await this.table("audit_log").min("ts as ts").first<{ ts: number | string | null }>();
+    return row?.ts === null || row?.ts === undefined ? null : Number(row.ts);
+  }
+
   /** Every row written by one request, for tracing a single admin operation. */
   async getAuditLogByRequestId(requestId: string): Promise<AuditLogRecord[]> {
     return await this.table("audit_log").select("*").where("request_id", requestId).orderBy("id", "asc");
