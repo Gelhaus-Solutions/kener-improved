@@ -3,6 +3,7 @@
 import type { PingHost, PingMonitorTypeData } from "$lib/types/ping.js";
 import type { TcpHost, TcpMonitorTypeData } from "$lib/types/tcp.js";
 import type { DockerMonitorTypeData } from "$lib/types/docker.js";
+import type { ApiStep } from "$lib/apiSteps.js";
 
 export interface MonitoringResult {
   status: string;
@@ -54,6 +55,11 @@ export interface ApiMonitorTypeData {
   /** KENER-76. `$SECRET` references to a PEM certificate and key for mTLS. */
   client_cert?: string;
   client_key?: string;
+  /**
+   * KENER-77. Requests that run before this one, in order. A step's response can
+   * set variables that later steps and this request read as `{{name}}`.
+   */
+  steps?: ApiStep[];
 }
 
 export interface DnsMonitorTypeData {
