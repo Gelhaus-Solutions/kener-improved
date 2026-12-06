@@ -54,6 +54,12 @@ describe("FoldsRepository", () => {
     await db.schema.createTable("inbound_endpoints", (t) => {
       t.increments("id");
       t.string("default_monitor_tag");
+      t.text("mapping_rules");
+    });
+    await db.schema.createTable("incident_templates", (t) => {
+      t.increments("id");
+      t.string("name");
+      t.text("default_components");
     });
     await db.schema.createTable("component_dependencies", (t) => {
       t.string("parent_monitor_tag");
@@ -135,6 +141,53 @@ describe("FoldsRepository", () => {
           "inbound_endpoint:b:1",
         ].sort(),
       );
+    });
+
+    it("finds a member named by an inbound mapping rule, as the receiver reads the rules", async () => {
+      await db("inbound_endpoints").insert([
+        {
+          default_monitor_tag: null,
+          mapping_rules: JSON.stringify([
+            { label: "region", equals: "eu", monitor_tag: "a" },
+            { label: "region", equals: "us", monitor_tag: "other" },
+            { label: "region", equals: "ap", monitor_tag: " b " },
+          ]),
+        },
+        // Dropped by the receiver, so not a surface: no label, and not a list.
+        { default_monitor_tag: null, mapping_rules: JSON.stringify([{ equals: "x", monitor_tag: "a" }]) },
+        { default_monitor_tag: null, mapping_rules: "not json" },
+        { default_monitor_tag: null, mapping_rules: null },
+      ]);
+
+      const surfaces = await repo.getSurfacesForMonitors(["a", "b"], "shop");
+
+      expect(surfaces.map((s) => `${s.kind}:${s.tag}:${s.ref}`).sort()).toEqual([
+        "inbound_rule:a:1 rule 1",
+        "inbound_rule:b:1 rule 3",
+      ]);
+    });
+
+    it("finds a member an incident template attaches, as applying the template reads it", async () => {
+      await db("incident_templates").insert([
+        {
+          name: "Checkout down",
+          default_components: JSON.stringify([
+            { monitor_tag: "a", component_impact: "MAJOR_OUTAGE" },
+            { monitor_tag: "other", component_impact: "MAJOR_OUTAGE" },
+            { monitor_tag: " b ", component_impact: "not an impact" },
+          ]),
+        },
+        { name: "No tag", default_components: JSON.stringify([{ component_impact: "MAJOR_OUTAGE" }]) },
+        { name: "Broken", default_components: "not json" },
+        { name: "Empty", default_components: null },
+      ]);
+
+      const surfaces = await repo.getSurfacesForMonitors(["a", "b"], "shop");
+
+      expect(surfaces.map((s) => `${s.kind}:${s.tag}:${s.ref}`).sort()).toEqual([
+        "incident_template:a:Checkout down",
+        "incident_template:b:Checkout down",
+      ]);
     });
 
     it("does not count the group containing its own members, but does count other dependencies", async () => {

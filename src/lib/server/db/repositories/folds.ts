@@ -1,4 +1,6 @@
 import { BaseRepository } from "./base.js";
+import { parseMappingRules } from "../../inbound/mapping.js";
+import { parseComponents } from "../../incidents/templateComponents.js";
 
 /**
  * B12d. What a fold keeps so it can be undone, and what it would leave pointing
@@ -41,7 +43,9 @@ export type SurfaceKind =
   | "webhook_scope"
   | "dependency"
   | "alert_config"
-  | "inbound_endpoint";
+  | "inbound_endpoint"
+  | "inbound_rule"
+  | "incident_template";
 
 const TABLE = "monitor_folds";
 
@@ -137,6 +141,35 @@ export class FoldsRepository extends BaseRepository {
         .whereIn("default_monitor_tag", tags)
         .select("default_monitor_tag as tag", "id as ref"),
     );
+
+    // The rules are JSON text, so no WHERE can find a tag inside them: read the
+    // endpoints that have any and match in code, with the receiver's own parser
+    // so a rule it would drop is not counted either.
+    const wanted = new Set(tags);
+    const ruled = await this.table("inbound_endpoints").whereNotNull("mapping_rules").select("id", "mapping_rules");
+    for (const endpoint of ruled) {
+      parseMappingRules(endpoint.mapping_rules).forEach((rule, index) => {
+        if (wanted.has(rule.monitor_tag)) {
+          out.push({ kind: "inbound_rule", tag: rule.monitor_tag, ref: `${endpoint.id} rule ${index + 1}` });
+        }
+      });
+    }
+
+    // Also JSON text: the components a template attaches when it is applied.
+    const templates = await this.table("incident_templates")
+      .whereNotNull("default_components")
+      .select("id", "name", "default_components");
+    for (const template of templates) {
+      for (const component of parseComponents(template.default_components)) {
+        if (wanted.has(component.monitor_tag)) {
+          out.push({
+            kind: "incident_template",
+            tag: component.monitor_tag,
+            ref: String(template.name ?? template.id),
+          });
+        }
+      }
+    }
 
     const asChild = await this.table("component_dependencies")
       .whereIn("child_monitor_tag", tags)
