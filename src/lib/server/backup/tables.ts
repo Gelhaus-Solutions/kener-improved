@@ -86,6 +86,7 @@ export const BACKUP_TABLES: readonly BackupTable[] = [
   config("maintenances_events"),
   config("maintenance_monitors"),
   config("maintenance_updates"),
+  config("import_refs"),
   config("subscriber_users"),
   config("subscriber_methods"),
   config("subscriber_subscriptions"),

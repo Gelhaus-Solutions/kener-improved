@@ -20,6 +20,7 @@ import { SlaRepository } from "./repositories/sla.js";
 import { ReportsRepository } from "./repositories/reports.js";
 import { PostmortemsRepository } from "./repositories/postmortems.js";
 import { IncidentTemplatesRepository } from "./repositories/incidentTemplates.js";
+import { ImportRefsRepository } from "./repositories/importRefs.js";
 import { ImagesRepository } from "./repositories/images.js";
 import { PagesRepository } from "./repositories/pages.js";
 import { MaintenancesRepository } from "./repositories/maintenances.js";
@@ -77,6 +78,10 @@ class DbImpl {
   private sla!: SlaRepository;
   private reports!: ReportsRepository;
   private postmortems!: PostmortemsRepository;
+  private importRefs!: ImportRefsRepository;
+  getImportRefs!: ImportRefsRepository["getImportRefs"];
+  insertImportRef!: ImportRefsRepository["insertImportRef"];
+  deleteImportRef!: ImportRefsRepository["deleteImportRef"];
   private incidentTemplates!: IncidentTemplatesRepository;
 
   // ============ Incident templates (C4) ============
@@ -740,6 +745,10 @@ class DbImpl {
     this.users = new UsersRepository(this.knex);
     this.siteData = new SiteDataRepository(this.knex);
     this.incidents = new IncidentsRepository(this.knex);
+    this.importRefs = new ImportRefsRepository(this.knex);
+    this.getImportRefs = this.importRefs.getImportRefs.bind(this.importRefs);
+    this.insertImportRef = this.importRefs.insertImportRef.bind(this.importRefs);
+    this.deleteImportRef = this.importRefs.deleteImportRef.bind(this.importRefs);
     this.incidentTemplates = new IncidentTemplatesRepository(this.knex);
     this.getIncidentTemplates = this.incidentTemplates.getIncidentTemplates.bind(this.incidentTemplates);
     this.getIncidentTemplateById = this.incidentTemplates.getIncidentTemplateById.bind(this.incidentTemplates);

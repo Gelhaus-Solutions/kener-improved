@@ -75,6 +75,8 @@ export const TENANT_TABLES: ReadonlySet<string> = new Set([
   "incident_templates",
   // KENER-160. One occurrence's progress posts.
   "maintenance_updates",
+  // KENER-99. What an importer wrote, by the source's own id.
+  "import_refs",
   "audit_log",
   "event_outbox",
   "event_deliveries",
