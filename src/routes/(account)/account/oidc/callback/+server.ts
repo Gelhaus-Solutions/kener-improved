@@ -18,6 +18,7 @@ import {
   OidcLoginError,
 } from "$lib/server/controllers/oidcController";
 import serverResolve from "$lib/server/resolver.js";
+import { orgRequestOriginOf } from "$lib/server/http/orgOrigin";
 import { auditOidcCallback } from "$lib/server/audit/events";
 
 export const GET: RequestHandler = async (event) => {
@@ -28,7 +29,7 @@ export const GET: RequestHandler = async (event) => {
   }
 
   // Check for error response from the provider first, before
-  // checking cookies — this way expired cookies don't hide the
+  // checking cookies: this way expired cookies don't hide the
   // actual IdP error message.
   const errorParam = url.searchParams.get("error");
   if (errorParam) {
@@ -51,8 +52,18 @@ export const GET: RequestHandler = async (event) => {
     throw error(400, "Missing OIDC session data. Please try logging in again.");
   }
 
+  // openid-client derives the token request's redirect_uri from this URL, and it
+  // must match the one the login sent. `url` carries ORIGIN's host, not the
+  // org's, so it is rebuilt on the host the browser actually returned to.
+  const origin = await orgRequestOriginOf(event);
+  if (!origin) {
+    auditOidcCallback(event, { outcome: "denied", reason: "foreign_host" });
+    throw error(400, "Sign-in is not available on this host");
+  }
+  const currentUrl = new URL(`${url.pathname}${url.search}`, origin);
+
   try {
-    const oidcData = await HandleCallback(settings, url, expectedState, expectedNonce, codeVerifier);
+    const oidcData = await HandleCallback(settings, currentUrl, expectedState, expectedNonce, codeVerifier);
 
     const user = await FindOrCreateOidcUser(settings, oidcData);
 

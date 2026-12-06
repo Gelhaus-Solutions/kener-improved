@@ -1,15 +1,23 @@
 import { redirect, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { GetOidcSettings, BuildAuthorizationUrl } from "$lib/server/controllers/oidcController";
+import { orgRequestOriginOf } from "$lib/server/http/orgOrigin";
+import serverResolve from "$lib/server/resolver.js";
 
-export const GET: RequestHandler = async ({ url, cookies }) => {
+export const GET: RequestHandler = async (event) => {
+  const { cookies } = event;
   const settings = await GetOidcSettings();
   if (!settings) {
     throw error(404, "OpenID Connect is not configured or not enabled");
   }
 
-  const basePath = process.env.KENER_BASE_PATH || "";
-  const callbackUrl = `${url.origin}${basePath}/account/oidc/callback`;
+  // The provider must return the browser to the host it left from: the org is
+  // resolved by host there, and the state cookies below exist only on it.
+  const origin = await orgRequestOriginOf(event);
+  if (!origin) {
+    throw error(400, "Sign-in is not available on this host");
+  }
+  const callbackUrl = `${origin}${serverResolve("/account/oidc/callback")}`;
 
   try {
     const { url: authUrl, state, nonce, codeVerifier } = await BuildAuthorizationUrl(settings, callbackUrl);
