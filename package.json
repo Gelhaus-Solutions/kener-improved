@@ -52,6 +52,7 @@
     "pg:partition-monitoring-data": "vite-node scripts/pg-partition-monitoring-data.ts",
     "rollups:backfill": "vite-node scripts/rollups-backfill.ts",
     "backfill:incident-timeline": "vite-node scripts/backfill-incident-timeline.ts",
+    "import:statuspage": "vite-node scripts/import-statuspage.ts",
     "backup": "vite-node scripts/backup.ts",
     "rollups:verify": "vite-node scripts/rollups-verify.ts",
     "db:check-tenancy": "vite-node scripts/check-tenancy.ts",
