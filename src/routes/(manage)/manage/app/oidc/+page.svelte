@@ -24,6 +24,7 @@
   import clientResolver from "$lib/client/resolver.js";
   import type { OidcSettings } from "$lib/types/site.js";
   import MfaPolicyCard from "$lib/components/manage/MfaPolicyCard.svelte";
+  import ScimTokenCard from "$lib/components/manage/ScimTokenCard.svelte";
 
   // ============ Types ============
 
@@ -491,6 +492,8 @@
         </Button>
       </Card.Footer>
     </Card.Root>
+
+    <ScimTokenCard />
 
     <!-- ============ Group-Role Mapping Card ============ -->
     {#if settings.enabled}

@@ -324,6 +324,13 @@ export const ORG_ACTION_PERMISSION_MAP: Record<string, string | null> = {
   // is a property of the user list, and the policy is a site setting.
   getMfaCoverage: "users.read",
   setMfaPolicy: "settings.write",
+
+  // SCIM (KENER-166). Beside the OIDC settings they belong to, with the same
+  // permissions: whoever sets the provider and its default role already decides
+  // who a sign-in lets in, and a token grants its provider no more than that.
+  getScimToken: "settings.read",
+  createScimToken: "settings.write",
+  revokeScimToken: "settings.write",
 };
 
 /**
