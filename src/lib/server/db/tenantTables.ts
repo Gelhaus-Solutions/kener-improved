@@ -112,6 +112,10 @@ export const TENANT_TABLES: ReadonlySet<string> = new Set([
   // another's service topology from a table that looks like plumbing.
   "monitor_region_targets",
 
+  // B12d. The copy a multi-region fold keeps so it can be undone. One tenant's
+  // topology, same reasoning as the table above.
+  "monitor_folds",
+
   // The big one. Scoped like the rest even though `monitor_tag` is globally
   // unique, because "it is safe by accident" is not a property to rely on.
   "monitoring_data",

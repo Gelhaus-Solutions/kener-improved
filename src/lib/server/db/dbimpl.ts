@@ -35,6 +35,7 @@ import { OrgsRepository } from "./repositories/orgs.js";
 import { PageDomainsRepository } from "./repositories/pageDomains.js";
 import { ProbesRepository } from "./repositories/probes.js";
 import { RegionTargetsRepository } from "./repositories/regionTargets.js";
+import { FoldsRepository } from "./repositories/folds.js";
 import { InboundRepository } from "./repositories/inbound.js";
 import { StandbyRepository } from "./repositories/standby.js";
 import { PrivacyRepository } from "./repositories/privacy.js";
@@ -167,6 +168,7 @@ class DbImpl {
   private pageDomains!: PageDomainsRepository;
   private probes!: ProbesRepository;
   private regionTargets!: RegionTargetsRepository;
+  private folds!: FoldsRepository;
   private inbound!: InboundRepository;
   private sessions!: SessionsRepository;
   private mfa!: MfaRepository;
@@ -592,6 +594,11 @@ class DbImpl {
   addRegionTarget!: RegionTargetsRepository["addRegionTarget"];
   removeRegionTarget!: RegionTargetsRepository["removeRegionTarget"];
   removeRegionTargetsForParent!: RegionTargetsRepository["removeRegionTargetsForParent"];
+  getFold!: FoldsRepository["getFold"];
+  addFold!: FoldsRepository["addFold"];
+  removeFold!: FoldsRepository["removeFold"];
+  purgeExpiredFolds!: FoldsRepository["purgeExpiredFolds"];
+  getSurfacesForMonitors!: FoldsRepository["getSurfacesForMonitors"];
   getOrgById!: OrgsRepository["getOrgById"];
   getOrgBySlug!: OrgsRepository["getOrgBySlug"];
   getAllOrgs!: OrgsRepository["getAllOrgs"];
@@ -833,6 +840,7 @@ class DbImpl {
     this.pageDomains = new PageDomainsRepository(this.knex);
     this.probes = new ProbesRepository(this.knex);
     this.regionTargets = new RegionTargetsRepository(this.knex);
+    this.folds = new FoldsRepository(this.knex);
     this.inbound = new InboundRepository(this.knex);
     this.findEndpointByTokenHash = this.inbound.findEndpointByTokenHash.bind(this.inbound);
     this.tokenHashExists = this.inbound.tokenHashExists.bind(this.inbound);
@@ -1551,6 +1559,11 @@ class DbImpl {
     this.addRegionTarget = this.regionTargets.addRegionTarget.bind(this.regionTargets);
     this.removeRegionTarget = this.regionTargets.removeRegionTarget.bind(this.regionTargets);
     this.removeRegionTargetsForParent = this.regionTargets.removeRegionTargetsForParent.bind(this.regionTargets);
+    this.getFold = this.folds.getFold.bind(this.folds);
+    this.addFold = this.folds.addFold.bind(this.folds);
+    this.removeFold = this.folds.removeFold.bind(this.folds);
+    this.purgeExpiredFolds = this.folds.purgeExpiredFolds.bind(this.folds);
+    this.getSurfacesForMonitors = this.folds.getSurfacesForMonitors.bind(this.folds);
     this.getOrgById = this.orgs.getOrgById.bind(this.orgs);
     this.getOrgBySlug = this.orgs.getOrgBySlug.bind(this.orgs);
     this.getAllOrgs = this.orgs.getAllOrgs.bind(this.orgs);

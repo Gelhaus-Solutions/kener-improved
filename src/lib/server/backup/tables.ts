@@ -64,6 +64,7 @@ export const BACKUP_TABLES: readonly BackupTable[] = [
   config("component_dependencies"),
   config("monitor_rollup_settings"),
   config("monitor_region_targets"),
+  config("monitor_folds"),
   config("monitor_region_overrides"),
   config("monitor_merge_policies"),
   config("monitor_source_policies"),
