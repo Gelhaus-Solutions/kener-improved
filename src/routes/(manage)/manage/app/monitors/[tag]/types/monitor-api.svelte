@@ -12,6 +12,7 @@
   import { javascript } from "@codemirror/lang-javascript";
   import { githubLight, githubDark } from "@uiw/codemirror-theme-github";
   import { mode } from "mode-watcher";
+  import MonitorApiSteps from "./monitor-api-steps.svelte";
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let { data = $bindable() }: { data: any } = $props();
@@ -153,6 +154,8 @@
       </div>
     {/if}
   </div>
+
+  <MonitorApiSteps bind:data />
 
   {#if data.method !== "GET" && data.method !== "HEAD"}
     <div class="flex flex-col gap-2">
