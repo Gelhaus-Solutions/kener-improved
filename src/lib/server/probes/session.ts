@@ -4,8 +4,8 @@ import { runWithOrg } from "../db/orgContext.js";
 import { emit } from "../events/emit.js";
 import { MERGED_REGION_ID } from "../db/regions.js";
 import monitorResponseQueue from "../queues/monitorResponseQueue.js";
-import type { MonitoringResult } from "../types/monitor.js";
 import { authenticateProbe } from "./auth.js";
+import { normaliseResult } from "./result.js";
 import {
   ERROR_CODES,
   encode,
@@ -394,29 +394,4 @@ export function handleConnection(socket: WebSocket): void {
 
     pending.resolve({ kind: "result", result });
   }
-}
-
-/**
- * Narrows what arrived on the wire to a `MonitoringResult`.
- *
- * A probe is somebody else's process on somebody else's hardware, so its result
- * is validated rather than cast. `status` and `type` are the two the storage
- * path indexes and renders on; a missing latency is zero, which is what a local
- * check records for a status it did not time.
- */
-function normaliseResult(raw: unknown): MonitoringResult | null {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
-  const value = raw as Record<string, unknown>;
-  if (typeof value.status !== "string" || value.status.length === 0) return null;
-  if (typeof value.type !== "string" || value.type.length === 0) return null;
-
-  const latency = Number(value.latency);
-  const result: MonitoringResult = {
-    status: value.status,
-    latency: Number.isFinite(latency) && latency >= 0 ? latency : 0,
-    type: value.type,
-  };
-  if (typeof value.error_message === "string") result.error_message = value.error_message;
-  if (typeof value.raw_status === "string") result.raw_status = value.raw_status;
-  return result;
 }
