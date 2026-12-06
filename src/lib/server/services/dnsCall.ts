@@ -1,4 +1,5 @@
 import DNSResolver from "../dns.js";
+import { validateRecordLocally } from "../dnssec/index.js";
 import GC from "../../global-constants.js";
 import { performance } from "node:perf_hooks";
 import type { DnsMonitor, MonitoringResult } from "../types/monitor.js";
@@ -37,13 +38,35 @@ class DnsCall {
     const queryStartTime = performance.now();
 
     try {
-      let dnsRes = await dnsResolver.getRecord(host, recordType, {
+      const queryOptions = {
         transport,
         nameserverOverride: configuredNameServer,
         tlsPort: this.monitor.type_data.tlsPort,
         tlsServername: this.monitor.type_data.tlsServername,
         allowSelfSignedCert: this.monitor.type_data.allowSelfSignedCert,
-      });
+      };
+      let dnsRes;
+      if (this.monitor.type_data.validateDnssec) {
+        // Kener checks the chain itself, from the root trust anchor; the resolver is not trusted to.
+        const result = await validateRecordLocally(host, recordType, {
+          nameServer: configuredNameServer,
+          transport,
+          tlsPort: this.monitor.type_data.tlsPort,
+          tlsServername: this.monitor.type_data.tlsServername,
+          allowSelfSignedCert: this.monitor.type_data.allowSelfSignedCert,
+        });
+        if (!result.validation.secure) {
+          return {
+            status: GC.DOWN,
+            latency: Math.round(performance.now() - queryStartTime),
+            type: GC.REALTIME,
+            error_message: `DNSSEC check failed for ${host} (${recordType}): ${result.validation.reason}`,
+          };
+        }
+        dnsRes = result.records;
+      } else {
+        dnsRes = await dnsResolver.getRecord(host, recordType, queryOptions);
+      }
       let latency = Math.round(performance.now() - queryStartTime);
 
       if (dnsRes[recordType] === undefined) {

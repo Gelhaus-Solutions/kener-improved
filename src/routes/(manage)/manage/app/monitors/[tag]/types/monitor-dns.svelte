@@ -21,6 +21,7 @@
   if (!data.tlsPort) data.tlsPort = 853;
   if (!data.tlsServername) data.tlsServername = "";
   if (data.allowSelfSignedCert === undefined) data.allowSelfSignedCert = false;
+  if (data.validateDnssec === undefined) data.validateDnssec = false;
   if (!data.values) data.values = [""];
 
   const recordTypes = Object.keys(AllRecordTypes);
@@ -104,6 +105,16 @@
         <Label for="dns-self-signed">Allow self-signed TLS certificates</Label>
       </div>
     </div>
+  {/if}
+
+  <div class="flex items-center gap-3">
+    <Switch id="dns-dnssec" bind:checked={data.validateDnssec} />
+    <Label for="dns-dnssec">Require DNSSEC validation</Label>
+  </div>
+  {#if data.validateDnssec && !usesTls}
+    <p class="text-muted-foreground text-xs">
+      Asks the name server above (8.8.8.8 when empty); it need not validate DNSSEC itself.
+    </p>
   {/if}
 
   <div class="grid grid-cols-2 gap-4">
