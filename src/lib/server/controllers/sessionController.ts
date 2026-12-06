@@ -1,4 +1,4 @@
-import { runAcrossOrgs, DEFAULT_ORG_ID } from "../db/orgContext.js";
+import { runAcrossOrgs, getOrgContext, DEFAULT_ORG_ID } from "../db/orgContext.js";
 import { nanoid } from "nanoid";
 import type { Cookies } from "@sveltejs/kit";
 import jwt from "jsonwebtoken";
@@ -133,6 +133,20 @@ export async function DefaultOrgForUser(userId: number): Promise<number> {
   return orgs[0]?.id ?? DEFAULT_ORG_ID;
 }
 
+/**
+ * The org a session signed in on this request starts in.
+ *
+ * The org the request arrived at (its hostname or `/o/<slug>`) when the user
+ * belongs to it: someone signing in at one tenant's status page, often through
+ * that tenant's own identity provider, means that tenant. Otherwise the first
+ * membership, as before. On a single-tenant install both are the default org.
+ */
+export async function OrgForNewSession(userId: number): Promise<number> {
+  const here = getOrgContext()?.orgId ?? null;
+  if (here !== null && (await runAcrossOrgs(() => db.isOrgMember(here, userId)))) return here;
+  return await DefaultOrgForUser(userId);
+}
+
 export async function CreateSession(input: CreateSessionInput): Promise<{
   sessionId: string;
   token: string;
@@ -152,10 +166,10 @@ export async function CreateSession(input: CreateSessionInput): Promise<{
   // an org the user does not belong to. Leaving it null would mean falling back
   // to the default org, which is wrong for anyone who is not a member of it: a
   // user belonging only to org 2 would be locked out of the entire admin the
-  // moment they signed in. So a session lands in the caller's first org unless
-  // one was named, and `org_members` is read across orgs because it is what
-  // determines the org.
-  const activeOrgId = input.activeOrgId ?? (await DefaultOrgForUser(input.userId));
+  // moment they signed in. So a session lands in the request's org when the
+  // user belongs to it, else their first org, unless one was named; and
+  // `org_members` is read across orgs because it is what determines the org.
+  const activeOrgId = input.activeOrgId ?? (await OrgForNewSession(input.userId));
 
   await db.createSession({
     id: sessionId,
