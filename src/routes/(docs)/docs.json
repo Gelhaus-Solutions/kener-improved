@@ -246,6 +246,10 @@
                       "content": "v4/subscriptions"
                     },
                     {
+                      "title": "Subscription Channels",
+                      "content": "v4/subscription-channels"
+                    },
+                    {
                       "title": "Event Webhooks",
                       "content": "v4/event-webhooks"
                     },

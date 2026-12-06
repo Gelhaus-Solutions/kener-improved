@@ -50,19 +50,44 @@ From the status page, user clicks **Subscribe**:
 
 If token is invalid/expired, user is asked to verify again.
 
-## Add subscriber from backend (admin) {#add-subscriber-from-backend-admin}
+## Add subscribers from the dashboard (admin) {#add-subscriber-from-backend-admin}
 
-You can add subscribers manually from **Manage → Subscriptions**:
+Adding people who did not ask to be on the list is the riskiest thing a status page does, so Kener holds them until they agree.
 
-1. Click **Add Subscriber**.
-2. Enter email.
-3. Select event types (incidents, maintenances).
-4. Save.
+From **Manage → Subscriptions**, **Add Subscriber** takes an email and the event types (incidents, maintenances). The result depends on the lawful basis:
 
-Admins can also:
+| Lawful basis                                            | Result                                                                                                                                                                                         |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| None (default)                                          | **Invitation.** The address is held as pending and receives nothing. One email says who added it and asks the owner to subscribe on the status page. Unconfirmed after 30 days, it is deleted. |
+| `consent_recorded`, `contract` or `legitimate_interest` | **Active at once.** The basis, who added the address and when are stored with it, and every notification carries an unsubscribe link.                                                          |
 
-- Toggle incident/maintenance subscription per subscriber
-- Delete subscribers
+Either way:
+
+- An address that unsubscribed is refused until its owner subscribes again themselves.
+- An address that is already a subscriber, in any state, is left as it is.
+- Imports (`importSubscribers`, up to 1000 addresses per call, a column named `email` or any list with one address per cell) follow the same rules and answer with a status for every address.
+
+The audit log and event payloads record these actions by method id and a keyed hash, never by address. An import is recorded as counts and one hash of the whole list.
+
+### Search, filter and export {#search-filter-and-export}
+
+The subscriber list can be searched by address and filtered by channel, status (`ACTIVE`, `PENDING`, `BOUNCED`, `SUSPENDED`, `INACTIVE`) and source (`self`, `admin`, `import`). A CSV export of the same filter needs the **Export the subscriber list** permission (`subscribers.export`), which only administrators have, and every export is audited.
+
+Admins can also toggle incident or maintenance updates per subscriber and delete subscribers.
+
+## Unsubscribe, bounces and deletion {#unsubscribe-bounces-and-deletion}
+
+**One-click unsubscribe.** Every subscriber email carries `List-Unsubscribe` and `List-Unsubscribe-Post` headers (RFC 8058), so mail clients show an unsubscribe button. The endpoint is `POST /unsubscribe?t=<token>` only: a link opened by a mail scanner must not unsubscribe anyone.
+
+Unsubscribing **deletes** the channel and its subscriptions, and keeps a keyed hash of the address on a suppression list so that an import cannot add it again. Subscribing again with a code sent to the mailbox removes it from the list.
+
+**Bounces.** A hard bounce (no such mailbox) marks the channel `BOUNCED` and stops delivery to it. Three soft bounces in a row do the same, and a delivery that gets through resets the count. The owner proves the mailbox works again by confirming with a new code.
+
+**Deleting a subscriber** (admin, or a subscriber deleting their own data) removes the address, channels and subscriptions. The delivery history is kept so that what was sent stays countable, with the address, request headers and body removed from every row. A subscriber can also export what is held about them.
+
+## Other channels {#other-channels}
+
+Subscribers can also be notified by [webhook or SMS](/docs/v4/subscription-channels).
 
 ## When notifications are triggered {#when-notifications-are-triggered}
 
