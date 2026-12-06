@@ -16,6 +16,19 @@ import {
   GetScopeMode,
 } from "$lib/server/controllers/userSubscriptionsController";
 import { GetScopeOptionsForPage } from "$lib/server/controllers/subscriptionScopeOptions";
+import {
+  AddSms,
+  AddWebhook,
+  ConfirmSms,
+  DeleteMyData,
+  ExportMyData,
+  ListChannels,
+  RemoveChannel,
+  ResumeWebhook,
+  RotateWebhookSecret,
+} from "$lib/server/subscribers/channels";
+import { SmsAvailable } from "$lib/server/subscribers/sms";
+import { UnsubscribeByToken } from "$lib/server/subscribers/unsubscribe";
 
 interface LoginRequest {
   action: "login";
@@ -40,7 +53,7 @@ interface GetPreferencesRequest {
   page_path?: string;
 }
 
-interface UpdatePreferencesRequest {
+interface UpdatePreferencesRequest extends ChannelSelector {
   action: "updatePreferences";
   token: string;
   incidents?: boolean;
@@ -54,7 +67,7 @@ interface UpdatePreferencesRequest {
  * these are different questions: one is "do you want incident mail at all", the
  * other is "which of it". A bare subscribe still means everything.
  */
-interface UpdateScopeRequest {
+interface UpdateScopeRequest extends ChannelSelector {
   action: "updateScope";
   token: string;
   event_class: "incidents" | "maintenances";
@@ -65,7 +78,7 @@ interface UpdateScopeRequest {
 }
 
 /** Removes one narrow scope (E1b). Widens back to everything if it was the last. */
-interface RemoveScopeRequest {
+interface RemoveScopeRequest extends ChannelSelector {
   action: "removeScope";
   token: string;
   event_class: "incidents" | "maintenances";
@@ -74,14 +87,65 @@ interface RemoveScopeRequest {
 }
 
 /** Switches an event class between everything and only-what-I-chose (E1b). */
-interface SetScopeModeRequest {
+interface SetScopeModeRequest extends ChannelSelector {
   action: "setScopeMode";
   token: string;
   event_class: "incidents" | "maintenances";
   mode: "ALL" | "NARROW";
 }
 
+/** The channel an edit applies to. Absent means the email address the token was issued for. */
+interface ChannelSelector {
+  method_id?: number;
+}
+
+interface TokenRequest {
+  action: "listChannels" | "exportMyData" | "deleteMyData";
+  token: string;
+}
+
+/** The unsubscribe link's token, not the login token: it needs no account. */
+interface UnsubscribeRequest {
+  action: "unsubscribe";
+  token: string;
+}
+
+interface AddWebhookRequest {
+  action: "addWebhook";
+  token: string;
+  url: string;
+  incidents?: boolean;
+  maintenances?: boolean;
+}
+
+interface MethodRequest {
+  action: "resumeWebhook" | "rotateWebhookSecret" | "removeChannel";
+  token: string;
+  method_id: number;
+}
+
+interface AddSmsRequest {
+  action: "addSms";
+  token: string;
+  phone: string;
+}
+
+interface ConfirmSmsRequest {
+  action: "confirmSms";
+  token: string;
+  method_id: number;
+  code: string;
+  incidents?: boolean;
+  maintenances?: boolean;
+}
+
 type PostRequestBody =
+  | TokenRequest
+  | UnsubscribeRequest
+  | AddWebhookRequest
+  | MethodRequest
+  | AddSmsRequest
+  | ConfirmSmsRequest
   | LoginRequest
   | VerifyRequest
   | GetPreferencesRequest
@@ -122,6 +186,7 @@ export default async function post(req: APIServerRequest): Promise<Response> {
         (body as UpdatePreferencesRequest).incidents,
         (body as UpdatePreferencesRequest).maintenances,
         config,
+        (body as UpdatePreferencesRequest).method_id,
       );
     case "updateScope": {
       const scopeBody = body as UpdateScopeRequest;
@@ -131,6 +196,7 @@ export default async function post(req: APIServerRequest): Promise<Response> {
         scope_id: scopeBody.scope_id,
         min_severity: scopeBody.min_severity,
         enabled: scopeBody.enabled,
+        method_id: scopeBody.method_id,
       });
       if (!result.success) return error(400, { message: result.error ?? "Could not update the subscription" });
       return json({ success: true });
@@ -141,6 +207,7 @@ export default async function post(req: APIServerRequest): Promise<Response> {
         event_class: removeBody.event_class,
         scope_type: removeBody.scope_type,
         scope_id: removeBody.scope_id,
+        method_id: removeBody.method_id,
       });
       if (!result.success) return error(400, { message: result.error ?? "Could not remove the subscription" });
       // The dialog needs to know it was widened, because that flips the mode
@@ -149,13 +216,50 @@ export default async function post(req: APIServerRequest): Promise<Response> {
     }
     case "setScopeMode": {
       const modeBody = body as SetScopeModeRequest;
-      const result = await SetSubscriberScopeMode(modeBody.token, modeBody.event_class, modeBody.mode);
+      const result = await SetSubscriberScopeMode(
+        modeBody.token,
+        modeBody.event_class,
+        modeBody.mode,
+        modeBody.method_id,
+      );
       if (!result.success) return error(400, { message: result.error ?? "Could not change the subscription" });
       return json({ success: true });
     }
+    case "unsubscribe":
+      return answer(await UnsubscribeByToken(String((body as UnsubscribeRequest).token ?? "")));
+    case "listChannels":
+      return answer(await ListChannels((body as TokenRequest).token));
+    case "addWebhook": {
+      const hook = body as AddWebhookRequest;
+      return answer(await AddWebhook(hook.token, String(hook.url ?? ""), hook));
+    }
+    case "resumeWebhook":
+      return answer(await ResumeWebhook((body as MethodRequest).token, Number((body as MethodRequest).method_id)));
+    case "rotateWebhookSecret":
+      return answer(
+        await RotateWebhookSecret((body as MethodRequest).token, Number((body as MethodRequest).method_id)),
+      );
+    case "removeChannel":
+      return answer(await RemoveChannel((body as MethodRequest).token, Number((body as MethodRequest).method_id)));
+    case "addSms":
+      return answer(await AddSms((body as AddSmsRequest).token, String((body as AddSmsRequest).phone ?? "")));
+    case "confirmSms": {
+      const confirm = body as ConfirmSmsRequest;
+      return answer(await ConfirmSms(confirm.token, Number(confirm.method_id), String(confirm.code ?? ""), confirm));
+    }
+    case "exportMyData":
+      return answer(await ExportMyData((body as TokenRequest).token));
+    case "deleteMyData":
+      return answer(await DeleteMyData((body as TokenRequest).token));
     default:
       return error(400, { message: "Invalid action" });
   }
+}
+
+/** A channel result as a response: its fields on success, a 400 with its reason on failure. */
+function answer(result: { success: boolean; error?: string }): Response {
+  if (!result.success) return error(400, { message: result.error ?? "Could not complete the request" });
+  return json(result);
 }
 
 async function GetSubscriptionConfig(): Promise<SubscriptionsConfig | null> {
@@ -233,6 +337,10 @@ async function handleGetPreferences(token: string, config: SubscriptionsConfig, 
       incidents: config.methods?.emails?.incidents === true,
       maintenances: config.methods?.emails?.maintenances === true,
     },
+    availableChannels: {
+      webhook: config.methods?.webhooks?.enabled === true,
+      sms: await SmsAvailable(),
+    },
   });
 }
 
@@ -241,6 +349,7 @@ async function handleUpdatePreferences(
   incidents: boolean | undefined,
   maintenances: boolean | undefined,
   config: SubscriptionsConfig,
+  methodId?: number,
 ): Promise<Response> {
   // Only allow updating subscriptions that are enabled in config
   const preferences: { incidents?: boolean; maintenances?: boolean } = {};
@@ -252,7 +361,7 @@ async function handleUpdatePreferences(
     preferences.maintenances = maintenances;
   }
 
-  const result = await UpdateSubscriberPreferences(token, preferences);
+  const result = await UpdateSubscriberPreferences(token, preferences, methodId);
   if (!result.success) {
     return error(400, { message: result.error || "Failed to update preferences" });
   }

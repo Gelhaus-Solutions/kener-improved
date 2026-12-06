@@ -3,6 +3,8 @@ import webhookConsumer from "./webhooks.js";
 import emailConsumer from "./email.js";
 import auditConsumer from "./audit.js";
 import subscribersConsumer from "./subscribers.js";
+import subscriberWebhookConsumer from "./subscriberWebhook.js";
+import subscriberSmsConsumer from "./subscriberSms.js";
 import triggersConsumer from "./triggers.js";
 import alertTriggerConsumer from "./alertTrigger.js";
 import pageStatusConsumer from "./pageStatus.js";
@@ -29,6 +31,8 @@ export const ALL_CONSUMERS: readonly EventConsumer[] = [
   pageStatusConsumer,
   webhookConsumer,
   subscribersConsumer,
+  subscriberWebhookConsumer,
+  subscriberSmsConsumer,
   triggersConsumer,
   emailConsumer,
   alertTriggerConsumer,
@@ -73,6 +77,10 @@ export const CONSUMER_DESCRIPTIONS: Record<string, string> = {
   webhook: "Delivers signed webhooks to your configured endpoints.",
   subscribers:
     "Sends the incident and maintenance emails your status page subscribers receive. In shadow it only rehearses them and the older path keeps sending.",
+  subscriber_webhook:
+    "Delivers incident and maintenance updates to the webhooks your status page subscribers have registered, signed and with their own retries.",
+  subscriber_sms:
+    "Texts incident and maintenance updates to subscribers who added a phone number. Sends nothing until a provider is configured and a monthly message cap is set.",
   triggers:
     "Sends the alert notifications your triggers deliver, each with its own retries. In shadow it only rehearses them and the older path keeps sending.",
   email: "Retries subscriber emails sent before the notification cutover.",
