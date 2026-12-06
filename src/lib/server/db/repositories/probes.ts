@@ -33,6 +33,14 @@ export interface ProbeAgentRecord {
   weight: number;
   token_hash: string;
   token_hint: string | null;
+  /**
+   * KENER-112. WS is a daemon holding a socket; FLEET is a region of the
+   * Cloudflare Worker fleet, reached by Kener over HTTPS. Absent on a row read
+   * before the migration, which is WS.
+   */
+  transport?: string;
+  /** The Durable Object location hint a FLEET agent runs from; null for WS. */
+  fleet_hint?: string | null;
   status: string;
   connection_state: string;
   agent_version: string | null;
@@ -64,6 +72,20 @@ export interface ProbeTarget {
   region_id: number;
   status: string;
   connection_state: string;
+  /** KENER-112. Absent means WS. */
+  transport?: string;
+  fleet_hint?: string | null;
+}
+
+/** KENER-112. The one fleet Worker an org talks to. */
+export interface ProbeFleetConfigRecord {
+  id: number;
+  org_id: number;
+  url: string;
+  secret_encrypted: string;
+  secret_hint: string | null;
+  created_at: number;
+  updated_at: number;
 }
 
 /**
@@ -163,6 +185,7 @@ export interface MonitorSourcePolicyRecord {
 }
 
 const AGENTS = "probe_agents";
+const FLEET_CONFIG = "probe_fleet_config";
 const ASSIGNMENTS = "monitor_probe_assignments";
 const REGION_RULES = "probe_region_rules";
 const REGION_OVERRIDES = "monitor_region_overrides";
@@ -256,6 +279,10 @@ export class ProbesRepository extends BaseRepository {
     weight?: number;
     token_hash: string;
     token_hint: string | null;
+    /** KENER-112. WS when omitted. */
+    transport?: string;
+    fleet_hint?: string | null;
+    capabilities?: string | null;
   }): Promise<number> {
     const ts = nowSeconds();
     const inserted = await this.table(AGENTS).insert(
@@ -268,6 +295,9 @@ export class ProbesRepository extends BaseRepository {
         weight: data.weight ?? 1,
         token_hash: data.token_hash,
         token_hint: data.token_hint,
+        transport: data.transport ?? "WS",
+        fleet_hint: data.fleet_hint ?? null,
+        capabilities: data.capabilities ?? null,
         status: "ACTIVE",
         connection_state: "DISCONNECTED",
         created_at: ts,
@@ -402,7 +432,36 @@ export class ProbesRepository extends BaseRepository {
         "g.region_id",
         "g.status",
         "g.connection_state",
+        "g.transport",
+        "g.fleet_hint",
       );
+  }
+
+  // ---- KENER-112. The fleet Worker -------------------------------------
+
+  /** This org's Worker, or undefined when none is configured. */
+  async getProbeFleetConfig(): Promise<ProbeFleetConfigRecord | undefined> {
+    return await this.table(FLEET_CONFIG).first();
+  }
+
+  async setProbeFleetConfig(data: {
+    url: string;
+    secret_encrypted: string;
+    secret_hint: string | null;
+  }): Promise<void> {
+    const ts = nowSeconds();
+    const existing = await this.table(FLEET_CONFIG).first();
+    if (existing) {
+      await this.table(FLEET_CONFIG)
+        .where({ id: existing.id })
+        .update({ ...data, updated_at: ts });
+      return;
+    }
+    await this.table(FLEET_CONFIG).insert({ ...data, created_at: ts, updated_at: ts });
+  }
+
+  async deleteProbeFleetConfig(): Promise<number> {
+    return await this.table(FLEET_CONFIG).delete();
   }
 
   // ---- B1e. The rule, its exceptions, and the rows they resolve to ---------

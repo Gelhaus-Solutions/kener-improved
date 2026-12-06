@@ -565,6 +565,9 @@ class DbImpl {
   deleteProbeAgent!: ProbesRepository["deleteProbeAgent"];
   getProbeAssignments!: ProbesRepository["getProbeAssignments"];
   getProbeTargetsForMonitor!: ProbesRepository["getProbeTargetsForMonitor"];
+  getProbeFleetConfig!: ProbesRepository["getProbeFleetConfig"];
+  setProbeFleetConfig!: ProbesRepository["setProbeFleetConfig"];
+  deleteProbeFleetConfig!: ProbesRepository["deleteProbeFleetConfig"];
   deleteProbeAssignmentsForMonitor!: ProbesRepository["deleteProbeAssignmentsForMonitor"];
   getProbeRegionRules!: ProbesRepository["getProbeRegionRules"];
   setProbeRegionRule!: ProbesRepository["setProbeRegionRule"];
@@ -1526,6 +1529,9 @@ class DbImpl {
     this.deleteProbeAgent = this.probes.deleteProbeAgent.bind(this.probes);
     this.getProbeAssignments = this.probes.getProbeAssignments.bind(this.probes);
     this.getProbeTargetsForMonitor = this.probes.getProbeTargetsForMonitor.bind(this.probes);
+    this.getProbeFleetConfig = this.probes.getProbeFleetConfig.bind(this.probes);
+    this.setProbeFleetConfig = this.probes.setProbeFleetConfig.bind(this.probes);
+    this.deleteProbeFleetConfig = this.probes.deleteProbeFleetConfig.bind(this.probes);
     this.deleteProbeAssignmentsForMonitor = this.probes.deleteProbeAssignmentsForMonitor.bind(this.probes);
     this.getProbeRegionRules = this.probes.getProbeRegionRules.bind(this.probes);
     this.setProbeRegionRule = this.probes.setProbeRegionRule.bind(this.probes);

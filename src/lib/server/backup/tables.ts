@@ -68,6 +68,7 @@ export const BACKUP_TABLES: readonly BackupTable[] = [
   config("monitor_merge_policies"),
   config("monitor_source_policies"),
   config("probe_agents"),
+  config("probe_fleet_config"),
   config("probe_region_rules"),
   config("monitor_probe_assignments"),
   config("triggers"),

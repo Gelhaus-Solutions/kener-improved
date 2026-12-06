@@ -33,16 +33,30 @@ describe("ProbesRepository with several agents in one region", () => {
 
     await db.schema.createTable("probe_agents", (table) => {
       table.increments("id").primary();
-      table.integer("org_id").notNullable();
+      // Nullable: the unscoped repository adds no org, and the create test below writes through it.
+      table.integer("org_id");
       table.string("name").notNullable();
       table.integer("region_id").notNullable();
+      table.integer("weight").notNullable().defaultTo(1);
       table.string("token_hash").notNullable();
       table.string("token_hint");
       table.string("status").notNullable();
       table.string("connection_state").notNullable();
       table.string("agent_version");
       table.string("capabilities");
+      table.string("transport").notNullable().defaultTo("WS");
+      table.string("fleet_hint");
       table.integer("last_seen_at");
+      table.integer("created_at");
+      table.integer("updated_at");
+    });
+
+    await db.schema.createTable("probe_fleet_config", (table) => {
+      table.increments("id").primary();
+      table.integer("org_id");
+      table.text("url").notNullable();
+      table.text("secret_encrypted").notNullable();
+      table.string("secret_hint");
       table.integer("created_at");
       table.integer("updated_at");
     });
@@ -124,5 +138,62 @@ describe("ProbesRepository with several agents in one region", () => {
     // answers to the region's single verdict.
     expect(targets.map((t) => t.agent_id).sort()).toEqual([1, 2]);
     expect(targets.every((t) => t.region_id === 3)).toBe(true);
+  });
+
+  it("carries the transport and location hint of each target, so scheduling can tell a fleet region from a daemon", async () => {
+    await db("probe_agents").insert({
+      id: 4,
+      org_id: 1,
+      name: "fleet-weur",
+      region_id: 5,
+      token_hash: "fleet:x",
+      status: "ACTIVE",
+      connection_state: "DISCONNECTED",
+      transport: "FLEET",
+      fleet_hint: "weur",
+    });
+    await db("monitor_probe_assignments").insert({
+      id: 12,
+      org_id: 1,
+      monitor_tag: "edge",
+      region_id: 5,
+      mode: "REMOTE_PREFERRED",
+      source: "RULE",
+    });
+
+    const [fleet] = await repo.getProbeTargetsForMonitor("edge");
+    expect(fleet).toMatchObject({ agent_id: 4, transport: "FLEET", fleet_hint: "weur" });
+
+    const [daemon] = await repo.getProbeTargetsForMonitor("web");
+    expect(daemon.transport).toBe("WS");
+    expect(daemon.fleet_hint).toBeNull();
+  });
+
+  it("creates a fleet agent with its transport, hint and capabilities", async () => {
+    const id = await repo.createProbeAgent({
+      name: "fleet-apac",
+      region_id: 6,
+      token_hash: "fleet:y",
+      token_hint: null,
+      transport: "FLEET",
+      fleet_hint: "apac",
+      capabilities: '["API"]',
+    });
+    const row = await db("probe_agents").where({ id }).first();
+    expect(row).toMatchObject({ transport: "FLEET", fleet_hint: "apac", capabilities: '["API"]' });
+  });
+
+  it("keeps one fleet config per org: a second save replaces the first", async () => {
+    expect(await repo.getProbeFleetConfig()).toBeUndefined();
+
+    await repo.setProbeFleetConfig({ url: "https://a.example", secret_encrypted: "v1.a", secret_hint: "…aaaa" });
+    await repo.setProbeFleetConfig({ url: "https://b.example", secret_encrypted: "v1.b", secret_hint: "…bbbb" });
+
+    const rows = await db("probe_fleet_config");
+    expect(rows).toHaveLength(1);
+    expect(await repo.getProbeFleetConfig()).toMatchObject({ url: "https://b.example", secret_hint: "…bbbb" });
+
+    expect(await repo.deleteProbeFleetConfig()).toBe(1);
+    expect(await repo.getProbeFleetConfig()).toBeUndefined();
   });
 });

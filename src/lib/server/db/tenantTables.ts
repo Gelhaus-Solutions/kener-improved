@@ -94,6 +94,8 @@ export const TENANT_TABLES: ReadonlySet<string> = new Set([
   // B1b. Remote probes. `probe_agents` holds one org's agents; the assignment
   // side table says which monitors are checked from each region.
   "probe_agents",
+  // KENER-112. The one fleet Worker an org talks to: its URL and signing key.
+  "probe_fleet_config",
   "monitor_probe_assignments",
 
   // B1e. What a region checks by default, and the per-monitor include/exclude
