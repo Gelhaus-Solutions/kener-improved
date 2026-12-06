@@ -78,6 +78,10 @@
                     {
                       "title": "Backup and Restore",
                       "content": "v4/setup/backup-restore"
+                    },
+                    {
+                      "title": "Evidence Export",
+                      "content": "v4/setup/evidence-export"
                     }
                   ]
                 },

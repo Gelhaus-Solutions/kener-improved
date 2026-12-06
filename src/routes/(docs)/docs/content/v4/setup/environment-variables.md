@@ -333,6 +333,16 @@ KENER_REPORT_LINK_TTL_SECONDS=604800
 > [!IMPORTANT]
 > In Docker this path must be on a mounted volume. Without one, generated reports are lost on every redeploy and their download links stop working.
 
+### KENER_EVIDENCE_SIGNING_KEY_FILE {#kener-evidence-signing-key-file}
+
+**Purpose**: Path to an Ed25519 private key (PEM) that signs evidence archives built through the API. Unset, archives carry hashes only. See [Evidence Export](/docs/v4/setup/evidence-export).
+
+**Example**:
+
+```bash
+KENER_EVIDENCE_SIGNING_KEY_FILE=/run/secrets/evidence.key
+```
+
 ### DOCKER_HOST / DOCKER_TLS_VERIFY {#docker-host}
 
 **Purpose**: The connection a new [Docker monitor](/docs/v4/monitors/docker#default-connection) starts with, in the Docker CLI's own format. Set it when Kener reaches Docker through a socket proxy.
