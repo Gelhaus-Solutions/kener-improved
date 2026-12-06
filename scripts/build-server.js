@@ -67,3 +67,18 @@ await esbuild.build({
 });
 
 console.log("Backup command build completed: build/backup.js");
+
+// Fork: the evidence export command (J5), `node build/evidence.js`.
+await esbuild.build({
+  entryPoints: ["scripts/evidence.ts"],
+  bundle: true,
+  platform: "node",
+  target: "node20",
+  format: "esm",
+  outfile: "build/evidence.js",
+  external: externalDeps,
+  alias: { $lib: "./src/lib" },
+  define: { "import.meta.env.PACKAGE_VERSION": JSON.stringify(pkg.version) },
+});
+
+console.log("Evidence command build completed: build/evidence.js");
