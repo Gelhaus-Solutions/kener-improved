@@ -6,14 +6,11 @@ import type { TriggerMeta, TriggerRecord } from "../types/db.js";
 
 // How to deliver one alert trigger, in one place.
 //
-// This four-branch dispatch used to exist twice, word for word: once in
-// `alertingQueue.sendAlertNotifications` and once in the `testTrigger` admin
-// action. Two copies of "how to send a trigger" is the kind of duplication that
-// does not announce itself when it drifts - a header added to the webhook branch
-// in one copy makes the test button send something the alert does not, and
-// nothing fails. E-cut2 extracts it because a third caller was about to appear:
-// the `triggers` consumer, which sends the same four kinds of message from the
-// bus.
+// This four-branch dispatch is shared by the `triggers` consumer and the
+// `testTrigger` admin action. Two copies of "how to send a trigger" is the kind
+// of duplication that does not announce itself when it drifts - a header added
+// to the webhook branch in one copy makes the test button send something the
+// alert does not, and nothing fails.
 //
 // **This function sends and reports. It does not decide, log, or retry.** Who to
 // send to is the caller's question, a delivery row is the caller's to write, and

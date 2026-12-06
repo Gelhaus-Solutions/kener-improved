@@ -7,7 +7,6 @@ import {
   AddIncidentComment,
   AddIncidentMonitor,
   GetIncidentByIDDashboard,
-  GetAllSiteData,
   CreateNewIncidentWithCommentAndMonitor,
   IncidentCreateAlertMarkdown,
   ClosureCommentAlertMarkdown,
@@ -20,7 +19,6 @@ import {
   AddIncidentToAlert,
   CreateMonitorAlertV2,
   GetMonitorAlertConfigs,
-  GetTriggersByMonitorAlertConfigId,
   UpdateMonitorAlertV2Status,
 } from "../controllers/monitorAlertConfigController.js";
 import type { IncidentInput } from "../controllers/incidentController.js";
@@ -32,7 +30,6 @@ import { getUnixTime, differenceInSeconds } from "date-fns";
 import { parseDbTimestamp } from "../tool.js";
 import GC from "../../global-constants.js";
 import { windowsAffecting, suppressesAlerts } from "../maintenance/cascade.js";
-import { dispatchTrigger } from "../notification/dispatchTrigger.js";
 import { alertIncidentComponentImpact, incidentSeverityFromAlertSeverity } from "../incidents/impact.js";
 import { inspectCertificate } from "../services/certificateInspector.js";
 import {
@@ -42,15 +39,8 @@ import {
   tlsEndpointFor,
   type CertVerdict,
 } from "../services/certAssessment.js";
-import { alertToVariables, siteDataToVariables } from "../notification/notification_utils.js";
-
-import type { SiteDataForNotification } from "../notification/types.js";
 import { emit } from "../events/emit.js";
 import { currentOrgId } from "../events/eventContext.js";
-import { recordLegacyDelivery } from "../events/legacyDeliveries.js";
-import { ALERT_TRIGGER_CONSUMER } from "../events/consumers/alertTrigger.js";
-import { effectiveMode } from "../events/consumers.js";
-import triggersConsumer from "../events/consumers/triggers.js";
 import { evaluateBurnRule, describeBurnRule, ruleFromConfig } from "../services/sloBurnAlert.js";
 import { resolveScope } from "../services/slaEvaluator.js";
 let alertingQueue: Queue | null = null;
@@ -124,10 +114,7 @@ async function createNewIncident(
     // The threshold is only a component impact for a STATUS alert. For LATENCY
     // it is milliseconds, for UPTIME a percentage, for CERT_EXPIRY days - and
     // `AddIncidentMonitor` rejects anything that is not one of its five values,
-    // so it THREW. The throw lands before `notifyQuietly` below, so turning on
-    // "create an incident" for a latency or uptime alert silently turned off
-    // being notified about it: the alert row was already committed, so the alert
-    // looked active while nobody was told.
+    // so it THREW, and the job failed after the alert row was already committed.
     alertIncidentComponentImpact(config.alert_for, config.alert_value),
   );
 
@@ -249,70 +236,6 @@ async function closeIncident(
   const updatedAt = getUnixTime(parseDbTimestamp(alert.updated_at));
   // Subscriber notification comes from AddIncidentComment — do not push here too.
   await AddIncidentComment(incident_id, comment, GC.RESOLVED, updatedAt);
-}
-
-async function sendAlertNotifications(
-  activeAlert: MonitorAlertV2Record,
-  monitor_alerts_configured: MonitorAlertConfigRecord,
-  templateSiteVars: SiteDataForNotification,
-  monitorTag?: string,
-  /**
-   * The alert event these notifications belong to, when the caller has one.
-   *
-   * Optional so anything that calls this without an event keeps working. When it
-   * is present, each trigger gets a delivery row and a failure becomes visible
-   * on the delivery log instead of being swallowed along with everything else
-   * `notifyQuietly` catches.
-   */
-  eventId?: string,
-): Promise<void> {
-  // The cutover switch. Once the `triggers` consumer is live it resolves the
-  // same triggers from the same event and sends them through the same
-  // `dispatchTrigger`, so continuing here would notify every destination twice.
-  //
-  // Checked at the top rather than per trigger: a flip landing halfway through
-  // this loop would send some of an alert's triggers from each path, which is
-  // the one outcome worse than either path alone.
-  if ((await effectiveMode(triggersConsumer)) === "live") {
-    return;
-  }
-
-  const templateAlertVars = alertToVariables(monitor_alerts_configured, activeAlert, templateSiteVars, monitorTag);
-  const triggers = await GetTriggersByMonitorAlertConfigId(monitor_alerts_configured.id);
-  const orgId = currentOrgId();
-  const variables = { ...templateAlertVars, ...templateSiteVars };
-
-  for (const trigger of triggers) {
-    const result = await dispatchTrigger(trigger, variables);
-
-    // A skip writes no row, matching what this loop did before the delivery log
-    // existed. An email trigger with its addresses deleted is a configuration
-    // the operator can see on the triggers screen; a DEAD row per alert for it
-    // would be noise on the one screen that must stay readable.
-    if (eventId && !result.skipped) {
-      await recordLegacyDelivery({
-        event_id: eventId,
-        org_id: orgId,
-        consumer: ALERT_TRIGGER_CONSUMER,
-        target_type: "trigger",
-        target_id: String(trigger.id),
-        ok: result.ok,
-        error: result.error,
-        request_headers: result.request_headers,
-        duration_ms: result.duration_ms,
-      });
-    }
-
-    // Preserved from before the delivery log existed: one bad trigger must not
-    // stop the ones after it. An unsupported type used to `throw` here, which
-    // abandoned every trigger queued behind it; `dispatchTrigger` returns it as
-    // an ordinary failure instead, so the loop finishes.
-    if (result.error) {
-      console.error(
-        `Trigger ${trigger.id} (${trigger.trigger_type}) failed for alert ${activeAlert.id}: ${result.error}`,
-      );
-    }
-  }
 }
 
 const getQueue = () => {
@@ -483,29 +406,6 @@ async function evaluateIsRecovered(job: JobData, threshold: number, unmaskMainte
   return false;
 }
 
-/**
- * Sends the configured triggers, swallowing failures.
- *
- * Deliberately does not throw. By the time this runs the alert state is already
- * committed, and a retried job re-reads that state and finds nothing to do, so
- * throwing would fail the job without ever redelivering the message. Delivery
- * needs its own durable record to retry properly; that is what the P2 event bus
- * is for.
- */
-async function notifyQuietly(
-  activeAlert: MonitorAlertV2Record,
-  config: MonitorAlertConfigRecord,
-  templateSiteVars: SiteDataForNotification,
-  monitorTag: string,
-  eventId?: string,
-): Promise<void> {
-  try {
-    await sendAlertNotifications(activeAlert, config, templateSiteVars, monitorTag, eventId);
-  } catch (error) {
-    console.error("Error sending alert notifications:", error);
-  }
-}
-
 const addWorker = () => {
   if (worker) return worker;
 
@@ -518,15 +418,16 @@ const addWorker = () => {
   //   evaluation    swallowed - a malformed config is permanent, and retrying
   //                 it three times only delays the same failure
   //   persistence   THROWS    - exactly what the retries exist for
-  //   notification  swallowed - see notifyQuietly
+  //
+  // Notifications are not sent from here: the alert events emitted in the
+  // persistence section are delivered by the `triggers` consumer, with a
+  // delivery row and a retry ladder per trigger.
   //
   // Anything added here that must not be lost (the P2 outbox emit, in
   // particular) belongs in the persistence section, unguarded.
   worker = q.createWorker(getQueue(), async (job: Job): Promise<void> => {
     const jobData = job.data as JobData;
     const { monitor_name, monitor_tag, monitor_alerts_configured } = jobData;
-    const siteData = await GetAllSiteData();
-    const templateSiteVars = siteDataToVariables(siteData);
 
     /**
      * D4. Whether a maintenance window is deliberately leaving alerting on.
@@ -583,10 +484,9 @@ const addWorker = () => {
       // between the two loses the event permanently: the retried job finds the
       // alert already TRIGGERED and returns early, so nothing ever emits it.
       // This is the persistence section, so a throw here is a retry, by design.
-      let triggeredEventId: string | undefined;
       activeAlert = await db.withTransaction(async () => {
         const created = await CreateMonitorAlertV2(monitor_alerts_configured.id, monitor_tag);
-        const emitted = await emit({
+        await emit({
           org_id: currentOrgId(),
           type: "monitor.alert_triggered",
           aggregate_id: created.id,
@@ -603,7 +503,6 @@ const addWorker = () => {
             failure_threshold: monitor_alerts_configured.failure_threshold,
           },
         });
-        triggeredEventId = emitted.event_id;
         return created;
       });
 
@@ -627,13 +526,6 @@ const addWorker = () => {
         }
       }
 
-      await notifyQuietly(
-        activeAlert,
-        monitor_alerts_configured,
-        templateSiteVars,
-        monitor_tag ?? "",
-        triggeredEventId,
-      );
       return;
     }
 
@@ -656,10 +548,9 @@ const addWorker = () => {
 
     //resolve the alert
     const alertToResolve = activeAlert;
-    let resolvedEventId: string | undefined;
     activeAlert = await db.withTransaction(async () => {
       const resolved = await UpdateMonitorAlertV2Status(alertToResolve.id, GC.RESOLVED);
-      const emitted = await emit({
+      await emit({
         org_id: currentOrgId(),
         type: "monitor.alert_resolved",
         aggregate_id: resolved.id,
@@ -676,7 +567,6 @@ const addWorker = () => {
           success_threshold: monitor_alerts_configured.success_threshold,
         },
       });
-      resolvedEventId = emitted.event_id;
       return resolved;
     });
 
@@ -684,8 +574,6 @@ const addWorker = () => {
     if (activeAlert.incident_id) {
       await closeIncident(activeAlert, monitor_alerts_configured, monitor_name, monitor_tag ?? "");
     }
-
-    await notifyQuietly(activeAlert, monitor_alerts_configured, templateSiteVars, monitor_tag ?? "", resolvedEventId);
   });
 
   worker.on("completed", (job: Job, returnvalue: any) => {
