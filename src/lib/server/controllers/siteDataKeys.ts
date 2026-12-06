@@ -1,6 +1,7 @@
 import {
   IsValidAnalytics,
   IsValidConsumerModes,
+  IsValidMaintenanceNotificationSettings,
   IsValidMfaPolicy,
   IsValidColors,
   IsValidHero,
@@ -450,7 +451,7 @@ export const siteDataKeys: SiteDataKey[] = [
   },
   {
     key: "globalMaintenanceNotificationSettings",
-    isValid: IsValidJSONString,
+    isValid: IsValidMaintenanceNotificationSettings,
     data_type: "object",
   },
   {

@@ -1,3 +1,4 @@
+import { parseLeadTimeMinutes } from "../../maintenanceLeadTimes.js";
 export function IsValidURL(url: string): boolean {
   const regex = /^(https?:\/\/)?((localhost|[\da-z.-]+\.[a-z]{2,10})(:[0-9]{1,5})?)?(\/[\w .-]*)*\/?$/i;
   return regex.test(url);
@@ -161,4 +162,21 @@ export function IsValidConsumerModes(value: string): boolean {
  */
 export function IsValidMfaPolicy(value: string): boolean {
   return value === "none" || value === "local_only" || value === "all";
+}
+
+/**
+ * The maintenance notification settings: JSON as before, and a lead time list that
+ * would be ignored at read time is refused here instead, so the form says why.
+ */
+export function IsValidMaintenanceNotificationSettings(data: string): boolean {
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = JSON.parse(data);
+  } catch {
+    return false;
+  }
+  if (typeof parsed !== "object" || parsed === null) return false;
+  if (parsed.reminder_lead_times_minutes === undefined) return true;
+  const leads = parseLeadTimeMinutes(parsed.reminder_lead_times_minutes);
+  return leads.ok && leads.seconds.length > 0;
 }

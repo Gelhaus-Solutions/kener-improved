@@ -187,6 +187,8 @@ export interface GlobalMaintenanceNotificationSettings {
     ended: boolean;
   };
   reminder_buffer_hours: number;
+  /** Minutes before the start at which a reminder goes out, each once. Replaces the buffer when set. */
+  reminder_lead_times_minutes?: number[];
 }
 
 export interface OidcSettings {
