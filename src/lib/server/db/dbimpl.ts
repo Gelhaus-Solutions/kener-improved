@@ -699,6 +699,25 @@ class DbImpl {
   updateSubscriberMethod!: SubscriptionSystemRepository["updateSubscriberMethod"];
   deleteSubscriberMethod!: SubscriptionSystemRepository["deleteSubscriberMethod"];
   getActiveMethodsByType!: SubscriptionSystemRepository["getActiveMethodsByType"];
+  getSubscriberMethodsByValue!: SubscriptionSystemRepository["getSubscriberMethodsByValue"];
+  incrementMethodBounce!: SubscriptionSystemRepository["incrementMethodBounce"];
+  markMethodBounced!: SubscriptionSystemRepository["markMethodBounced"];
+  resetMethodBounce!: SubscriptionSystemRepository["resetMethodBounce"];
+  reactivateMethod!: SubscriptionSystemRepository["reactivateMethod"];
+  getSubscriberExportRows!: SubscriptionSystemRepository["getSubscriberExportRows"];
+  searchSubscriberMethods!: SubscriptionSystemRepository["searchSubscriberMethods"];
+  getActiveClassesForMethods!: SubscriptionSystemRepository["getActiveClassesForMethods"];
+  recordMethodDeliveryOutcome!: SubscriptionSystemRepository["recordMethodDeliveryOutcome"];
+  suspendMethod!: SubscriptionSystemRepository["suspendMethod"];
+  reserveQuota!: SubscriptionSystemRepository["reserveQuota"];
+  releaseQuota!: SubscriptionSystemRepository["releaseQuota"];
+  getUsage!: SubscriptionSystemRepository["getUsage"];
+  addSuppression!: SubscriptionSystemRepository["addSuppression"];
+  isSuppressed!: SubscriptionSystemRepository["isSuppressed"];
+  removeSuppression!: SubscriptionSystemRepository["removeSuppression"];
+  getStalePendingMethodIds!: SubscriptionSystemRepository["getStalePendingMethodIds"];
+  eraseSubscriberMethods!: SubscriptionSystemRepository["eraseSubscriberMethods"];
+  anonymiseSubscriberDeliveries!: SubscriptionSystemRepository["anonymiseSubscriberDeliveries"];
   createUserSubscriptionV2!: SubscriptionSystemRepository["createUserSubscriptionV2"];
   getUserSubscriptionV2ById!: SubscriptionSystemRepository["getUserSubscriptionV2ById"];
   getUserSubscriptionsV2!: SubscriptionSystemRepository["getUserSubscriptionsV2"];
@@ -1307,6 +1326,31 @@ class DbImpl {
     this.updateSubscriberMethod = this.subscriptionSystem.updateSubscriberMethod.bind(this.subscriptionSystem);
     this.deleteSubscriberMethod = this.subscriptionSystem.deleteSubscriberMethod.bind(this.subscriptionSystem);
     this.getActiveMethodsByType = this.subscriptionSystem.getActiveMethodsByType.bind(this.subscriptionSystem);
+    this.getSubscriberMethodsByValue = this.subscriptionSystem.getSubscriberMethodsByValue.bind(
+      this.subscriptionSystem,
+    );
+    this.incrementMethodBounce = this.subscriptionSystem.incrementMethodBounce.bind(this.subscriptionSystem);
+    this.markMethodBounced = this.subscriptionSystem.markMethodBounced.bind(this.subscriptionSystem);
+    this.resetMethodBounce = this.subscriptionSystem.resetMethodBounce.bind(this.subscriptionSystem);
+    this.reactivateMethod = this.subscriptionSystem.reactivateMethod.bind(this.subscriptionSystem);
+    this.getSubscriberExportRows = this.subscriptionSystem.getSubscriberExportRows.bind(this.subscriptionSystem);
+    this.searchSubscriberMethods = this.subscriptionSystem.searchSubscriberMethods.bind(this.subscriptionSystem);
+    this.getActiveClassesForMethods = this.subscriptionSystem.getActiveClassesForMethods.bind(this.subscriptionSystem);
+    this.recordMethodDeliveryOutcome = this.subscriptionSystem.recordMethodDeliveryOutcome.bind(
+      this.subscriptionSystem,
+    );
+    this.suspendMethod = this.subscriptionSystem.suspendMethod.bind(this.subscriptionSystem);
+    this.reserveQuota = this.subscriptionSystem.reserveQuota.bind(this.subscriptionSystem);
+    this.releaseQuota = this.subscriptionSystem.releaseQuota.bind(this.subscriptionSystem);
+    this.getUsage = this.subscriptionSystem.getUsage.bind(this.subscriptionSystem);
+    this.addSuppression = this.subscriptionSystem.addSuppression.bind(this.subscriptionSystem);
+    this.isSuppressed = this.subscriptionSystem.isSuppressed.bind(this.subscriptionSystem);
+    this.removeSuppression = this.subscriptionSystem.removeSuppression.bind(this.subscriptionSystem);
+    this.getStalePendingMethodIds = this.subscriptionSystem.getStalePendingMethodIds.bind(this.subscriptionSystem);
+    this.eraseSubscriberMethods = this.subscriptionSystem.eraseSubscriberMethods.bind(this.subscriptionSystem);
+    this.anonymiseSubscriberDeliveries = this.subscriptionSystem.anonymiseSubscriberDeliveries.bind(
+      this.subscriptionSystem,
+    );
 
     // User Subscriptions V2
     this.createUserSubscriptionV2 = this.subscriptionSystem.createUserSubscriptionV2.bind(this.subscriptionSystem);

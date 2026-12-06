@@ -39,6 +39,12 @@ describe("ROLE_PERMISSIONS", () => {
     expect([...ROLE_PERMISSIONS.admin].sort()).toEqual([...allIds, ...orgIds].sort());
   });
 
+  it("grants the subscriber export to admin alone", () => {
+    expect(ROLE_PERMISSIONS.admin).toContain("subscribers.export");
+    expect(ROLE_PERMISSIONS.editor).not.toContain("subscribers.export");
+    expect(ROLE_PERMISSIONS.member).not.toContain("subscribers.export");
+  });
+
   it("withholds api_keys.delete from editor", () => {
     // The one permission upstream reserves for admins.
     expect(ROLE_PERMISSIONS.editor).not.toContain("api_keys.delete");

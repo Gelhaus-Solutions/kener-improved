@@ -1218,9 +1218,20 @@ export interface SubscriptionConfigUpdate {
 
 // ============ New Subscription System (v2) ============
 
-export type SubscriptionMethodType = "email";
+export type SubscriptionMethodType = "email" | "webhook" | "sms";
 export type SubscriptionEventType = "incidents" | "maintenances";
 export type SubscriptionStatus = "ACTIVE" | "INACTIVE";
+/**
+ * A channel's state. Only ACTIVE receives anything.
+ *
+ * PENDING is a webhook or phone number not yet proven to belong to the person
+ * who typed it; BOUNCED is an address that refused mail; SUSPENDED is a webhook
+ * switched off after too many failures. All three read as "not ACTIVE" to every
+ * recipient query, which is the point of keeping them in one column.
+ */
+export type SubscriberMethodStatus = SubscriptionStatus | "PENDING" | "BOUNCED" | "SUSPENDED";
+/** How an address came to be on the list. */
+export type SubscriberSource = "self" | "admin" | "import";
 export type SubscriberUserStatus = "PENDING" | "ACTIVE" | "INACTIVE";
 
 // ============ subscriber_users table ============
@@ -1247,8 +1258,18 @@ export interface SubscriberMethodRecord {
   subscriber_user_id: number;
   method_type: SubscriptionMethodType;
   method_value: string;
-  status: SubscriptionStatus;
+  status: SubscriberMethodStatus;
   meta: string | null; // JSON for extra config
+  confirmed_at: DbTimestamp | null;
+  source: SubscriberSource;
+  lawful_basis: string | null;
+  added_by: string | null;
+  bounce_count: number;
+  bounced_at: DbTimestamp | null;
+  bounce_reason: string | null;
+  /** Sealed webhook signing secret; never leaves the server. */
+  secret_encrypted: string | null;
+  consecutive_failures: number;
   created_at: DbTimestamp;
   updated_at: DbTimestamp;
 }
@@ -1257,8 +1278,13 @@ export interface SubscriberMethodRecordInsert {
   subscriber_user_id: number;
   method_type: SubscriptionMethodType;
   method_value: string;
-  status?: SubscriptionStatus;
+  status?: SubscriberMethodStatus;
   meta?: string | null;
+  confirmed_at?: Date | null;
+  source?: SubscriberSource;
+  lawful_basis?: string | null;
+  added_by?: string | null;
+  secret_encrypted?: string | null;
 }
 
 // ============ user_subscriptions_v2 table ============
@@ -1364,6 +1390,16 @@ export interface SubscriptionsConfig {
     emails: {
       incidents: boolean;
       maintenances: boolean;
+    };
+    /** Public webhook subscriptions (E2). Off unless an operator turns them on. */
+    webhooks?: { enabled: boolean };
+    /** Text message subscriptions (E2). Off unless on and a provider is configured. */
+    sms?: {
+      enabled: boolean;
+      /** Messages per phone number per day. */
+      per_number_per_day?: number;
+      /** Messages per month across the instance; the spend cap. 0 or absent sends nothing. */
+      monthly_message_cap?: number;
     };
   };
 }

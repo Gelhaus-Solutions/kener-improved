@@ -57,6 +57,11 @@ export const TENANT_TABLES: ReadonlySet<string> = new Set([
   // correct - region 0 is a constant (`db/regions.ts`), not something to look up.
   "regions",
   "subscriber_subscriptions",
+  // E2. Running counts of what costs money or can be abused: text messages, and
+  // webhook handshakes. What the spend cap and the per-subscriber limits read.
+  "subscriber_usage",
+  // E3. Hashes of the addresses that unsubscribed, so an import cannot re-add them.
+  "subscriber_suppressions",
   "component_dependencies",
   // G4. Per-page custom domains. A tenant table, unlike `org_domains`, which is
   // how the org is *found* and therefore cannot be scoped by one: by the time

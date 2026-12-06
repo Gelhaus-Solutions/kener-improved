@@ -101,6 +101,11 @@ export class SubscriptionSystemRepository extends BaseRepository {
       method_value: data.method_value.trim(),
       status: data.status || "ACTIVE",
       meta: data.meta || null,
+      confirmed_at: data.confirmed_at ?? null,
+      source: data.source ?? "self",
+      lawful_basis: data.lawful_basis ?? null,
+      added_by: data.added_by ?? null,
+      secret_encrypted: data.secret_encrypted ?? null,
       created_at: this.knexUnscoped.fn.now(),
       updated_at: this.knexUnscoped.fn.now(),
     };
@@ -148,12 +153,400 @@ export class SubscriptionSystemRepository extends BaseRepository {
     if (data.method_value !== undefined) updateData.method_value = data.method_value.trim();
     if (data.status !== undefined) updateData.status = data.status;
     if (data.meta !== undefined) updateData.meta = data.meta;
+    if (data.confirmed_at !== undefined) updateData.confirmed_at = data.confirmed_at;
+    if (data.source !== undefined) updateData.source = data.source;
+    if (data.lawful_basis !== undefined) updateData.lawful_basis = data.lawful_basis;
+    if (data.added_by !== undefined) updateData.added_by = data.added_by;
+    if (data.secret_encrypted !== undefined) updateData.secret_encrypted = data.secret_encrypted;
 
     return await this.table("subscriber_methods").where("id", id).update(updateData);
   }
 
   async deleteSubscriberMethod(id: number): Promise<number> {
     return await this.table("subscriber_methods").where("id", id).del();
+  }
+
+  /** Every method of one type holding this value, across subscribers. Two people can share an address. */
+  async getSubscriberMethodsByValue(
+    methodType: SubscriptionMethodType,
+    methodValue: string,
+  ): Promise<SubscriberMethodRecord[]> {
+    return await this.table("subscriber_methods")
+      .where("method_type", methodType)
+      .andWhere("method_value", methodValue.trim());
+  }
+
+  /**
+   * Counts one soft bounce and returns the running total.
+   *
+   * Incremented in one statement so two jobs failing at once cannot both read
+   * the same count and both write count + 1.
+   */
+  async incrementMethodBounce(id: number, reason: string): Promise<number> {
+    await this.table("subscriber_methods")
+      .where("id", id)
+      .update({
+        bounce_count: this.knexUnscoped.raw("bounce_count + 1"),
+        bounce_reason: reason.slice(0, 500),
+        updated_at: this.knexUnscoped.fn.now(),
+      });
+    const row = await this.table("subscriber_methods").where("id", id).first("bounce_count");
+    return Number(row?.bounce_count ?? 0);
+  }
+
+  /** Takes the method out of delivery. Its subscriptions stay, so a re-confirmation restores them. */
+  async markMethodBounced(id: number, reason: string): Promise<number> {
+    return await this.table("subscriber_methods")
+      .where("id", id)
+      .update({
+        status: "BOUNCED",
+        bounced_at: this.knexUnscoped.fn.now(),
+        bounce_reason: reason.slice(0, 500),
+        updated_at: this.knexUnscoped.fn.now(),
+      });
+  }
+
+  /**
+   * A webhook delivery's outcome, for the run of failures that suspends it.
+   *
+   * Returns the failure run after this outcome. One statement per direction, so
+   * two deliveries finishing together cannot lose a count.
+   */
+  async recordMethodDeliveryOutcome(id: number, ok: boolean): Promise<number> {
+    if (ok) {
+      await this.table("subscriber_methods")
+        .where("id", id)
+        .andWhere("consecutive_failures", ">", 0)
+        .update({ consecutive_failures: 0 });
+      return 0;
+    }
+    await this.table("subscriber_methods")
+      .where("id", id)
+      .update({ consecutive_failures: this.knexUnscoped.raw("consecutive_failures + 1") });
+    const row = await this.table("subscriber_methods").where("id", id).first("consecutive_failures");
+    return Number(row?.consecutive_failures ?? 0);
+  }
+
+  /** Stops deliveries to a channel without forgetting it; the subscriber can switch it back on. */
+  async suspendMethod(id: number, reason: string): Promise<number> {
+    return await this.table("subscriber_methods")
+      .where("id", id)
+      .andWhere("status", "ACTIVE")
+      .update({ status: "SUSPENDED", bounce_reason: reason.slice(0, 500), updated_at: this.knexUnscoped.fn.now() });
+  }
+
+  /**
+   * Takes one unit out of a quota, atomically; false when it is spent.
+   *
+   * The check and the increment are one statement (`used < limit`), so two
+   * workers racing for the last message cannot both get it. A limit of zero or
+   * less is a closed gate, which is what an unset spend cap must mean.
+   */
+  async reserveQuota(period: string, subject: string, limit: number): Promise<boolean> {
+    if (!(limit > 0)) return false;
+    await this.table("subscriber_usage")
+      .insert({ period, subject, used: 0 })
+      .onConflict(["org_id", "period", "subject"])
+      .ignore();
+    const changed = await this.table("subscriber_usage")
+      .where({ period, subject })
+      .andWhere("used", "<", limit)
+      .update({ used: this.knexUnscoped.raw("used + 1"), updated_at: this.knexUnscoped.fn.now() });
+    return changed > 0;
+  }
+
+  /** Gives a reserved unit back, when what it was reserved for did not happen. */
+  async releaseQuota(period: string, subject: string): Promise<void> {
+    await this.table("subscriber_usage")
+      .where({ period, subject })
+      .andWhere("used", ">", 0)
+      .update({ used: this.knexUnscoped.raw("used - 1") });
+  }
+
+  async getUsage(period: string, subject: string): Promise<number> {
+    const row = await this.table("subscriber_usage").where({ period, subject }).first("used");
+    return Number(row?.used ?? 0);
+  }
+
+  /** Records that this address said no. Repeating it is harmless. */
+  async addSuppression(kind: string, identifierHash: string, reason: string): Promise<void> {
+    await this.table("subscriber_suppressions")
+      .insert({ kind, identifier_hash: identifierHash, reason })
+      .onConflict(["org_id", "kind", "identifier_hash"])
+      .ignore();
+  }
+
+  async isSuppressed(kind: string, identifierHash: string): Promise<boolean> {
+    const row = await this.table("subscriber_suppressions")
+      .where({ kind, identifier_hash: identifierHash })
+      .first("id");
+    return row !== undefined;
+  }
+
+  /** The person said yes again, for themselves. */
+  async removeSuppression(kind: string, identifierHash: string): Promise<number> {
+    return await this.table("subscriber_suppressions").where({ kind, identifier_hash: identifierHash }).del();
+  }
+
+  /**
+   * Methods that were offered and never taken up.
+   *
+   * An invited address nobody confirmed, and a phone number whose code expired
+   * and was never retried. Neither receives anything while it waits, so this is
+   * housekeeping and not a delivery rule: it is what makes "double opt-in with
+   * an expiry" true instead of an invitation that stays open for ever.
+   */
+  async getStalePendingMethodIds(inviteCutoff: Date, codeCutoff: Date): Promise<number[]> {
+    const rows = await this.table("subscriber_methods")
+      .where("status", "PENDING")
+      .andWhere(function () {
+        this.where(function () {
+          this.whereIn("source", ["admin", "import"]).andWhere("created_at", "<", inviteCutoff);
+        }).orWhere(function () {
+          this.where("method_type", "sms").andWhere("created_at", "<", codeCutoff);
+        });
+      })
+      .select("id");
+    return rows.map((r: { id: number }) => Number(r.id));
+  }
+
+  /** The holder proved the address works again: back in delivery with a clean record. */
+  async reactivateMethod(id: number): Promise<number> {
+    return await this.table("subscriber_methods").where("id", id).update({
+      status: "ACTIVE",
+      bounce_count: 0,
+      bounced_at: null,
+      bounce_reason: null,
+      consecutive_failures: 0,
+      confirmed_at: this.knexUnscoped.fn.now(),
+      updated_at: this.knexUnscoped.fn.now(),
+    });
+  }
+
+  /** A delivery got through, so earlier soft bounces no longer count. Touches nothing when the count is already 0. */
+  async resetMethodBounce(id: number): Promise<number> {
+    return await this.table("subscriber_methods")
+      .where("id", id)
+      .andWhere("bounce_count", ">", 0)
+      .update({ bounce_count: 0, bounce_reason: null, updated_at: this.knexUnscoped.fn.now() });
+  }
+
+  /**
+   * Removes methods and everything hanging off them, explicitly (ADR 0008).
+   *
+   * `deleteUserSubscriptionV2` removes only the ALL-scope mirror of an inherited
+   * row, deliberately, so a subscriber's own narrowed subscriptions survive
+   * their old ones being toggled. Deleting the *subscriber* is the opposite
+   * intent, and going through that function left every PAGE and COMPONENT row
+   * behind on SQLite, which does not enforce the cascade.
+   */
+  async eraseSubscriberMethods(methodIds: number[]): Promise<void> {
+    if (methodIds.length === 0) return;
+    await this.table("subscriber_subscriptions").whereIn("subscriber_method_id", methodIds).del();
+    await this.table("user_subscriptions_v2").whereIn("subscriber_method_id", methodIds).del();
+    await this.table("subscriber_methods").whereIn("id", methodIds).del();
+  }
+
+  /**
+   * Strips the recipient out of the delivery history of these methods.
+   *
+   * The rows stay: delivery history is how an operator shows that an update was
+   * sent, and a count of failures per event survives losing a name. What goes is
+   * everything that could identify the person: the stored request (the rendered
+   * mail or webhook body) and any address or URL that appears in the error or
+   * the response. `target_id` stays, and is only a method id that no longer
+   * points at anything.
+   */
+  async anonymiseSubscriberDeliveries(methodIds: number[], identifiers: string[]): Promise<number> {
+    if (methodIds.length === 0) return 0;
+    const ids = methodIds.map(String);
+    const needles = identifiers.map((v) => v.trim().toLowerCase()).filter((v) => v.length > 0);
+    const scrub = (text: string | null): string | null => {
+      if (text === null) return null;
+      let out = text;
+      for (const needle of needles) {
+        out = out.replace(new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "[deleted]");
+      }
+      return out;
+    };
+
+    const rows = await this.table("event_deliveries")
+      .where("target_type", "subscriber_method")
+      .whereIn("target_id", ids)
+      .select("id", "error", "response_body");
+    for (const row of rows as Array<{ id: number; error: string | null; response_body: string | null }>) {
+      await this.table("event_deliveries")
+        .where("id", row.id)
+        .update({
+          request_headers: null,
+          request_body: null,
+          error: scrub(row.error),
+          response_body: scrub(row.response_body),
+        });
+    }
+    return rows.length;
+  }
+
+  /**
+   * What this organisation holds about one subscriber address, for the subscriber.
+   *
+   * **Scoped to the current organisation**, unlike the instance-wide subject
+   * access read, which is superadmin-only and spans every tenant. A public
+   * subscriber is asking one organisation about themselves. Secrets (the
+   * verification code, a webhook's signing secret) are never selected.
+   */
+  async getSubscriberExportRows(email: string): Promise<{
+    subscribers: Array<Record<string, unknown>>;
+    subscriberMethods: Array<Record<string, unknown>>;
+    subscriptions: Array<Record<string, unknown>>;
+    legacySubscriptions: Array<Record<string, unknown>>;
+    deliveries: Array<Record<string, unknown>>;
+  }> {
+    const address = email.trim().toLowerCase();
+    const subscribers = await this.table("subscriber_users")
+      .whereRaw("lower(email) = ?", [address])
+      .select("id", "org_id", "email", "status", "created_at", "updated_at")
+      .orderBy("id", "asc");
+    const userIds = subscribers.map((s: { id: number }) => Number(s.id));
+
+    const subscriberMethods = await this.table("subscriber_methods")
+      .where(function () {
+        this.whereIn("subscriber_user_id", userIds).orWhere(function () {
+          this.where("method_type", "email").whereRaw("lower(method_value) = ?", [address]);
+        });
+      })
+      .select(
+        "id",
+        "org_id",
+        "subscriber_user_id",
+        "method_type",
+        "method_value",
+        "status",
+        "confirmed_at",
+        "source",
+        "lawful_basis",
+        "added_by",
+        "bounce_count",
+        "bounced_at",
+        "bounce_reason",
+        "created_at",
+        "updated_at",
+      )
+      .orderBy("id", "asc");
+    const methodIds = subscriberMethods.map((m: { id: number }) => String(m.id));
+
+    const subscriptions =
+      userIds.length === 0
+        ? []
+        : await this.table("subscriber_subscriptions").whereIn("subscriber_user_id", userIds).orderBy("id", "asc");
+    const legacySubscriptions =
+      userIds.length === 0
+        ? []
+        : await this.table("user_subscriptions_v2").whereIn("subscriber_user_id", userIds).orderBy("id", "asc");
+    const deliveries =
+      methodIds.length === 0
+        ? []
+        : await this.table("event_deliveries")
+            .where("target_type", "subscriber_method")
+            .whereIn("target_id", methodIds)
+            .select(
+              "id",
+              "event_id",
+              "consumer",
+              "target_id",
+              "status",
+              "attempts",
+              "created_at",
+              "last_attempt_at",
+              "response_code",
+              "error",
+            )
+            .orderBy("id", "asc");
+
+    return { subscribers, subscriberMethods, subscriptions, legacySubscriptions, deliveries };
+  }
+
+  /**
+   * The admin list: every method with its subscriber, filterable and searchable.
+   *
+   * Unlike `getSubscribersByMethodTypeV2`, which shows only ACTIVE methods of
+   * ACTIVE subscribers, this can show everything an operator needs to act on:
+   * the pending, the bounced and the suspended. `search` matches the subscriber's
+   * address and the method's value, case-insensitively and literally, so a `%`
+   * or `_` typed into the box is a character and not a wildcard.
+   */
+  async searchSubscriberMethods(args: {
+    search?: string;
+    method_type?: SubscriptionMethodType;
+    /** One status, or omitted for all of them. */
+    status?: string;
+    source?: string;
+    page: number;
+    limit: number;
+  }): Promise<{ rows: Array<Record<string, unknown>>; total: number }> {
+    const filtered = () => {
+      const query = this.table("subscriber_methods as sm").join(
+        "subscriber_users as su",
+        "sm.subscriber_user_id",
+        "su.id",
+      );
+      if (args.method_type) query.where("sm.method_type", args.method_type);
+      if (args.status) query.where("sm.status", args.status);
+      if (args.source) query.where("sm.source", args.source);
+      const needle = args.search?.trim().toLowerCase();
+      if (needle) {
+        const pattern = `%${needle.replace(/[!%_]/g, "!$&")}%`;
+        query.where(function () {
+          this.whereRaw("lower(su.email) like ? escape '!'", [pattern]).orWhereRaw(
+            "lower(sm.method_value) like ? escape '!'",
+            [pattern],
+          );
+        });
+      }
+      return query;
+    };
+
+    const rows = await filtered()
+      .select(
+        "su.id as user_id",
+        "su.email as email",
+        "su.status as user_status",
+        "sm.id as method_id",
+        "sm.method_type",
+        "sm.method_value",
+        "sm.status",
+        "sm.confirmed_at",
+        "sm.source",
+        "sm.lawful_basis",
+        "sm.added_by",
+        "sm.bounce_count",
+        "sm.bounced_at",
+        "sm.bounce_reason",
+        "sm.created_at",
+      )
+      .orderBy("sm.created_at", "desc")
+      .orderBy("sm.id", "desc")
+      .limit(args.limit)
+      .offset((args.page - 1) * args.limit);
+
+    const count = await filtered().count("sm.id as count").first();
+    return { rows, total: Number(count?.count ?? 0) };
+  }
+
+  /** The event classes each method is actively subscribed to, in one query. */
+  async getActiveClassesForMethods(methodIds: number[]): Promise<Map<number, Set<string>>> {
+    const out = new Map<number, Set<string>>();
+    if (methodIds.length === 0) return out;
+    const rows = await this.table("subscriber_subscriptions")
+      .whereIn("subscriber_method_id", methodIds)
+      .andWhere("status", "ACTIVE")
+      .select("subscriber_method_id", "event_class");
+    for (const row of rows as Array<{ subscriber_method_id: number; event_class: string }>) {
+      const set = out.get(Number(row.subscriber_method_id)) ?? new Set<string>();
+      set.add(row.event_class);
+      out.set(Number(row.subscriber_method_id), set);
+    }
+    return out;
   }
 
   async getActiveMethodsByType(methodType: SubscriptionMethodType): Promise<SubscriberMethodRecord[]> {
@@ -468,6 +861,8 @@ export class SubscriptionSystemRepository extends BaseRepository {
      * subscribers who asked for everything.
      */
     is_global: boolean;
+    /** The channel to resolve recipients for. Email when absent, as before channels existed. */
+    method_type?: SubscriptionMethodType;
   }): Promise<Array<{ subscriber_user_id: number; subscriber_method_id: number; email: string }>> {
     const query = this.table("subscriber_subscriptions as ss")
       .join("subscriber_users as su", "ss.subscriber_user_id", "su.id")
@@ -476,7 +871,7 @@ export class SubscriptionSystemRepository extends BaseRepository {
       .andWhere("ss.status", "ACTIVE")
       .andWhere("su.status", "ACTIVE")
       .andWhere("sm.status", "ACTIVE")
-      .andWhere("sm.method_type", "email");
+      .andWhere("sm.method_type", args.method_type ?? "email");
 
     if (!args.is_global) {
       query.andWhere(function () {
