@@ -112,6 +112,14 @@ export const TENANT_TABLES: ReadonlySet<string> = new Set([
   // another's service topology from a table that looks like plumbing.
   "monitor_region_targets",
 
+  // KENER-166. SCIM provisioning. The token is looked up across orgs, like an
+  // API key's, because it is what decides the org; everything else it reaches
+  // is that one org's.
+  "scim_tokens",
+  "scim_users",
+  "scim_groups",
+  "scim_group_members",
+
   // The big one. Scoped like the rest even though `monitor_tag` is globally
   // unique, because "it is safe by accident" is not a property to rely on.
   "monitoring_data",
