@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   INSTANCE_ORG_ID,
   INSTANCE_SCOPED_KEYS,
+  ORG_ONLY_KEYS,
   isInstanceScoped,
   writeOrgFor,
   overlaySiteData,
@@ -72,9 +73,9 @@ describe("the overlay", () => {
 });
 
 describe("instance-scoped keys", () => {
-  it("names the five the instance owns", () => {
+  it("names the four the instance owns", () => {
     expect([...INSTANCE_SCOPED_KEYS].sort()).toEqual(
-      ["auditRetentionDays", "dataRetentionPolicy", "eventBusConsumers", "mfaPolicy", "oidcSettings"].sort(),
+      ["auditRetentionDays", "dataRetentionPolicy", "eventBusConsumers", "mfaPolicy"].sort(),
     );
   });
 
@@ -94,7 +95,7 @@ describe("instance-scoped keys", () => {
   });
 
   it("routes a write to the instance layer whatever org is acting", () => {
-    expect(writeOrgFor("oidcSettings", ORG)).toBe(INSTANCE_ORG_ID);
+    expect(writeOrgFor("mfaPolicy", ORG)).toBe(INSTANCE_ORG_ID);
     expect(writeOrgFor("dataRetentionPolicy", OTHER_ORG)).toBe(INSTANCE_ORG_ID);
   });
 
@@ -128,5 +129,31 @@ describe("overlaySiteDataKey", () => {
     const rows = [row(INSTANCE_ORG_ID, "siteName", "Kener"), row(ORG, "theme", "dark")];
     expect(overlaySiteDataKey(rows, "theme", ORG)?.value).toBe("dark");
     expect(overlaySiteDataKey(rows, "siteName", ORG)?.value).toBe("Kener");
+  });
+});
+
+describe("org-only keys", () => {
+  it("names the identity provider", () => {
+    expect([...ORG_ONLY_KEYS]).toEqual(["oidcSettings"]);
+    expect(isInstanceScoped("oidcSettings")).toBe(false);
+  });
+
+  it("writes to the caller's own org", () => {
+    expect(writeOrgFor("oidcSettings", ORG)).toBe(ORG);
+    expect(writeOrgFor("oidcSettings", OTHER_ORG)).toBe(OTHER_ORG);
+  });
+
+  it("never falls back to the instance row", () => {
+    const rows = [row(INSTANCE_ORG_ID, "oidcSettings", "instance")];
+    expect(overlaySiteDataKey(rows, "oidcSettings", ORG)).toBeUndefined();
+    expect(valueOf(overlaySiteData(rows, ORG), "oidcSettings")).toBeUndefined();
+  });
+
+  it("keeps one org's provider out of another org's view", () => {
+    const rows = [row(INSTANCE_ORG_ID, "oidcSettings", "instance"), row(ORG, "oidcSettings", "acme")];
+    expect(overlaySiteDataKey(rows, "oidcSettings", ORG)?.value).toBe("acme");
+    expect(overlaySiteDataKey(rows, "oidcSettings", OTHER_ORG)).toBeUndefined();
+    expect(valueOf(overlaySiteData(rows, ORG), "oidcSettings")).toBe("acme");
+    expect(valueOf(overlaySiteData(rows, OTHER_ORG), "oidcSettings")).toBeUndefined();
   });
 });

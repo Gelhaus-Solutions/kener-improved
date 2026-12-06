@@ -3,7 +3,7 @@ title: OpenID Connect (OIDC)
 description: Configure single sign-on with an external identity provider
 ---
 
-Use **Manage → OpenID Connect** to let users sign in via an external identity provider (Keycloak, Authentik, Azure AD, Okta, etc.) instead of — or in addition to — local username/password.
+Use **Manage → OpenID Connect** to let users sign in via an external identity provider (Keycloak, Authentik, Azure AD, Okta, etc.) instead of, or in addition to, local username/password.
 
 ## How it works {#how-it-works}
 
@@ -16,7 +16,7 @@ Kener implements the standard OpenID Connect Authorization Code Flow with PKCE:
 5. Kener exchanges the code for tokens and reads the user's identity and group memberships.
 6. A Kener session is created and roles are assigned based on group mappings.
 
-OIDC users and local users are kept completely separate — there is no account merging. If a local account with the same email already exists, the OIDC login will be rejected with an error message.
+OIDC users and local users are kept completely separate: there is no account merging. If a local account with the same email already exists, the OIDC login will be rejected with an error message.
 
 ## Setup {#setup}
 
@@ -31,7 +31,7 @@ Create an OIDC client (also called an "application" in some providers) with thes
 | Redirect URI    | `https://your-kener-domain/account/oidc/callback` |
 | Web origins     | `https://your-kener-domain`                       |
 
-If Kener is deployed under a subpath via [`KENER_BASE_PATH`](/docs/v4/setup/environment-variables#kener-base-path), include it in the redirect URI — e.g. with `KENER_BASE_PATH=/status` register `https://your-kener-domain/status/account/oidc/callback`.
+If Kener is deployed under a subpath via [`KENER_BASE_PATH`](/docs/v4/setup/environment-variables#kener-base-path), include it in the redirect URI, e.g. with `KENER_BASE_PATH=/status` register `https://your-kener-domain/status/account/oidc/callback`.
 
 Copy the **Client ID** and **Client Secret** from your provider.
 
@@ -86,13 +86,21 @@ In the **Group → Role Mapping** section, map OIDC group names to Kener roles:
 | `Windows-Admins`     | `admin`    |
 | `Monitoring-Viewers` | `member`   |
 
-When a user signs in via OIDC, Kener reads their group memberships from the ID token and assigns the corresponding roles. Roles are synchronized on every login — if a user is removed from a group in the identity provider, they lose the corresponding Kener role on next sign-in.
+When a user signs in via OIDC, Kener reads their group memberships from the ID token and assigns the corresponding roles. Roles are synchronized on every login: if a user is removed from a group in the identity provider, they lose the corresponding Kener role on next sign-in.
 
 Roles assigned manually (not through any OIDC mapping) are preserved and not affected by the sync.
 
 Deleting a mapping stops Kener from managing that role: users who already hold it keep it (it is now treated as manually assigned) until an administrator removes it on the Users page.
 
 If none of a user's groups match any mapping, the configured **Default Role** is assigned.
+
+## Organisations {#organisations}
+
+Each organisation has its own provider. The settings and group mappings on this page belong to the organisation you are managing, and its sign-in page (on its own hostname) offers only its own provider. An organisation without settings of its own has no single sign-on; nothing is inherited from the instance.
+
+An account is identified by the provider's issuer and subject together, so one organisation's provider can never sign in as an account another provider created. The same person signing in through the same provider at a second organisation is the same account: they join that organisation if its **Auto-create users** is on, and are refused otherwise. After signing in, the session starts in the organisation whose page they signed in at.
+
+The lockout recovery switch below applies to every organisation.
 
 ## Settings reference {#settings-reference}
 

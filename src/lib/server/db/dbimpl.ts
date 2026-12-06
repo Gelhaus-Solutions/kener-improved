@@ -272,7 +272,7 @@ class DbImpl {
   getUserRoleIds!: UsersRepository["getUserRoleIds"];
 
   // ============ OIDC ============
-  getUserByOidcSub!: UsersRepository["getUserByOidcSub"];
+  getUserByOidcSubject!: UsersRepository["getUserByOidcSubject"];
   getAllOidcGroupRoleMappings!: UsersRepository["getAllOidcGroupRoleMappings"];
   getOidcGroupRoleMappingByGroup!: UsersRepository["getOidcGroupRoleMappingByGroup"];
   upsertOidcGroupRoleMapping!: UsersRepository["upsertOidcGroupRoleMapping"];
@@ -980,7 +980,7 @@ class DbImpl {
     this.getUserRoleIds = this.users.getUserRoleIds.bind(this.users);
 
     // OIDC
-    this.getUserByOidcSub = this.users.getUserByOidcSub.bind(this.users);
+    this.getUserByOidcSubject = this.users.getUserByOidcSubject.bind(this.users);
     this.getAllOidcGroupRoleMappings = this.users.getAllOidcGroupRoleMappings.bind(this.users);
     this.getOidcGroupRoleMappingByGroup = this.users.getOidcGroupRoleMappingByGroup.bind(this.users);
     this.upsertOidcGroupRoleMapping = this.users.upsertOidcGroupRoleMapping.bind(this.users);

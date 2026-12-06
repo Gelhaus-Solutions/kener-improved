@@ -6,7 +6,7 @@ import seedSiteData from "./seedSiteData.ts";
 // module is loaded by `knex seed:run`, which runs raw Node ESM with no TypeScript
 // resolution, so a `.js` specifier has to name a file that actually exists.
 // Getting this wrong fails only at boot, inside the seed, with ERR_MODULE_NOT_FOUND.
-import { INSTANCE_ORG_ID } from "../controllers/siteDataScope.ts";
+import { INSTANCE_ORG_ID, isOrgOnly } from "../controllers/siteDataScope.ts";
 import subscriptionAccountCodeTemplate from "../templates/general/subscription_account_code_template.ts";
 import subscriptionUpdateTemplate from "../templates/general/subscription_update_template.ts";
 import forgotPasswordTemplate from "../templates/general/forgot_password_template.ts";
@@ -270,6 +270,8 @@ export function instanceSiteDataDefaults(): Record<string, { value: string; data
 
   const seeded = seedSiteData as Record<string, unknown>;
   for (const key of Object.keys(seeded)) {
+    // An org-only key has no instance value: a row here is one nothing reads.
+    if (isOrgOnly(key)) continue;
     const value = seeded[key];
     const data_type = typeof value;
     defaults[key] = { value: data_type === "object" ? JSON.stringify(value) : String(value), data_type };
