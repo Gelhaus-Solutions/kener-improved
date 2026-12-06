@@ -66,6 +66,8 @@ export interface DnsMonitorTypeData {
   tlsPort?: number;
   tlsServername?: string;
   allowSelfSignedCert?: boolean;
+  /** DOWN unless a validating resolver confirms the DNSSEC chain (AD bit). */
+  validateDnssec?: boolean;
 }
 
 export type { PingHost, PingMonitorTypeData };
