@@ -6,7 +6,22 @@ vi.mock("$lib/server/db/db", () => ({
     updateMonitor: vi.fn().mockResolvedValue(1),
     getMonitorsByTag: vi.fn(),
     getMonitors: vi.fn().mockResolvedValue([]),
+    deleteMonitorDataByTag: vi.fn().mockResolvedValue(0),
+    deleteIncidentMonitorsByTag: vi.fn().mockResolvedValue(0),
+    deleteMonitorAlertConfigsByMonitorTag: vi.fn().mockResolvedValue(0),
+    deletePageMonitorsByTag: vi.fn().mockResolvedValue(0),
+    deleteMaintenanceMonitorsByTag: vi.fn().mockResolvedValue(0),
+    deleteProbeAssignmentsForMonitor: vi.fn().mockResolvedValue(0),
+    deleteMergePoliciesForMonitor: vi.fn().mockResolvedValue(0),
+    removeRegionTargetsForParent: vi.fn().mockResolvedValue(0),
+    removeRegionTarget: vi.fn().mockResolvedValue(0),
+    deleteMonitorsByTag: vi.fn().mockResolvedValue(1),
   },
+}));
+
+vi.mock("../cache/setGet.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../cache/setGet.js")>()),
+  DeleteMonitorCaches: vi.fn().mockResolvedValue(undefined),
 }));
 
 import db from "$lib/server/db/db";
@@ -14,6 +29,7 @@ import {
   CloneMonitor,
   CreateMonitor,
   CreateUpdateMonitor,
+  DeleteMonitorCompletelyUsingTag,
   MaskMonitorSecrets,
   mergeLatestMonitoringWithSslCache,
   RestoreMonitorSecrets,
@@ -439,5 +455,30 @@ describe("monitor save: API protocol settings (KENER-76)", () => {
       }),
     );
     expect(mockedDb.insertMonitor).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("monitor delete: region-target rows (KENER-217)", () => {
+  beforeEach(() => {
+    mockedDb.removeRegionTargetsForParent.mockClear();
+    mockedDb.removeRegionTarget.mockClear();
+    mockedDb.deleteMonitorsByTag.mockClear();
+  });
+
+  it("removes the endpoints of a deleted service", async () => {
+    await DeleteMonitorCompletelyUsingTag("shop");
+    expect(mockedDb.removeRegionTargetsForParent).toHaveBeenCalledWith("shop");
+  });
+
+  it("removes the membership row of a deleted endpoint", async () => {
+    await DeleteMonitorCompletelyUsingTag("shop-eu");
+    expect(mockedDb.removeRegionTarget).toHaveBeenCalledWith("shop-eu");
+  });
+
+  it("removes the rows before the monitor itself", async () => {
+    await DeleteMonitorCompletelyUsingTag("shop");
+    expect(mockedDb.removeRegionTargetsForParent.mock.invocationCallOrder[0]).toBeLessThan(
+      mockedDb.deleteMonitorsByTag.mock.invocationCallOrder[0],
+    );
   });
 });

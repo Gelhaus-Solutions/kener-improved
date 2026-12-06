@@ -939,6 +939,11 @@ export const DeleteMonitorCompletelyUsingTag = async (tag: string): Promise<numb
   // with the same tag would then silently inherit the dead monitor's probes.
   await db.deleteProbeAssignmentsForMonitor(tag);
   await db.deleteMergePoliciesForMonitor(tag);
+  // Both sides of the relationship: a deleted service leaves no endpoints behind,
+  // and a deleted endpoint leaves no dangling member in its service. The child
+  // monitors themselves are not touched here.
+  await db.removeRegionTargetsForParent(tag);
+  await db.removeRegionTarget(tag);
   await removeTagFromGroupMonitors(tag);
   await DeleteMonitorCaches(tag);
   return await db.deleteMonitorsByTag(tag);
