@@ -124,6 +124,15 @@ export interface ActionDefinition<T = Record<string, unknown>> {
    */
   audit?: false | { targetType?: string; snapshot?: (data: T) => Promise<unknown> };
 
+  /**
+   * What the audit row and the administrative event record in place of the
+   * payload, for an action whose payload is personal data (a subscriber's
+   * address). Receives the validated payload and the handler's result, or
+   * `undefined` for the result when the action failed. When it throws, nothing of
+   * the payload is recorded.
+   */
+  auditPayload?: (data: T, result: unknown) => Record<string, unknown>;
+
   handler: ActionHandler<T>;
 }
 

@@ -9,7 +9,7 @@ import { authorize, isKnownAction } from "./middleware/authorize.js";
 import { requireSuperadmin } from "./middleware/requireSuperadmin.js";
 import { requireMfaEnrolment } from "./middleware/requireMfa.js";
 import { rateLimit } from "./middleware/rateLimit.js";
-import { auditBefore, auditDiff, auditWrite, auditOutcomeOnly } from "./middleware/audit.js";
+import { auditBefore, auditDiff, auditWrite, auditOutcomeOnly, auditPayloadOf } from "./middleware/audit.js";
 import { emitActionEvent } from "./middleware/events.js";
 import { runWithEventContext, DEFAULT_ORG_ID } from "$lib/server/events/eventContext.js";
 
@@ -157,24 +157,25 @@ export async function runAction(event: RequestEvent): Promise<Response> {
     // emit lands in `emitted` too. Without that the twenty actions in the
     // administrative map would be audited twice: once here and once by the
     // consumer that receives what this just emitted.
+    const recorded = auditPayloadOf(def, validated, result instanceof Response ? undefined : result);
     if (result instanceof Response) {
       const ok = result.ok;
       const outcome = ok ? "ok" : "error";
       const diff = await auditDiff(auditRecord, validated, outcome);
       if (ok) {
         await runWithEventContext(eventCtx, async () => {
-          await emitActionEvent(action, validated, actionCtx, diff);
+          await emitActionEvent(action, recorded, actionCtx, diff);
         });
       }
-      auditWrite(auditRecord, validated, diff, outcome, result.status, emitted);
+      auditWrite(auditRecord, recorded, diff, outcome, result.status, emitted);
       return result;
     }
 
     const diff = await auditDiff(auditRecord, validated, "ok");
     await runWithEventContext(eventCtx, async () => {
-      await emitActionEvent(action, validated, actionCtx, diff);
+      await emitActionEvent(action, recorded, actionCtx, diff);
     });
-    auditWrite(auditRecord, validated, diff, "ok", 200, emitted);
+    auditWrite(auditRecord, recorded, diff, "ok", 200, emitted);
     return json(result, { status: 200 });
   } catch (error: unknown) {
     const status = error instanceof ActionError ? error.status : 500;

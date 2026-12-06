@@ -50,6 +50,27 @@ export interface AuditRecord {
   snapshot?: (data: Record<string, unknown>) => Promise<unknown>;
 }
 
+/**
+ * The payload as the audit row and the event may keep it.
+ *
+ * An action whose payload is personal data declares `auditPayload` and records a
+ * method id and a keyed hash instead of the address. When that function throws,
+ * nothing of the payload is kept: a malformed payload on a failed call is the
+ * likeliest place for the raw address to slip through.
+ */
+export function auditPayloadOf(
+  def: AnyActionDefinition | undefined,
+  data: Record<string, unknown>,
+  result: unknown,
+): Record<string, unknown> {
+  if (!def?.auditPayload) return data;
+  try {
+    return def.auditPayload(data, result);
+  } catch {
+    return {};
+  }
+}
+
 /** True when this action should produce an audit row at all. */
 function shouldAudit(permission: string | null | undefined, def: AnyActionDefinition | undefined): boolean {
   if (def?.audit === false) return false;
@@ -244,6 +265,7 @@ export function auditOutcomeOnly(
   if (def?.audit === false) return;
   if (outcome !== "denied" && typeof permission === "string" && permission.endsWith(".read")) return;
 
+  const recordedData = auditPayloadOf(def, data, undefined);
   try {
     record({
       // Same fix as `auditWrite`, and this one matters most of the three: a
@@ -261,14 +283,14 @@ export function auditOutcomeOnly(
       action,
       permission: permission ?? null,
       target_type: def?.audit ? (def.audit.targetType ?? null) : null,
-      target_id: extractTargetId(data),
+      target_id: extractTargetId(recordedData),
       outcome,
       status_code: statusCode,
       ip: ctx.ip,
       user_agent: ctx.userAgent,
       before_json: null,
       after_json: null,
-      meta_json: toJsonColumn(redact(data)),
+      meta_json: toJsonColumn(redact(recordedData)),
     });
   } catch (error) {
     console.error("audit: failed to record failure for", action, error);
