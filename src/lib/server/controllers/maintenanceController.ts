@@ -26,6 +26,15 @@ import { emit } from "../events/emit.js";
 import { afterCommit } from "../db/trxContext.js";
 import { currentOrgId } from "../events/eventContext.js";
 import type { EventType } from "$lib/event-taxonomy.js";
+import {
+  MAX_LEAD_SECONDS,
+  dueReminder,
+  parseLeadTimeMinutes,
+  passedLead,
+  readyBufferSeconds,
+  resolveLeadTimes,
+  serializeLeadTimes,
+} from "../../maintenanceLeadTimes.js";
 
 // ============ Event emission ============
 
@@ -64,12 +73,14 @@ async function emitMaintenanceTransition(
   event: Pick<MaintenanceEventRecord, "id" | "maintenance_id" | "start_date_time" | "end_date_time" | "status">,
   transitionSeq: number,
   extra: Record<string, unknown> = {},
+  /** Tells apart events of one type that share a transition_seq, as reminders at different lead times do. */
+  keySuffix?: string,
 ): Promise<string> {
   const { event_id } = await emit({
     org_id: currentOrgId(),
     type,
     aggregate_id: event.id,
-    idempotency_key: `${type}:${event.id}:${transitionSeq}`,
+    idempotency_key: `${type}:${event.id}:${transitionSeq}${keySuffix ? `:${keySuffix}` : ""}`,
     payload: {
       maintenance_event_id: event.id,
       maintenance_id: event.maintenance_id,
@@ -123,6 +134,8 @@ export interface CreateMaintenanceInput {
   // Monitors with their status during maintenance
   monitors?: MonitorWithStatusInput[];
   is_global?: string;
+  /** KENER-82. Minutes before the start at which a reminder goes out; empty or null follows the site setting. */
+  reminder_lead_times?: number[] | null;
 }
 
 export interface UpdateMaintenanceInput {
@@ -137,6 +150,8 @@ export interface UpdateMaintenanceInput {
   status?: "ACTIVE" | "INACTIVE";
   monitors?: MonitorWithStatusInput[];
   is_global?: string;
+  /** KENER-82. Minutes before the start at which a reminder goes out; empty or null follows the site setting. */
+  reminder_lead_times?: number[] | null;
 }
 
 export interface CreateMaintenanceEventInput {
@@ -222,14 +237,18 @@ export const CreateMaintenanceEventWithNotification = async (
   const siteData = await GetAllSiteData();
   const notificationSettings =
     siteData.globalMaintenanceNotificationSettings || seedSiteData.globalMaintenanceNotificationSettings;
-  const reminderBufferSeconds = notificationSettings.reminder_buffer_hours * 3600;
+  const leads = resolveLeadTimes(
+    (await db.getMaintenanceById(maintenance_id))?.reminder_lead_times,
+    notificationSettings,
+  );
 
   const { event, eventId } = await db.withTransaction(async () => {
     const created = await db.createMaintenanceEvent({
       maintenance_id,
       start_date_time,
       end_date_time,
-      status: determineEventStatus(start_date_time, end_date_time, reminderBufferSeconds),
+      status: determineEventStatus(start_date_time, end_date_time, readyBufferSeconds(leads)),
+      last_reminder_lead: passedLead(leads, start_date_time, GetNowTimestampUTC()),
     });
     // transition_seq 0: the row was born at this status and has not transitioned.
     //
@@ -327,6 +346,14 @@ const parseTimezone = (timezone: string | null | undefined): string | null => {
   return zone;
 };
 
+/** The stored form of a lead time list from the caller: null follows the site setting. */
+const storedLeadTimes = (minutes: number[] | null | undefined): string | null => {
+  if (!minutes || minutes.length === 0) return null;
+  const parsed = parseLeadTimeMinutes(minutes);
+  if (!parsed.ok) throw new Error(`reminder_lead_times: ${parsed.error}`);
+  return serializeLeadTimes(parsed.seconds);
+};
+
 const assertMaintenanceFields = (data: CreateMaintenanceInput): void => {
   if (!data.title) {
     throw new Error("Title is required");
@@ -345,6 +372,7 @@ const assertMaintenanceFields = (data: CreateMaintenanceInput): void => {
 export const CreateMaintenance = async (data: CreateMaintenanceInput): Promise<{ maintenance_id: number }> => {
   assertMaintenanceFields(data);
   const timezone = parseTimezone(data.timezone);
+  const reminder_lead_times = storedLeadTimes(data.reminder_lead_times);
 
   // Create the maintenance record
   const maintenance = await db.createMaintenance({
@@ -356,6 +384,7 @@ export const CreateMaintenance = async (data: CreateMaintenanceInput): Promise<{
     duration_seconds: data.duration_seconds,
     status: "ACTIVE",
     is_global: data.is_global || "YES",
+    reminder_lead_times,
   });
 
   // Add monitors with their status to the maintenance if provided
@@ -490,13 +519,20 @@ const rescheduleEvent = async (
   const siteData = await GetAllSiteData();
   const notificationSettings =
     siteData.globalMaintenanceNotificationSettings || seedSiteData.globalMaintenanceNotificationSettings;
-  const status = rescheduledStatus(event.status, start, end, now, notificationSettings.reminder_buffer_hours * 3600);
+  const leads = resolveLeadTimes(maintenance.reminder_lead_times, notificationSettings);
+  const status = rescheduledStatus(event.status, start, end, now, readyBufferSeconds(leads));
   const title = maintenance.title;
   const description = maintenance.description || null;
 
   const { moved, eventId } = await db.withTransaction(async () => {
     // Writing the status bumps transition_seq, which gives this move its own idempotency key
-    await db.updateMaintenanceEvent(event.id, { start_date_time: start, end_date_time: end, status });
+    // The moved window is reminded afresh: the leads it has already passed are the ones its notice stands in for
+    await db.updateMaintenanceEvent(event.id, {
+      start_date_time: start,
+      end_date_time: end,
+      status,
+      last_reminder_lead: passedLead(leads, start, now),
+    });
     const row = await db.getMaintenanceEventById(event.id);
     if (!row) {
       throw new Error(`Maintenance event with id ${event.id} does not exist`);
@@ -584,9 +620,13 @@ export const UpdateMaintenance = async (id: number, data: UpdateMaintenanceInput
   }
 
   // Extract monitors separately as it's not part of the record
-  const { monitors, ...updateData } = data;
+  const { monitors, reminder_lead_times: leadTimesInput, ...updateData } = data;
   if (data.timezone !== undefined) {
     updateData.timezone = parseTimezone(data.timezone);
+  }
+  const record: Partial<MaintenanceRecordInsert> = { ...updateData };
+  if (leadTimesInput !== undefined) {
+    record.reminder_lead_times = storedLeadTimes(leadTimesInput);
   }
 
   const isOneTime = isOneTimeRrule(data.rrule ?? existing.rrule);
@@ -594,7 +634,7 @@ export const UpdateMaintenance = async (id: number, data: UpdateMaintenanceInput
 
   // Update the maintenance record
   const result = await db.withTransaction(async () => {
-    const updatedRows = await db.updateMaintenance(id, updateData);
+    const updatedRows = await db.updateMaintenance(id, record);
     await emit({
       org_id: currentOrgId(),
       type: "maintenance.updated",
@@ -602,7 +642,7 @@ export const UpdateMaintenance = async (id: number, data: UpdateMaintenanceInput
       payload: { maintenance_id: id, schedule_changed: scheduleChanged },
       // A shallow before/after over the fields the caller actually sent, so the
       // event says what changed rather than restating the whole record.
-      diff: maintenanceDiff(existing, updateData),
+      diff: maintenanceDiff(existing, record),
     });
     return updatedRows;
   });
@@ -659,14 +699,15 @@ export const CreateMaintenanceEvent = async (data: CreateMaintenanceEventInput):
   const siteData = await GetAllSiteData();
   const notificationSettings =
     siteData.globalMaintenanceNotificationSettings || seedSiteData.globalMaintenanceNotificationSettings;
-  const reminderBufferSeconds = notificationSettings.reminder_buffer_hours * 3600;
+  const leads = resolveLeadTimes(maintenance.reminder_lead_times, notificationSettings);
 
   return await db.withTransaction(async () => {
     const event = await db.createMaintenanceEvent({
       maintenance_id: data.maintenance_id,
       start_date_time: data.start_date_time,
       end_date_time: data.end_date_time,
-      status: determineEventStatus(data.start_date_time, data.end_date_time, reminderBufferSeconds),
+      status: determineEventStatus(data.start_date_time, data.end_date_time, readyBufferSeconds(leads)),
+      last_reminder_lead: passedLead(leads, data.start_date_time, GetNowTimestampUTC()),
     });
     await emitMaintenanceTransition("maintenance.scheduled", event, 0, { title: maintenance.title });
     return event;
@@ -1056,20 +1097,38 @@ export const UpdateMaintenanceEventStatuses = async (): Promise<void> => {
   const notificationSettings =
     siteData.globalMaintenanceNotificationSettings || seedSiteData.globalMaintenanceNotificationSettings;
 
-  const reminderBufferSeconds = notificationSettings.reminder_buffer_hours * 3600;
   try {
-    // 1. Mark SCHEDULED events starting within the reminder buffer as READY
-    const scheduledEvents = await db.getScheduledEventsStartingSoon(currentTimestamp, reminderBufferSeconds);
-    for (const event of scheduledEvents) {
+    // 1. Remind about SCHEDULED events at each of their lead times; the smallest lead also marks READY
+    const upcoming = await db.getScheduledEventsStartingSoon(currentTimestamp, MAX_LEAD_SECONDS);
+    for (const event of upcoming) {
+      const leads = resolveLeadTimes(event.reminder_lead_times, notificationSettings);
+      const due = dueReminder(leads, event.last_reminder_lead ?? null, event.start_date_time, currentTimestamp);
+      if (!due) continue;
+
       // Status and event together; the subscriber push stays outside, because a
       // job enqueued inside a transaction can be picked up before it commits.
       const reminderEventId = await db.withTransaction(async () => {
-        const seq = await db.updateMaintenanceEventStatus(event.id, GC.READY);
-        return await emitMaintenanceTransition("maintenance.reminder", { ...event, status: "READY" }, seq, {
-          previous_status: event.status,
-        });
+        if (due.final) {
+          const seq = await db.updateMaintenanceEventStatus(event.id, GC.READY);
+          await db.updateMaintenanceEvent(event.id, { last_reminder_lead: due.lead });
+          return await emitMaintenanceTransition("maintenance.reminder", { ...event, status: "READY" }, seq, {
+            previous_status: event.status,
+            lead_seconds: due.lead,
+          });
+        }
+        // Earlier lead: the status stays, so the key carries the lead to keep each reminder its own event
+        await db.updateMaintenanceEvent(event.id, { last_reminder_lead: due.lead });
+        return await emitMaintenanceTransition(
+          "maintenance.reminder",
+          event,
+          event.transition_seq ?? 0,
+          { previous_status: event.status, lead_seconds: due.lead },
+          `lead${due.lead}`,
+        );
       });
-      console.log(`Maintenance event ${event.id} marked as READY (starts at ${event.start_date_time})`);
+      console.log(
+        `Maintenance event ${event.id} reminded at ${due.lead}s before its start${due.final ? " and marked as READY" : ""} (starts at ${event.start_date_time})`,
+      );
       const timeUntilStart = formatDistanceStrict(
         new Date(event.start_date_time * 1000),
         new Date(currentTimestamp * 1000),
@@ -1078,7 +1137,7 @@ export const UpdateMaintenanceEventStatuses = async (): Promise<void> => {
         await pushMaintenanceUpdate(
           event,
           `**is starting in ${timeUntilStart}**`,
-          "starting_soon",
+          due.final ? "starting_soon" : `starting_soon_${due.lead}`,
           "Maintenance Starting Soon",
           siteUrl,
           reminderEventId,

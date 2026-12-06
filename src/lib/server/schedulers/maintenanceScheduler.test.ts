@@ -504,3 +504,126 @@ describe("a schedule change on a recurring maintenance", () => {
     expect(starts).toContain(nextStart);
   });
 });
+
+describe("reminder lead times (KENER-82)", () => {
+  const oneTime = "FREQ=MINUTELY;COUNT=1";
+  const start = "2026-07-10T14:00:00Z";
+  const reminders = () =>
+    vi
+      .mocked(subscriberQueue.push)
+      .mock.calls.map((call) => JSON.stringify(call))
+      .filter((text) => text.includes("starting in"));
+  const tick = async (iso: string) => {
+    setClock(iso);
+    await UpdateMaintenanceEventStatuses();
+  };
+  const create = async (reminder_lead_times?: number[], at = start) =>
+    (
+      await CreateMaintenance({
+        title: "Patch window",
+        start_date_time: seconds(at),
+        rrule: oneTime,
+        duration_seconds: 1800,
+        reminder_lead_times,
+      })
+    ).maintenance_id;
+
+  beforeEach(() => {
+    setClock("2026-07-06T12:00:00Z");
+    vi.mocked(subscriberQueue.push).mockClear();
+  });
+
+  it("reminds once per lead and marks READY only with the smallest", async () => {
+    const id = await create([1440, 60]);
+
+    await tick("2026-07-09T14:00:00Z");
+    expect(reminders()).toHaveLength(1);
+    expect(await eventRows(id)).toMatchObject([{ status: "SCHEDULED", last_reminder_lead: DAY }]);
+
+    await tick("2026-07-09T14:05:00Z");
+    expect(reminders()).toHaveLength(1);
+
+    await tick("2026-07-10T13:00:00Z");
+    expect(reminders()).toHaveLength(2);
+    expect(await eventRows(id)).toMatchObject([{ status: "READY", last_reminder_lead: HOUR }]);
+
+    await tick("2026-07-10T13:10:00Z");
+    expect(reminders()).toHaveLength(2);
+  });
+
+  it("sends one reminder for several leads that fall due together", async () => {
+    await create([1440, 60]);
+
+    await tick("2026-07-10T13:30:00Z");
+
+    expect(reminders()).toHaveLength(1);
+  });
+
+  it("does not remind at a lead already passed when the occurrence was created", async () => {
+    const id = await create([1440, 60], "2026-07-06T15:00:00Z");
+
+    expect(await eventRows(id)).toMatchObject([{ status: "SCHEDULED", last_reminder_lead: DAY }]);
+    await tick("2026-07-06T12:30:00Z");
+    expect(reminders()).toHaveLength(0);
+    await tick("2026-07-06T14:00:00Z");
+    expect(reminders()).toHaveLength(1);
+  });
+
+  it("follows the site's single buffer when nothing is set", async () => {
+    const id = await create();
+
+    await tick("2026-07-10T12:59:00Z");
+    expect(reminders()).toHaveLength(0);
+    await tick("2026-07-10T13:00:00Z");
+    expect(reminders()).toHaveLength(1);
+    expect(await eventRows(id)).toMatchObject([{ status: "READY" }]);
+  });
+
+  it("follows the site's lead time list when the maintenance has none", async () => {
+    const key = "globalMaintenanceNotificationSettings";
+    const row = await knex("site_data").where({ key }).first();
+    const value = JSON.stringify({ ...JSON.parse(row.value), reminder_lead_times_minutes: [180] });
+    await knex("site_data").where({ key }).update({ value });
+    await InvalidateSiteDataCache();
+    try {
+      const id = await create();
+
+      await tick("2026-07-10T11:00:00Z");
+
+      expect(reminders()).toHaveLength(1);
+      expect(await eventRows(id)).toMatchObject([{ status: "READY", last_reminder_lead: 3 * HOUR }]);
+    } finally {
+      await knex("site_data").where({ key }).update({ value: row.value });
+      await InvalidateSiteDataCache();
+    }
+  });
+
+  it("reminds afresh after the window moves", async () => {
+    const id = await create([1440, 60]);
+    await tick("2026-07-09T14:00:00Z");
+    expect(reminders()).toHaveLength(1);
+
+    await UpdateMaintenance(id, { start_date_time: seconds("2026-07-20T14:00:00Z") });
+
+    expect(await eventRows(id)).toMatchObject([{ status: "SCHEDULED", last_reminder_lead: null }]);
+    await tick("2026-07-19T14:00:00Z");
+    expect(reminders()).toHaveLength(2);
+  });
+
+  it("changes the leads of a maintenance already scheduled", async () => {
+    const id = await create([60]);
+
+    await UpdateMaintenance(id, { reminder_lead_times: [1440] });
+    await tick("2026-07-09T14:00:00Z");
+
+    expect(reminders()).toHaveLength(1);
+    expect(await eventRows(id)).toMatchObject([{ status: "READY" }]);
+    await UpdateMaintenance(id, { reminder_lead_times: null });
+    expect((await db.getMaintenanceById(id))?.reminder_lead_times).toBeNull();
+  });
+
+  it("refuses a lead time outside the bounds", async () => {
+    await expect(create([0])).rejects.toThrow(/reminder_lead_times/);
+    await expect(create([90 * 1440 + 1])).rejects.toThrow(/reminder_lead_times/);
+  });
+});
