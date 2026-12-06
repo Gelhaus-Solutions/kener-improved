@@ -90,6 +90,9 @@ export const ROUTE_SCOPE_MAP: Record<string, MethodScopes> = {
   // pull a monthly PDF need not be able to touch a monitor.
   "/(api)/api/v5/reports/uptime": { GET: "reports.read" },
   "/(api)/api/v5/reports/incidents": { GET: "reports.read" },
+  // J5. Its own permission: the archive includes the audit trail, which
+  // `reports.read` does not reach.
+  "/(api)/api/v5/evidence": { GET: "evidence.export" },
 
   // Maintenances
   "/(api)/api/v4/maintenances": { GET: "maintenances.read", POST: "maintenances.write" },

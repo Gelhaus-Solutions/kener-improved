@@ -186,3 +186,44 @@ export function auditApiKeyScopeDenied(
     meta_json: JSON.stringify({ required: required ?? null, path, method }),
   });
 }
+
+/**
+ * An evidence archive was produced (J5).
+ *
+ * The archive carries the whole audit trail for a period, so who pulled it and
+ * for which period belongs in the trail itself. Written before the data is read,
+ * with the period in `meta_json`, so an export that fails half way still leaves
+ * the record that it was attempted. `key` is null for the command line, which
+ * has no key and records itself as the system.
+ */
+export function auditEvidenceExport(
+  source: Parameters<typeof bitsOf>[0],
+  key: { id: number; name: string } | null,
+  period: { from: number; to: number; scopeType: string; scopeRef: string },
+): void {
+  const bits = bitsOf(source);
+  record({
+    org_id: currentOrgIdOrDefault(),
+    ts: GetNowTimestampUTC(),
+    request_id: bits.requestId,
+    actor_type: key ? "api_key" : "system",
+    actor_id: key ? String(key.id) : null,
+    actor_label: key ? key.name : "evidence command",
+    action: "evidence.export",
+    permission: "evidence.export",
+    target_type: null,
+    target_id: null,
+    outcome: "ok",
+    status_code: null,
+    ip: bits.ip,
+    user_agent: bits.userAgent,
+    before_json: null,
+    after_json: null,
+    meta_json: JSON.stringify({
+      from: period.from,
+      to: period.to,
+      scope_type: period.scopeType,
+      scope_ref: period.scopeRef,
+    }),
+  });
+}

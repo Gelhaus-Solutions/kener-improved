@@ -56,6 +56,15 @@ export const orgPermissions: Array<{ id: string; permission_name: string }> = [
   { id: "reports.read", permission_name: "Run uptime and incident reports, and view report schedules" },
   { id: "reports.write", permission_name: "Create, update, and delete scheduled report delivery" },
 
+  // Evidence export for audits (J5). Its own permission, and not `reports.read`,
+  // because the archive carries the whole audit trail: a key that may pull a
+  // monthly uptime PDF must not thereby read who changed what. Granted to `admin`
+  // only, like every fork permission, and never fanned out by the `.read` rule.
+  {
+    id: "evidence.export",
+    permission_name: "Export an audit evidence archive: uptime, incidents, maintenance and the audit trail",
+  },
+
   // Organisations (P4)
   // Remote probe agents (B1c). Their own pair rather than folding into
   // `monitors.*`, and the token is the reason. A probe is sent monitor
