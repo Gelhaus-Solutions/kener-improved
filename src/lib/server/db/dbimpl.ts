@@ -36,6 +36,7 @@ import { PageDomainsRepository } from "./repositories/pageDomains.js";
 import { ProbesRepository } from "./repositories/probes.js";
 import { RegionTargetsRepository } from "./repositories/regionTargets.js";
 import { InboundRepository } from "./repositories/inbound.js";
+import { ScimRepository } from "./repositories/scim.js";
 import { StandbyRepository } from "./repositories/standby.js";
 import { PrivacyRepository } from "./repositories/privacy.js";
 
@@ -168,6 +169,7 @@ class DbImpl {
   private probes!: ProbesRepository;
   private regionTargets!: RegionTargetsRepository;
   private inbound!: InboundRepository;
+  private scim!: ScimRepository;
   private sessions!: SessionsRepository;
   private mfa!: MfaRepository;
   private subscriptionSystem!: SubscriptionSystemRepository;
@@ -514,6 +516,7 @@ class DbImpl {
   getSessionsForUser!: SessionsRepository["getSessionsForUser"];
   revokeSession!: SessionsRepository["revokeSession"];
   revokeUserSessions!: SessionsRepository["revokeUserSessions"];
+  revokeUserSessionsInOrg!: SessionsRepository["revokeUserSessionsInOrg"];
   touchSession!: SessionsRepository["touchSession"];
   setSessionOrg!: SessionsRepository["setSessionOrg"];
   setSessionMfaLevel!: SessionsRepository["setSessionMfaLevel"];
@@ -538,6 +541,34 @@ class DbImpl {
   deletePageDomain!: PageDomainsRepository["deletePageDomain"];
   hostnameExists!: PageDomainsRepository["hostnameExists"];
   // B1b/B1c. Remote probe agents and their monitor assignments.
+  // KENER-166. SCIM provisioning.
+  findScimTokenByHash!: ScimRepository["findScimTokenByHash"];
+  getScimToken!: ScimRepository["getScimToken"];
+  replaceScimToken!: ScimRepository["replaceScimToken"];
+  deleteScimToken!: ScimRepository["deleteScimToken"];
+  touchScimToken!: ScimRepository["touchScimToken"];
+  getScimUserLink!: ScimRepository["getScimUserLink"];
+  getScimUserLinkByUserName!: ScimRepository["getScimUserLinkByUserName"];
+  getScimUserLinkByExternalId!: ScimRepository["getScimUserLinkByExternalId"];
+  insertScimUserLink!: ScimRepository["insertScimUserLink"];
+  updateScimUserLink!: ScimRepository["updateScimUserLink"];
+  deleteScimUserLink!: ScimRepository["deleteScimUserLink"];
+  getScimUser!: ScimRepository["getScimUser"];
+  listScimUsers!: ScimRepository["listScimUsers"];
+  countScimUsers!: ScimRepository["countScimUsers"];
+  getScimGroup!: ScimRepository["getScimGroup"];
+  getScimGroupByName!: ScimRepository["getScimGroupByName"];
+  listScimGroups!: ScimRepository["listScimGroups"];
+  countScimGroups!: ScimRepository["countScimGroups"];
+  insertScimGroup!: ScimRepository["insertScimGroup"];
+  updateScimGroup!: ScimRepository["updateScimGroup"];
+  deleteScimGroup!: ScimRepository["deleteScimGroup"];
+  getScimGroupMemberIds!: ScimRepository["getScimGroupMemberIds"];
+  addScimGroupMembers!: ScimRepository["addScimGroupMembers"];
+  removeScimGroupMembers!: ScimRepository["removeScimGroupMembers"];
+  getScimGroupNamesForUser!: ScimRepository["getScimGroupNamesForUser"];
+  removeUserFromAllScimGroups!: ScimRepository["removeUserFromAllScimGroups"];
+
   // H1. Inbound alert webhooks.
   findEndpointByTokenHash!: InboundRepository["findEndpointByTokenHash"];
   tokenHashExists!: InboundRepository["tokenHashExists"];
@@ -623,6 +654,8 @@ class DbImpl {
   addOrgMember!: OrgsRepository["addOrgMember"];
   setOrgMemberOwner!: OrgsRepository["setOrgMemberOwner"];
   removeOrgMember!: OrgsRepository["removeOrgMember"];
+  setOrgMemberActive!: OrgsRepository["setOrgMemberActive"];
+  countOtherOrgMemberships!: OrgsRepository["countOtherOrgMemberships"];
   countOrgOwners!: OrgsRepository["countOrgOwners"];
   getOrgMembersDetailed!: OrgsRepository["getOrgMembersDetailed"];
 
@@ -833,6 +866,33 @@ class DbImpl {
     this.pageDomains = new PageDomainsRepository(this.knex);
     this.probes = new ProbesRepository(this.knex);
     this.regionTargets = new RegionTargetsRepository(this.knex);
+    this.scim = new ScimRepository(this.knex);
+    this.findScimTokenByHash = this.scim.findScimTokenByHash.bind(this.scim);
+    this.getScimToken = this.scim.getScimToken.bind(this.scim);
+    this.replaceScimToken = this.scim.replaceScimToken.bind(this.scim);
+    this.deleteScimToken = this.scim.deleteScimToken.bind(this.scim);
+    this.touchScimToken = this.scim.touchScimToken.bind(this.scim);
+    this.getScimUserLink = this.scim.getScimUserLink.bind(this.scim);
+    this.getScimUserLinkByUserName = this.scim.getScimUserLinkByUserName.bind(this.scim);
+    this.getScimUserLinkByExternalId = this.scim.getScimUserLinkByExternalId.bind(this.scim);
+    this.insertScimUserLink = this.scim.insertScimUserLink.bind(this.scim);
+    this.updateScimUserLink = this.scim.updateScimUserLink.bind(this.scim);
+    this.deleteScimUserLink = this.scim.deleteScimUserLink.bind(this.scim);
+    this.getScimUser = this.scim.getScimUser.bind(this.scim);
+    this.listScimUsers = this.scim.listScimUsers.bind(this.scim);
+    this.countScimUsers = this.scim.countScimUsers.bind(this.scim);
+    this.getScimGroup = this.scim.getScimGroup.bind(this.scim);
+    this.getScimGroupByName = this.scim.getScimGroupByName.bind(this.scim);
+    this.listScimGroups = this.scim.listScimGroups.bind(this.scim);
+    this.countScimGroups = this.scim.countScimGroups.bind(this.scim);
+    this.insertScimGroup = this.scim.insertScimGroup.bind(this.scim);
+    this.updateScimGroup = this.scim.updateScimGroup.bind(this.scim);
+    this.deleteScimGroup = this.scim.deleteScimGroup.bind(this.scim);
+    this.getScimGroupMemberIds = this.scim.getScimGroupMemberIds.bind(this.scim);
+    this.addScimGroupMembers = this.scim.addScimGroupMembers.bind(this.scim);
+    this.removeScimGroupMembers = this.scim.removeScimGroupMembers.bind(this.scim);
+    this.getScimGroupNamesForUser = this.scim.getScimGroupNamesForUser.bind(this.scim);
+    this.removeUserFromAllScimGroups = this.scim.removeUserFromAllScimGroups.bind(this.scim);
     this.inbound = new InboundRepository(this.knex);
     this.findEndpointByTokenHash = this.inbound.findEndpointByTokenHash.bind(this.inbound);
     this.tokenHashExists = this.inbound.tokenHashExists.bind(this.inbound);
@@ -1490,6 +1550,7 @@ class DbImpl {
     this.getSessionsForUser = this.sessions.getSessionsForUser.bind(this.sessions);
     this.revokeSession = this.sessions.revokeSession.bind(this.sessions);
     this.revokeUserSessions = this.sessions.revokeUserSessions.bind(this.sessions);
+    this.revokeUserSessionsInOrg = this.sessions.revokeUserSessionsInOrg.bind(this.sessions);
     this.touchSession = this.sessions.touchSession.bind(this.sessions);
     this.setSessionOrg = this.sessions.setSessionOrg.bind(this.sessions);
     this.setSessionMfaLevel = this.sessions.setSessionMfaLevel.bind(this.sessions);
@@ -1572,6 +1633,8 @@ class DbImpl {
     this.addOrgMember = this.orgs.addOrgMember.bind(this.orgs);
     this.setOrgMemberOwner = this.orgs.setOrgMemberOwner.bind(this.orgs);
     this.removeOrgMember = this.orgs.removeOrgMember.bind(this.orgs);
+    this.setOrgMemberActive = this.orgs.setOrgMemberActive.bind(this.orgs);
+    this.countOtherOrgMemberships = this.orgs.countOtherOrgMemberships.bind(this.orgs);
     this.countOrgOwners = this.orgs.countOrgOwners.bind(this.orgs);
     this.getOrgMembersDetailed = this.orgs.getOrgMembersDetailed.bind(this.orgs);
     this.getWebhookEndpoints = this.webhooks.getEndpoints.bind(this.webhooks);

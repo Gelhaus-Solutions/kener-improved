@@ -89,6 +89,15 @@ export class SessionsRepository extends BaseRepository {
       .then((n) => Number(n));
   }
 
+  /** KENER-166. Revokes only the sessions acting in one org, for a person who keeps their other orgs. */
+  async revokeUserSessionsInOrg(userId: number, orgId: number, reason: string, now: number): Promise<number> {
+    return await this.table("sessions")
+      .where({ user_id: userId, active_org_id: orgId })
+      .whereNull("revoked_at")
+      .update({ revoked_at: now, revoked_reason: reason, updated_at: this.knexUnscoped.fn.now() })
+      .then((n) => Number(n));
+  }
+
   /**
    * Records that a session was used, but only if the stored value is stale.
    *

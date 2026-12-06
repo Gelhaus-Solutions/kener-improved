@@ -36,6 +36,8 @@ export interface OrgMembershipRecord {
   user_id: number;
   is_org_owner: boolean | number;
   perms_epoch: number;
+  /** False once an identity provider deactivated the person in this org (KENER-166). */
+  is_active: boolean | number;
 }
 
 /** What the instance console shows beside each org. See `getOrgCounts`. */
@@ -168,6 +170,7 @@ export class OrgsRepository extends BaseRepository {
     return await this.table("org_members as om")
       .join("orgs as o", "om.org_id", "o.id")
       .where("om.user_id", userId)
+      .andWhere("om.is_active", true)
       .andWhere("o.status", "ACTIVE")
       .orderBy("o.id", "asc")
       .select("o.id", "o.slug", "o.name", "o.status", "o.is_default", "o.tag_prefix", "om.is_org_owner");
@@ -183,9 +186,13 @@ export class OrgsRepository extends BaseRepository {
    * The single check every entry point that trusts a session's `active_org_id`
    * has to make. A session can name any org id; membership is what makes it
    * legitimate.
+   *
+   * A deactivated membership (KENER-166) is no membership: the person keeps the
+   * row, so reactivating restores them, but acts in the org as a stranger would.
    */
   async isOrgMember(orgId: number, userId: number): Promise<boolean> {
-    return !!(await this.getOrgMembership(orgId, userId));
+    const membership = await this.getOrgMembership(orgId, userId);
+    return !!membership && !!membership.is_active;
   }
 
   // ============ Writes (I3f) ============
@@ -251,6 +258,23 @@ export class OrgsRepository extends BaseRepository {
       .update({ is_org_owner: isOrgOwner });
   }
 
+  /** KENER-166. Deactivates or reactivates one membership, leaving the person's other orgs alone. */
+  async setOrgMemberActive(orgId: number, userId: number, isActive: boolean): Promise<number> {
+    return await this.table("org_members")
+      .where({ org_id: orgId, user_id: userId })
+      .update({ is_active: isActive, updated_at: this.knexUnscoped.fn.now() });
+  }
+
+  /** How many orgs other than `orgId` a user belongs to, active or not. */
+  async countOtherOrgMemberships(userId: number, orgId: number): Promise<number> {
+    const row = await this.table("org_members")
+      .where({ user_id: userId })
+      .andWhereNot("org_id", orgId)
+      .count({ c: "*" })
+      .first();
+    return Number((row as { c: string | number } | undefined)?.c ?? 0);
+  }
+
   async removeOrgMember(orgId: number, userId: number): Promise<number> {
     return await this.table("org_members").where({ org_id: orgId, user_id: userId }).del();
   }
@@ -289,12 +313,13 @@ export class OrgsRepository extends BaseRepository {
       .join("users as u", "om.user_id", "u.id")
       .where("om.org_id", orgId)
       .orderBy("u.email", "asc")
-      .select("om.user_id", "u.email", "u.name", "u.is_active", "om.is_org_owner");
+      .select("om.user_id", "u.email", "u.name", "u.is_active", "om.is_org_owner", "om.is_active as member_active");
     return rows.map((r: Record<string, unknown>) => ({
       user_id: Number(r.user_id),
       email: String(r.email),
       name: String(r.name ?? ""),
-      is_active: Number(r.is_active ?? 0),
+      // Active here only when the account and this membership both are.
+      is_active: r.member_active ? Number(r.is_active ?? 0) : 0,
       is_org_owner: !!r.is_org_owner,
     }));
   }

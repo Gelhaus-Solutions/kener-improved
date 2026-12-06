@@ -53,6 +53,38 @@ export class UsersRepository extends BaseRepository {
   }
 
   /**
+   * Filters on whether a person is active **here** (KENER-166): their account,
+   * and in an org, their membership too, which an identity provider can
+   * deactivate on its own.
+   */
+  private whereActiveHere(query: KnexType.QueryBuilder, isActive: number): KnexType.QueryBuilder {
+    const orgId = requireOrgId("users");
+    if (orgId === null) return query.where("is_active", isActive);
+    const inactiveHere = this.knexUnscoped("org_members").where({ org_id: orgId, is_active: false }).select("user_id");
+    return isActive
+      ? query.where("is_active", isActive).whereNotIn("users.id", inactiveHere)
+      : query.where((b) => b.where("is_active", isActive).orWhereIn("users.id", inactiveHere));
+  }
+
+  /** Shows a person whose membership here is deactivated as inactive, whatever their account says. */
+  private async withActivityHere(rows: Record<string, unknown>[]): Promise<Record<string, unknown>[]> {
+    const orgId = requireOrgId("users");
+    if (orgId === null || rows.length === 0) return rows;
+    const inactive = new Set(
+      (
+        await this.knexUnscoped("org_members")
+          .where({ org_id: orgId, is_active: false })
+          .whereIn(
+            "user_id",
+            rows.map((r) => r.id as number),
+          )
+          .select("user_id")
+      ).map((r: { user_id: number }) => Number(r.user_id)),
+    );
+    return rows.map((r) => (inactive.has(Number(r.id)) ? { ...r, is_active: 0 } : r));
+  }
+
+  /**
    * How many users the current org has, for the admin list's pagination.
    *
    * Deliberately separate from `getTotalUsers`, which stays instance-wide: the
@@ -62,9 +94,7 @@ export class UsersRepository extends BaseRepository {
    */
   async getOrgUsersCount(filter?: { is_active?: number }): Promise<CountResult | undefined> {
     const query = this.restrictToOrgMembers(this.table("users").count("* as count"));
-    if (filter?.is_active !== undefined) {
-      query.where("is_active", filter.is_active);
-    }
+    if (filter?.is_active !== undefined) this.whereActiveHere(query, filter.is_active);
     return await query.first<CountResult>();
   }
 
@@ -202,7 +232,7 @@ export class UsersRepository extends BaseRepository {
         .select(...this.userColumns)
         .orderBy("created_at", "desc"),
     );
-    return await this.enrichManyWithRoleIds(rows);
+    return await this.enrichManyWithRoleIds(await this.withActivityHere(rows));
   }
 
   async getUsersPaginated(page: number, limit: number, filter?: { is_active?: number }): Promise<UserRecordPublic[]> {
@@ -213,11 +243,9 @@ export class UsersRepository extends BaseRepository {
         .limit(limit)
         .offset((page - 1) * limit),
     );
-    if (filter?.is_active !== undefined) {
-      query.where("is_active", filter.is_active);
-    }
+    if (filter?.is_active !== undefined) this.whereActiveHere(query, filter.is_active);
     const rows = await query;
-    return await this.enrichManyWithRoleIds(rows);
+    return await this.enrichManyWithRoleIds(await this.withActivityHere(rows));
   }
 
   async getTotalUsers(filter?: { is_active?: number }): Promise<CountResult | undefined> {

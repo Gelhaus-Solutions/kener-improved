@@ -1370,7 +1370,7 @@ export interface SubscriptionsConfig {
 
 // ============ Audit log ============
 
-export type AuditActorType = "user" | "api_key" | "system" | "oidc" | "anonymous";
+export type AuditActorType = "user" | "api_key" | "system" | "oidc" | "anonymous" | "scim";
 export type AuditOutcome = "ok" | "denied" | "error";
 
 export interface AuditLogInsert {
