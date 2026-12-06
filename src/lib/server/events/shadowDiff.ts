@@ -3,7 +3,9 @@ import type { EventDeliveryRecord } from "./types.js";
 // Comparing what a shadow consumer would have sent against what the old path
 // actually sent.
 //
-// This is the artefact the P6 cutover is decided on. The question it answers is
+// The old paths are deleted, so this is history: it reads the rows written while
+// both existed and nothing writes new ones. It was the artefact the P6 cutover
+// was decided on. The question it answers is
 // not "does the new code look right" but "over the last few weeks of real
 // traffic, did the new path ever resolve a different set of recipients, or
 // render a different message, than the path customers are currently receiving".
@@ -22,9 +24,9 @@ import type { EventDeliveryRecord } from "./types.js";
 
 /** Which legacy consumer each shadow consumer should be compared against. */
 export const SHADOW_PAIRS: Record<string, string> = {
-  // subscriberQueue writes its rows under the `email` consumer.
+  // The removed subscriber sender wrote its rows under the `email` consumer.
   subscribers: "email",
-  // alertingQueue writes its rows under `alert_trigger`.
+  // The removed inline alert sender wrote its rows under `alert_trigger`.
   triggers: "alert_trigger",
 };
 

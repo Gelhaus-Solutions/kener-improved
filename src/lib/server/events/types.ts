@@ -243,6 +243,15 @@ export interface EventConsumer {
   mode: ConsumerMode;
 
   /**
+   * True when the operator's setting is ignored and `mode` always applies.
+   *
+   * For a consumer that is the only sender of what it carries, where `off`,
+   * `legacy` and `shadow` would stop notifications rather than hand them to an
+   * older path.
+   */
+  locked?: boolean;
+
+  /**
    * True when `deliver()` honours `dryRun`.
    *
    * Opt-in rather than assumed, and the asymmetry is on purpose: a consumer that

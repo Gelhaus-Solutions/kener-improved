@@ -240,7 +240,7 @@ export async function provisionOrgPages(knex: Knex, orgId: number): Promise<void
 const MIGRATION_SEEDED_DEFAULTS: Record<string, { value: string; data_type: string }> = {
   mfaPolicy: { value: "none", data_type: "string" },
   eventBusConsumers: {
-    value: JSON.stringify({ audit: "live", webhook: "live", email: "live", subscribers: "shadow", triggers: "shadow" }),
+    value: JSON.stringify({ audit: "live", webhook: "live", email: "live", subscribers: "live", triggers: "live" }),
     data_type: "object",
   },
 };

@@ -3,10 +3,10 @@ import type { ConsumerMode, EventConsumer } from "./types.js";
 
 // The consumer registry.
 //
-// H8c filled it: `audit` and `webhook` live, `subscribers` and `triggers` in
-// shadow until the P6 cutover. What each consumer is allowed to do is not
-// decided here - it is read per event from `site_data.eventBusConsumers`, so a
-// channel can be moved onto the bus and moved back without a deploy.
+// What each consumer is allowed to do is not decided here - it is read per event
+// from `site_data.eventBusConsumers`. `subscribers` and `triggers` are the
+// exception: they are the only senders of subscriber email and alert
+// notifications, so they are `locked` live and the setting does not apply.
 //
 // Ordering, honestly: `ordered: true` buys per-aggregate FIFO at the cost of a
 // lock per delivery. Use it where order carries meaning (audit, page status) and
@@ -35,6 +35,7 @@ export function registerConsumer(consumer: EventConsumer): void {
  * operator's setting in `site_data` is what decides whether anything is sent.
  */
 export async function effectiveMode(consumer: EventConsumer): Promise<ConsumerMode> {
+  if (consumer.locked) return consumer.mode;
   return await consumerMode(consumer.name, consumer.mode);
 }
 

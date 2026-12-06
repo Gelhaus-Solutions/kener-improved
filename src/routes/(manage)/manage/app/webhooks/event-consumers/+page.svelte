@@ -22,6 +22,8 @@
     legacy_consumer: string | null;
     /** False while an older path is still sending what this consumer rehearses. */
     can_go_live: boolean;
+    /** True when the consumer is the only sender and no mode applies. */
+    mode_locked: boolean;
     counts: Record<string, number>;
   }
 
@@ -189,8 +191,7 @@
       <Card.Title>Event bus consumers</Card.Title>
       <Card.Description>
         Everything Kener sends is driven by an internal event bus, and each consumer below turns those events into one
-        kind of outbound message. Changing a mode takes effect within ten seconds and needs no restart, so a consumer
-        that misbehaves can be pulled back immediately.
+        kind of outbound message. Changing a mode takes effect within ten seconds and needs no restart.
       </Card.Description>
     </Card.Header>
     <Card.Content>
@@ -222,8 +223,12 @@
               </div>
 
               <p class="text-muted-foreground text-xs">
-                {MODE_HELP[consumer.effective_mode]}
-                {#if consumer.configured_mode === null}
+                {#if consumer.mode_locked}
+                  Always on. It is the only sender, so there is no mode to change.
+                {:else}
+                  {MODE_HELP[consumer.effective_mode]}
+                {/if}
+                {#if consumer.configured_mode === null && !consumer.mode_locked}
                   <span class="mt-1 block">Not configured; using the built-in default.</span>
                 {/if}
                 {#if consumer.legacy_consumer}
@@ -244,25 +249,27 @@
                 {/if}
               </div>
 
-              <div class="mt-auto flex flex-col gap-1">
-                <Label for={`mode-${consumer.name}`} class="text-xs">Change to</Label>
-                <select
-                  id={`mode-${consumer.name}`}
-                  class="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
-                  value={consumer.effective_mode}
-                  disabled={saving === consumer.name}
-                  onchange={(e) => setMode(consumer.name, e.currentTarget.value as ConsumerMode)}
-                >
-                  {#each MODES as mode (mode)}
-                    <option value={mode}>{mode}</option>
-                  {/each}
-                </select>
-                {#if consumer.can_go_live === false}
-                  <p class="text-muted-foreground text-xs">
-                    Cannot be set live here: the existing send path is still running, so every message would go twice.
-                  </p>
-                {/if}
-              </div>
+              {#if !consumer.mode_locked}
+                <div class="mt-auto flex flex-col gap-1">
+                  <Label for={`mode-${consumer.name}`} class="text-xs">Change to</Label>
+                  <select
+                    id={`mode-${consumer.name}`}
+                    class="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+                    value={consumer.effective_mode}
+                    disabled={saving === consumer.name}
+                    onchange={(e) => setMode(consumer.name, e.currentTarget.value as ConsumerMode)}
+                  >
+                    {#each MODES as mode (mode)}
+                      <option value={mode}>{mode}</option>
+                    {/each}
+                  </select>
+                  {#if consumer.can_go_live === false}
+                    <p class="text-muted-foreground text-xs">
+                      Cannot be set live here: the existing send path is still running, so every message would go twice.
+                    </p>
+                  {/if}
+                </div>
+              {/if}
             </div>
           {/each}
         </div>
@@ -274,9 +281,8 @@
     <Card.Header>
       <Card.Title>Shadow diff</Card.Title>
       <Card.Description>
-        What a rehearsing consumer would have sent, against what was actually sent. Only one finding is a reason to
-        stop: <strong>MISSING_SHADOW</strong> means the existing path notified somebody the new path would not have, so moving
-        over would silently drop that message.
+        History from the rehearsal before the cutover: what each consumer would have sent, against what the older path
+        sent. Nothing new is added.
       </Card.Description>
     </Card.Header>
     <Card.Content>
@@ -304,7 +310,7 @@
               loadDiff();
             }}
           />
-          Only show findings that would block a move
+          Only show findings that would have blocked the cutover
         </label>
         <Button variant="outline" onclick={() => loadDiff()} disabled={diffLoading}>Refresh</Button>
       </div>
@@ -318,11 +324,11 @@
         <p class="mb-4 text-sm">
           {#if blockingCount === 0}
             <span class="text-emerald-600 dark:text-emerald-400">
-              Nothing on this page would block a move to live.
+              Nothing on this page would have blocked the cutover.
             </span>
           {:else}
             <span class="text-destructive">
-              {blockingCount} finding{blockingCount === 1 ? "" : "s"} on this page would block a move to live.
+              {blockingCount} finding{blockingCount === 1 ? "" : "s"} on this page would have blocked the cutover.
             </span>
           {/if}
           <span class="text-muted-foreground"> The counts cover this page of events only, not the whole history. </span>
@@ -332,10 +338,7 @@
       {#if diffLoading}
         <div class="flex justify-center p-6"><Spinner /></div>
       {:else if diffRows.length === 0}
-        <p class="text-muted-foreground p-6 text-center text-sm">
-          Nothing to compare yet. Rows appear here once an incident comment, a maintenance change or an alert has
-          happened while this consumer was rehearsing.
-        </p>
+        <p class="text-muted-foreground p-6 text-center text-sm">Nothing to compare. This consumer never rehearsed.</p>
       {:else}
         <Table.Root>
           <Table.Header>

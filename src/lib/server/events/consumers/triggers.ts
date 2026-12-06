@@ -7,25 +7,12 @@ import { dispatchTrigger, type TriggerDispatchResult } from "../../notification/
 import type { TriggerMeta, TriggerRecord } from "../../types/db.js";
 import type { EventConsumer, OutboxEvent, DeliveryTarget, DeliveryResult, DeliveryOptions } from "../types.js";
 
-// Alert triggers as a consumer of the bus, running in shadow.
+// Alert triggers as a consumer of the bus.
 //
-// Triggers are the older notification mechanism: per alert config, an operator
-// attaches some number of email, webhook, Slack or Discord destinations, and
-// `alertingQueue` fires them inline when an alert opens or closes. Two problems
-// with that, both of which the bus fixes and neither of which this item is
-// allowed to fix yet:
-//
-//   A failed trigger is invisible. `notifyQuietly` swallows the error on
-//   purpose, because by the time it runs the alert state is committed and
-//   throwing would fail the job without ever redelivering the message. So a
-//   Slack webhook that has been 404ing for a month produces one log line per
-//   alert and nothing an operator would ever find.
-//
-//   There is no retry. A receiver that is down for thirty seconds during an
-//   outage - which is exactly when receivers are down - simply misses it.
-//
-// The bus gives both for free: a delivery row per trigger, a retry ladder, and
-// the delivery log. Until the P6 cutover this consumer only rehearses.
+// Per alert config, an operator attaches some number of email, webhook, Slack
+// or Discord destinations, and this consumer sends them when an alert opens or
+// closes. A failed trigger is visible on the delivery log and is retried, so a
+// receiver that is down for thirty seconds during an outage does not miss it.
 //
 // Unordered. Each trigger is a different destination belonging to a different
 // system, and making a dead Discord webhook delay somebody's PagerDuty call
@@ -118,7 +105,11 @@ export function isPermanentTriggerFailure(
 
 export const triggersConsumer: EventConsumer = {
   name: CONSUMER_NAME,
-  mode: "shadow",
+  // The only sender of alert notifications. Locked, so a `shadow` or `legacy`
+  // value left in `site_data` from before the old path was removed cannot
+  // silence every alert.
+  mode: "live",
+  locked: true,
   ordered: false,
   supportsDryRun: true,
 

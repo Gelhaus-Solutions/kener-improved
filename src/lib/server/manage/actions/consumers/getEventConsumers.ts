@@ -40,7 +40,9 @@ export default {
         // screen that has never been touched still explains itself.
         declared_mode: c.mode as ConsumerMode,
         configured_mode: configured[c.name] ?? null,
-        effective_mode: (configured[c.name] ?? c.mode) as ConsumerMode,
+        effective_mode: (c.locked ? c.mode : (configured[c.name] ?? c.mode)) as ConsumerMode,
+        /** True when no mode applies: the consumer is the only sender and always runs live. */
+        mode_locked: c.locked === true,
         supports_dry_run: c.supportsDryRun === true,
         ordered: c.ordered === true,
         /** The legacy consumer this one is rehearsing against, when it is a shadow pair. */

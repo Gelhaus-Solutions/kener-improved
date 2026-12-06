@@ -26,10 +26,8 @@ const MODES: ConsumerMode[] = ["off", "legacy", "shadow", "live"];
  * a live counterpart sending every notification it rehearses, so setting it to
  * `live` from this screen would double every one of them.
  *
- * `subscribers` is no longer in that set: E-cut1 taught `subscriberQueue.push`
- * to stand down once the consumer is live, so the flip is now genuinely an
- * operator's decision to make from this screen, taken with the shadow diff in
- * front of them, and undone the same way.
+ * A `locked` consumer is the only sender of what it carries, so no mode applies
+ * to it and a change is refused.
  */
 export default {
   action: "setEventConsumerMode",
@@ -45,6 +43,10 @@ export default {
     }
     if (!MODES.includes(mode)) {
       throw new ActionError(400, `Mode must be one of: ${MODES.join(", ")}`);
+    }
+
+    if (getConsumer(name)?.locked) {
+      throw new ActionError(400, `"${name}" is the only sender of its notifications and always runs live.`);
     }
 
     if (mode === "live" && UNCUT_CONSUMERS.has(name)) {

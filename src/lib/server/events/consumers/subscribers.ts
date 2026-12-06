@@ -19,30 +19,18 @@ import GC from "../../../global-constants.js";
 
 // Subscriber email as a consumer of the bus.
 //
-// As of the P6 cutover this consumer can send for real. Which of the two paths
-// actually sends is not decided here: it is decided by this consumer's mode in
-// `site_data.eventBusConsumers`, and `subscriberQueue.push` refuses to do
-// anything once that mode is `live`. Exactly one path sends at any moment, and
-// which one is a row an operator can rewrite in seconds.
+// This is the only sender of subscriber email. It is locked live: a stored
+// `shadow` or `legacy` value from before the old sender was removed does not
+// apply, because it would stop every notification rather than hand them to an
+// older path. A subscriber notification that stops arriving produces no error,
+// no failed job and no alarm, so there is no mode that silences it.
 //
-// The reason for that ceremony is that this is the change most able to fail
-// invisibly. A webhook that stops arriving produces a complaint from an engineer
-// watching a queue. A subscriber notification that stops arriving produces
-// nothing at all until a customer mentions, weeks later, that they did not hear
-// about an outage. There is no error, no failed job and no alarm - the absence
-// is the whole symptom. So the flip is not made on the strength of a code
-// review; it is made from the delivery log, by comparing the SHADOW rows this
-// consumer wrote against the `email` rows the old path wrote, and it is
-// performed by an operator on the event consumers screen rather than by a
-// deploy.
+// **Three behaviour changes came with the cutover.** All three are
+// improvements, and all three are things somebody will notice:
 //
-// **Three behaviour changes come with going live.** All three are improvements,
-// and all three are things somebody will notice:
-//
-//   1. Maintenance notifications start actually deduping. The old path built a
-//      stable `update_id` and then `subscriberQueue.push` appended `Date.now()`
-//      to the dedup key, so nothing ever deduped. The event's
-//      `idempotency_key` is a UNIQUE column keyed on
+//   1. Maintenance notifications actually dedupe. The old path built a stable
+//      `update_id` and then appended `Date.now()` to the dedup key, so nothing
+//      ever deduped. The event's `idempotency_key` is a UNIQUE column keyed on
 //      `<type>:<event id>:<transition_seq>`, which dedupes for real while still
 //      letting a genuine re-entry into a status notify again.
 //
@@ -50,13 +38,11 @@ import GC from "../../../global-constants.js";
 //      email used to suppress the whole operation; now the event is always
 //      recorded and only the mail is gated, so audit and webhooks still see it.
 //
-//   3. Comments on MAINTENANCE-type incidents now notify. The old path only
-//      called `notifySubscribersOfComment` when `incident_type === "INCIDENT"`,
-//      so a comment posted on a maintenance-type incident reached nobody. That
-//      was not a decision anybody made; a comment on the public timeline is
-//      public communication whatever the incident is typed as. Accepted
-//      knowingly in P6, and it means slightly more mail than before rather than
-//      less.
+//   3. Comments on MAINTENANCE-type incidents notify. The old path only
+//      notified when `incident_type === "INCIDENT"`, so a comment posted on a
+//      maintenance-type incident reached nobody. That was not a decision
+//      anybody made; a comment on the public timeline is public communication
+//      whatever the incident is typed as.
 //
 // The one subscription rule worth stating out loud, because getting it wrong
 // doubles every automatic notification:
@@ -82,15 +68,7 @@ interface MaintenanceNotification {
   subjectPrefix: string;
 }
 
-/**
- * Transcribed from maintenanceController, deliberately literally.
- *
- * Every string here has a twin in the controller's `subscriberQueue.push` calls,
- * and they have to stay identical or the shadow diff reports a difference that
- * only exists because this file drifted. That is the failure mode worth guarding
- * against: a diff that cries wolf gets ignored, and an ignored diff is the same
- * as no shadow period at all.
- */
+/** The words each maintenance transition is mailed with. */
 const MAINTENANCE_NOTIFICATIONS: Partial<Record<EventType, MaintenanceNotification>> = {
   "maintenance.scheduled": {
     gate: "created",
@@ -190,8 +168,7 @@ async function isNotifiable(event: OutboxEvent): Promise<boolean> {
 }
 
 /**
- * Upstream's rule, transcribed from the old path (`notifySubscribersOfComment`
- * and `pushMaintenanceUpdate`): subscribers hear only of an incident or a
+ * Upstream's rule: subscribers hear only of an incident or a
  * maintenance a status page shows, which means global, or with a monitor that
  * is not hidden. `getMonitorsByIncidentId` and `getMonitorsByMaintenanceId`
  * already leave hidden monitors out, so an empty list is the "hidden only" case.
@@ -431,9 +408,7 @@ async function findDeliveryId(eventId: string, target: DeliveryTarget): Promise<
  * without them every subscription is effectively ALL-scoped, which is the
  * behaviour E1 exists to replace.
  *
- * **Existing subscribers are unaffected**, which is what keeps the shadow diff
- * meaningful for an instance still running this consumer in `shadow`. The
- * migration backfills every inherited subscription as ALL scope with no severity
+ * **Existing subscribers are unaffected.** The migration backfills every inherited subscription as ALL scope with no severity
  * floor, so the scoped query resolves exactly the set the unscoped one did until
  * somebody creates a scoped subscription on purpose.
  */
@@ -472,15 +447,8 @@ async function recipientQueryFor(event: OutboxEvent): Promise<RecipientQuery> {
 
 export const subscribersConsumer: EventConsumer = {
   name: CONSUMER_NAME,
-  // Still `shadow` as the declared default, and that is not an oversight.
-  //
-  // This value is only the fallback for an install whose `site_data` says
-  // nothing about this consumer, and the seed migration writes a value on every
-  // install, so in practice it is read almost never. When it *is* read, it is
-  // being read because something is missing - and the safe answer to a missing
-  // setting is the path that was already sending, not the new one. Shadow means
-  // `subscriberQueue` keeps its job.
-  mode: "shadow",
+  mode: "live",
+  locked: true,
   // Fan-out to independent recipients: one slow or broken address must never
   // hold up anyone else's mail.
   ordered: false,
@@ -492,10 +460,8 @@ export const subscribersConsumer: EventConsumer = {
   /**
    * One target per deliverable subscriber method.
    *
-   * Keyed on the method rather than the address, matching `subscriberQueue`:
-   * two subscribers can share an address, and collapsing them would make the
-   * shadow row disagree with the live path for a reason that has nothing to do
-   * with the bus.
+   * Keyed on the method rather than the address: two subscribers can share an
+   * address, and collapsing them would drop one of them.
    */
   async targets(event: OutboxEvent): Promise<DeliveryTarget[]> {
     if (!(await isNotifiable(event))) return [];
@@ -524,12 +490,9 @@ export const subscribersConsumer: EventConsumer = {
       return { ok: false, error: `Subscriber method ${target.target_id} no longer exists`, permanent: true };
     }
 
-    // Shaped exactly like the object `subscriberQueue` handed to `emailQueue`,
-    // which is what made the shadow diff a field-by-field comparison rather than
-    // an approximate one. Keeping the shape now that this path owns the send
-    // means a delivery row written before the cutover and one written after are
-    // still the same kind of thing, so the retry in `email.ts` and the retry
-    // here replay identically.
+    // The same shape the removed sender handed to `emailQueue`, so a delivery
+    // row written before the cutover and one written after are the same kind of
+    // thing, and the retry in `email.ts` and the retry here replay identically.
     const emailJob = {
       toEmails: [method.method_value],
       templateHtmlBody: template.template_html_body || "",
@@ -549,7 +512,7 @@ export const subscribersConsumer: EventConsumer = {
 
     // Live. The send itself still belongs to `emailQueue` - it owns SMTP, its
     // own retry and the rate limiting - so this hands off rather than sending
-    // inline, exactly as `subscriberQueue` did.
+    // inline.
     //
     // The delivery id goes with it so the email worker writes the real outcome
     // onto *this* row. Looked up rather than passed in because `deliver()` is

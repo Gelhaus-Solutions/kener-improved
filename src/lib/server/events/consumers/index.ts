@@ -43,12 +43,11 @@ export const ALL_CONSUMERS: readonly EventConsumer[] = [
  * property of the *other* code: a consumer leaves this set in the same commit
  * that teaches its legacy caller to stand down.
  *
- * `subscribers` left in E-cut1, when `subscriberQueue.push` learned to return
- * without doing anything once the consumer is live, and `triggers` left in
- * E-cut2, when `sendAlertNotifications` learned the same. Empty is the correct
- * end state rather than a sign this is unused: it stays because the next channel
- * moved onto the bus needs it, and a consumer added without a thought about its
- * flip is a consumer whose flip nobody thought about.
+ * `subscribers` and `triggers` are out of it: their old send paths are deleted
+ * and both consumers are locked live. Empty is the correct end state rather than
+ * a sign this is unused: it stays because the next channel moved onto the bus
+ * needs it, and a consumer added without a thought about its flip is a consumer
+ * whose flip nobody thought about.
  *
  * Deliberately a named set rather than the old test, which was
  * `declared mode === "shadow"`. That test conflated two unrelated things: what
@@ -71,10 +70,8 @@ export const CONSUMER_DESCRIPTIONS: Record<string, string> = {
   page_status:
     "Recomputes each status page's overall status when an incident, maintenance or monitor changes, and announces a transition.",
   webhook: "Delivers signed webhooks to your configured endpoints.",
-  subscribers:
-    "Sends the incident and maintenance emails your status page subscribers receive. In shadow it only rehearses them and the older path keeps sending.",
-  triggers:
-    "Sends the alert notifications your triggers deliver, each with its own retries. In shadow it only rehearses them and the older path keeps sending.",
+  subscribers: "Sends the incident and maintenance emails your status page subscribers receive.",
+  triggers: "Sends the alert notifications your triggers deliver, each with its own retries.",
   email: "Retries subscriber emails sent before the notification cutover.",
   alert_trigger: "Retries alert notifications sent before the notification cutover.",
 };
