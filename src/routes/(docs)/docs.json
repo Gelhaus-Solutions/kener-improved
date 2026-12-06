@@ -266,6 +266,10 @@
                       "content": "v4/oidc"
                     },
                     {
+                      "title": "SCIM Provisioning",
+                      "content": "v4/scim"
+                    },
+                    {
                       "title": "Pages",
                       "content": "v4/pages"
                     },

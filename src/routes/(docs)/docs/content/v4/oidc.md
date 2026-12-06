@@ -129,4 +129,5 @@ This re-enables the local login form regardless of the OIDC setting. Remove the 
 ## Related pages {#related-pages}
 
 - [User Management](/docs/v4/user-management)
+- [SCIM Provisioning](/docs/v4/scim)
 - [Environment Variables](/docs/v4/setup/environment-variables)
