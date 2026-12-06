@@ -28,6 +28,7 @@
   import PlayCircleIcon from "@lucide/svelte/icons/play-circle";
   import XCircleIcon from "@lucide/svelte/icons/x-circle";
   import type { PageProps } from "./$types";
+  import { leadTimesToMinutes, parseLeadTimeText } from "$lib/maintenanceLeadTimes";
   import type { MonitorRecord } from "$lib/server/types/db.js";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
@@ -96,6 +97,7 @@
   const timezones = Intl.supportedValuesOf("timeZone");
   let timezone = $state("");
   let timezonePickerOpen = $state(false);
+  let leadTimesText = $state("");
   const scheduleTimezone = $derived(scheduleType === "RECURRING" ? timezone : "");
 
   // Sample RRULE patterns
@@ -305,6 +307,7 @@
         // Parse RRULE for UI
         parseRrule(result.rrule);
         timezone = result.timezone ?? "";
+        leadTimesText = (leadTimesToMinutes(result.reminder_lead_times) ?? []).join(", ");
 
         // Set UI values
         startDateTimeLocal = scheduleTimezone
@@ -373,6 +376,12 @@
   // Save maintenance
   async function saveMaintenance() {
     if (!isValid) return;
+    const leadTimes = parseLeadTimeText(leadTimesText);
+    if (!leadTimes.ok) {
+      toast.error(leadTimes.error);
+      return;
+    }
+    const reminderLeadTimes = leadTimes.seconds.length > 0 ? leadTimes.seconds.map((value) => value / 60) : null;
     saving = true;
     error = null;
 
@@ -387,6 +396,7 @@
           start_date_time: startTime,
           rrule,
           timezone: scheduleTimezone || null,
+          reminder_lead_times: reminderLeadTimes,
           duration_seconds: calculatedDurationSeconds,
           monitors: selectedMonitors.map((m) => ({ monitor_tag: m.tag, monitor_impact: m.status })),
           is_global: maintenance.is_global,
@@ -413,6 +423,7 @@
           start_date_time: startTime,
           rrule,
           timezone: scheduleTimezone || null,
+          reminder_lead_times: reminderLeadTimes,
           duration_seconds: calculatedDurationSeconds,
           status: maintenance.status,
           monitors: selectedMonitors.map((m) => ({ monitor_tag: m.tag, monitor_impact: m.status })),
@@ -808,6 +819,14 @@
           </div>
           <p class="text-muted-foreground text-xs">
             Total: {calculatedDurationSeconds} seconds ({Math.floor(calculatedDurationSeconds / 60)} minutes)
+          </p>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <Label for="reminder-lead-times">Reminder lead times (minutes)</Label>
+          <Input id="reminder-lead-times" placeholder="Site default" bind:value={leadTimesText} />
+          <p class="text-muted-foreground text-xs">
+            Comma separated, for example 1440, 60. Empty follows the site setting.
           </p>
         </div>
 

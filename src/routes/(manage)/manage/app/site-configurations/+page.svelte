@@ -26,6 +26,7 @@
   import { resolve } from "$app/paths";
   import clientResolver from "$lib/client/resolver.js";
   import { page } from "$app/state";
+  import { parseLeadTimeText } from "$lib/maintenanceLeadTimes";
   import type {
     DataRetentionPolicy,
     EventDisplaySettings,
@@ -193,6 +194,10 @@
     structuredClone(defaultMaintenanceNotificationSettings)
   );
 
+  const leadTimesToText = (settings: GlobalMaintenanceNotificationSettings): string =>
+    (settings.reminder_lead_times_minutes ?? [settings.reminder_buffer_hours * 60]).join(", ");
+  let leadTimesText = $state(leadTimesToText(defaultMaintenanceNotificationSettings));
+
   const sitemapURL = $derived(
     siteData.siteURL ? siteData.siteURL.replace(/\/$/, "") + clientResolver(resolve, "/sitemap.xml") : ""
   );
@@ -359,6 +364,7 @@
         } else {
           maintenanceNotificationSettings = structuredClone(defaultMaintenanceNotificationSettings);
         }
+        leadTimesText = leadTimesToText(maintenanceNotificationSettings);
       }
     } catch (e) {
       toast.error("Failed to load site data");
@@ -805,9 +811,13 @@
   }
 
   async function saveMaintenanceNotificationSettings() {
-    const bufferHours = Number(maintenanceNotificationSettings.reminder_buffer_hours);
-    if (!Number.isFinite(bufferHours) || bufferHours < 1) {
-      toast.error("Reminder buffer hours must be a number of at least 1");
+    const leadTimes = parseLeadTimeText(leadTimesText);
+    if (!leadTimes.ok) {
+      toast.error(leadTimes.error);
+      return;
+    }
+    if (leadTimes.seconds.length === 0) {
+      toast.error("Enter at least one reminder lead time");
       return;
     }
     savingMaintenanceNotificationSettings = true;
@@ -819,7 +829,8 @@
           started: maintenanceNotificationSettings.event_types.started,
           ended: maintenanceNotificationSettings.event_types.ended
         },
-        reminder_buffer_hours: Math.max(1, Math.floor(bufferHours))
+        reminder_buffer_hours: maintenanceNotificationSettings.reminder_buffer_hours,
+        reminder_lead_times_minutes: leadTimes.seconds.map((value) => value / 60)
       };
 
       const response = await fetch(clientResolver(resolve, "/manage/api"), {
@@ -834,7 +845,8 @@
       if (result.error) {
         toast.error(result.error);
       } else {
-        maintenanceNotificationSettings.reminder_buffer_hours = payload.reminder_buffer_hours;
+        maintenanceNotificationSettings.reminder_lead_times_minutes = payload.reminder_lead_times_minutes;
+        leadTimesText = leadTimesToText(maintenanceNotificationSettings);
         toast.success("Maintenance notification settings saved successfully");
       }
     } catch (e) {
@@ -2141,15 +2153,11 @@
 
         {#if maintenanceNotificationSettings.event_types.reminder}
           <div class="space-y-2">
-            <Label for="reminder-buffer-hours">Reminder Buffer (hours)</Label>
-            <Input
-              id="reminder-buffer-hours"
-              type="number"
-              min={1}
-              bind:value={maintenanceNotificationSettings.reminder_buffer_hours}
-            />
+            <Label for="reminder-lead-times">Reminder lead times (minutes)</Label>
+            <Input id="reminder-lead-times" placeholder="1440, 60" bind:value={leadTimesText} />
             <p class="text-muted-foreground text-xs">
-              How many hours before the maintenance start time to send the reminder notification
+              Minutes before the start to send a reminder, each once. The smallest also marks the maintenance as ready.
+              A maintenance can set its own.
             </p>
           </div>
         {/if}
