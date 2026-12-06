@@ -1,7 +1,7 @@
 import db from "../db/db.js";
 import { resolveScopeTags, type MonitorScopeType } from "../services/monitorScope.js";
 import { describeWindow, type SloCalendarPeriod, type SloWindowType } from "../services/slo.js";
-import { buildIncidentReport } from "./incidentReport.js";
+import { buildIncidentReport, type IncidentReportResult } from "./incidentReport.js";
 import type { PdfIncidentMetrics, PdfIncidentRow, PdfSloRow } from "./pdfUptimeReport.js";
 import type { ReportModel } from "./reportData.js";
 
@@ -93,7 +93,18 @@ export async function collectIncidentSections(
   to: number,
 ): Promise<{ metrics: PdfIncidentMetrics; incidents: PdfIncidentRow[] }> {
   const report = await buildIncidentReport({ scopeType, scopeRef, from, to });
+  return incidentSectionsFrom(report, from, to);
+}
 
+/**
+ * The same sections from a report already built. The evidence export (J5) has
+ * one in hand and must not pay a second sample scan for the PDF.
+ */
+export function incidentSectionsFrom(
+  report: IncidentReportResult,
+  from: number,
+  to: number,
+): { metrics: PdfIncidentMetrics; incidents: PdfIncidentRow[] } {
   const metrics: PdfIncidentMetrics = {
     windowLabel: windowLabelFor(from, to),
     incidentCount: report.metrics.incidentCount,

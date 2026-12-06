@@ -63,6 +63,16 @@ export interface IncidentReportResult {
     monitorTags: string[];
     monitorNames: string[];
     basis: "ALERT" | "REPORTED";
+    /** ALERT, MANUAL, INBOUND, BACKFILL and so on: who or what opened it. J5 reads this. */
+    source: string;
+    state: string;
+    /** The lifecycle stamps (C2c). Null means it never happened, not unknown. */
+    detectedAt: number | null;
+    acknowledgedAt: number | null;
+    identifiedAt: number | null;
+    mitigatedAt: number | null;
+    /** True for a historical incident written afterwards, which mailed nobody. */
+    suppressedNotifications: boolean;
   }>;
   truncated: boolean;
   scopeLabel: string;
@@ -137,6 +147,13 @@ export async function buildIncidentReport(request: IncidentReportRequest): Promi
       monitorTags: tags,
       monitorNames: tags.map((tag) => names.get(tag) ?? tag),
       basis: durations.basis,
+      source: String(row.incident_source ?? ""),
+      state: String(row.state ?? ""),
+      detectedAt: row.detected_at ?? null,
+      acknowledgedAt: row.acknowledged_at ?? null,
+      identifiedAt: row.identified_at ?? null,
+      mitigatedAt: row.mitigated_at ?? null,
+      suppressedNotifications: row.suppress_notifications === "YES",
     });
   }
 

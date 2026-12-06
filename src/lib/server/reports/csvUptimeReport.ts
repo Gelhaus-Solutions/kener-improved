@@ -187,4 +187,6 @@ export async function csvUptimeReportStream(options: CsvReportOptions): Promise<
 
 /** Exported for the tests, which assert on quoting and column order. */
 export const CSV_COLUMNS = COLUMNS;
+/** RFC 4180 quoting, shared with the evidence export (J5) so there is one writer. */
+export { csvEscape };
 export const __testing = { csvEscape, rowToLine, isoUtc, formatPercent };
