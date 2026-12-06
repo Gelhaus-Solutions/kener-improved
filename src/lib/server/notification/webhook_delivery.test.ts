@@ -54,6 +54,9 @@ describe("webhook SSRF guard", () => {
     ["http://[fe80::1]/x", "IPv6 link-local"],
     ["http://[fd00::1]/x", "IPv6 unique-local"],
     ["http://[::ffff:127.0.0.1]/x", "IPv4-mapped loopback"],
+    ["http://[::ffff:7f00:1]/x", "IPv4-mapped loopback, hex form"],
+    ["http://[::ffff:a9fe:a9fe]/x", "IPv4-mapped cloud metadata, hex form"],
+    ["http://[64:ff9b::7f00:1]/x", "NAT64 loopback"],
     ["ftp://example.com/x", "non-HTTP protocol"],
     ["file:///etc/passwd", "file protocol"],
     ["not a url", "unparseable"],
@@ -71,6 +74,12 @@ describe("webhook SSRF guard", () => {
   it("allows a public literal address", async () => {
     delete process.env.KENER_ALLOW_PRIVATE_WEBHOOKS;
     expect((await checkWebhookUrl("https://93.184.216.34/hook")).allowed).toBe(true);
+  });
+
+  it("allows a public bracketed IPv6 literal", async () => {
+    delete process.env.KENER_ALLOW_PRIVATE_WEBHOOKS;
+    expect((await checkWebhookUrl("https://[2606:4700:4700::1111]/hook")).allowed).toBe(true);
+    expect((await checkWebhookUrl("https://[::ffff:5db8:d822]/hook")).allowed).toBe(true);
   });
 
   it("lets an operator opt in to private endpoints", async () => {

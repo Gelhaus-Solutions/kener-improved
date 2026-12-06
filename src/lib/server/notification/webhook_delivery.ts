@@ -152,9 +152,16 @@ function isPrivateAddress(ip: string): boolean {
     if (lower.startsWith("fe80")) return true; // link-local
     if (lower.startsWith("fc") || lower.startsWith("fd")) return true; // unique-local
     // An IPv4-mapped address is an IPv4 address wearing a hat, and skipping it
-    // here would leave the whole guard bypassable with ::ffff:127.0.0.1.
-    const mapped = lower.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+    // here would leave the whole guard bypassable with ::ffff:127.0.0.1. The URL
+    // parser rewrites that to ::ffff:7f00:1, so the hex form needs the same care.
+    const mapped = lower.match(/^(?:::ffff:|64:ff9b::)(\d+\.\d+\.\d+\.\d+)$/);
     if (mapped) return isPrivateAddress(mapped[1]);
+    const mappedHex = lower.match(/^(?:::ffff:|64:ff9b::)([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+    if (mappedHex) {
+      const hi = parseInt(mappedHex[1], 16);
+      const lo = parseInt(mappedHex[2], 16);
+      return isPrivateAddress(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+    }
     return false;
   }
   return false;
@@ -197,14 +204,16 @@ export async function checkWebhookUrl(rawUrl: string): Promise<UrlCheck> {
 
   // A literal address needs no lookup, and must not get one: resolving "127.0.0.1"
   // would succeed and tell us nothing new.
-  if (isIP(url.hostname)) {
-    return isPrivateAddress(url.hostname)
+  // `URL.hostname` keeps the brackets of an IPv6 literal, and `isIP("[::1]")` is 0.
+  const host = url.hostname.startsWith("[") && url.hostname.endsWith("]") ? url.hostname.slice(1, -1) : url.hostname;
+  if (isIP(host)) {
+    return isPrivateAddress(host)
       ? { allowed: false, reason: "URL points at a private or loopback address" }
       : { allowed: true, reason: null };
   }
 
   try {
-    const addresses = await lookup(url.hostname, { all: true });
+    const addresses = await lookup(host, { all: true });
     if (addresses.length === 0) {
       return { allowed: false, reason: `Could not resolve ${url.hostname}` };
     }
