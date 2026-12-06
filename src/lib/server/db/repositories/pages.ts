@@ -54,6 +54,13 @@ export class PagesRepository extends BaseRepository {
       });
   }
 
+  /** As `setMonitorManaged`, for a page (KENER-97). */
+  async setPageManaged(id: number, managedBy: string | null, configHash: string | null): Promise<number> {
+    return await this.table("pages")
+      .where("id", id)
+      .update({ managed_by: managedBy, config_hash: configHash, updated_at: this.knexUnscoped.fn.now() });
+  }
+
   async deletePage(id: number): Promise<number> {
     return await this.table("pages").where("id", id).del();
   }

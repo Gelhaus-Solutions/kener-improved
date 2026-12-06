@@ -105,6 +105,16 @@ export class MonitorsRepository extends BaseRepository {
       });
   }
 
+  /**
+   * Marks a monitor as declared by a configuration file (KENER-97), or hands it back to the dashboard.
+   * Kept out of insert/update on purpose: the dashboard's save path must never be able to set it.
+   */
+  async setMonitorManaged(id: number, managedBy: string | null, configHash: string | null): Promise<number> {
+    return await this.table("monitors")
+      .where({ id })
+      .update({ managed_by: managedBy, config_hash: configHash, updated_at: this.knexUnscoped.fn.now() });
+  }
+
   async updateMonitorTrigger(data: {
     id: number;
     down_trigger: string | null;

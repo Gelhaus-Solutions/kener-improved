@@ -188,6 +188,10 @@ export interface MonitorRecord {
   include_degraded_in_downtime?: string;
   is_hidden: string;
   monitor_settings_json: string | null;
+  /** `config` when a configuration file declares this monitor (KENER-97); null when the dashboard owns it. */
+  managed_by?: string | null;
+  /** SHA-256 of the declaration that was last applied, set with `managed_by`. */
+  config_hash?: string | null;
   created_at?: DbTimestamp;
   updated_at?: DbTimestamp;
 }
@@ -285,6 +289,8 @@ export interface MonitorRecordTyped {
   created_at?: DbTimestamp;
   updated_at?: DbTimestamp;
   external_url?: string | null;
+  managed_by?: string | null;
+  config_hash?: string | null;
 }
 
 export interface MonitorRecordInsert {
@@ -700,6 +706,9 @@ export interface PageRecord {
   page_subheader: string | null;
   page_logo: string | null;
   page_settings_json: string | null;
+  /** `config` when a configuration file declares this page (KENER-97). */
+  managed_by?: string | null;
+  config_hash?: string | null;
   created_at: DbTimestamp;
   updated_at: DbTimestamp;
 }

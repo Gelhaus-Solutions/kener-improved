@@ -215,6 +215,7 @@ class DbImpl {
   getMonitorsByTag!: MonitorsRepository["getMonitorsByTag"];
   insertMonitor!: MonitorsRepository["insertMonitor"];
   updateMonitor!: MonitorsRepository["updateMonitor"];
+  setMonitorManaged!: MonitorsRepository["setMonitorManaged"];
   updateMonitorTrigger!: MonitorsRepository["updateMonitorTrigger"];
   setMonitorCategory!: MonitorsRepository["setMonitorCategory"];
   recategoriseMonitors!: MonitorsRepository["recategoriseMonitors"];
@@ -378,6 +379,7 @@ class DbImpl {
   getAllPages!: PagesRepository["getAllPages"];
   updatePage!: PagesRepository["updatePage"];
   deletePage!: PagesRepository["deletePage"];
+  setPageManaged!: PagesRepository["setPageManaged"];
 
   // ============ Page Monitors ============
   addMonitorToPage!: PagesRepository["addMonitorToPage"];
@@ -914,6 +916,7 @@ class DbImpl {
     this.getMonitorsByTag = this.monitors.getMonitorsByTag.bind(this.monitors);
     this.insertMonitor = this.monitors.insertMonitor.bind(this.monitors);
     this.updateMonitor = this.monitors.updateMonitor.bind(this.monitors);
+    this.setMonitorManaged = this.monitors.setMonitorManaged.bind(this.monitors);
     this.updateMonitorTrigger = this.monitors.updateMonitorTrigger.bind(this.monitors);
     this.setMonitorCategory = this.monitors.setMonitorCategory.bind(this.monitors);
     this.recategoriseMonitors = this.monitors.recategoriseMonitors.bind(this.monitors);
@@ -1082,6 +1085,7 @@ class DbImpl {
     this.getAllPages = this.pages.getAllPages.bind(this.pages);
     this.updatePage = this.pages.updatePage.bind(this.pages);
     this.deletePage = this.pages.deletePage.bind(this.pages);
+    this.setPageManaged = this.pages.setPageManaged.bind(this.pages);
     this.addMonitorToPage = this.pages.addMonitorToPage.bind(this.pages);
     this.removeMonitorFromPage = this.pages.removeMonitorFromPage.bind(this.pages);
     this.getPageMonitors = this.pages.getPageMonitors.bind(this.pages);
