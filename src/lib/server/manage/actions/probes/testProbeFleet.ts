@@ -1,6 +1,6 @@
-import { currentOrgIdOrDefault } from "$lib/server/db/orgContext.js";
+import db from "$lib/server/db/db.js";
 import { callFleet } from "$lib/server/probes/fleet/client.js";
-import { clearFleetConfigCache, loadFleetCredentials } from "$lib/server/probes/fleet/config.js";
+import { openFleetSecret } from "$lib/server/probes/fleet/config.js";
 import { FLEET_VERSION } from "$lib/server/probes/fleet/wire.js";
 import { newMessageId } from "$lib/server/probes/protocol.js";
 import { ActionError } from "../../types.js";
@@ -19,15 +19,17 @@ export default {
   action: "testProbeFleet",
   audit: { targetType: "probe_fleet" },
   handler: async () => {
-    clearFleetConfigCache();
-    const credentials = await loadFleetCredentials(currentOrgIdOrDefault());
-    if (!credentials) throw new ActionError(404, "No fleet Worker is saved");
+    // Read from the row, not the cache: a test is about what is saved now.
+    const config = await db.getProbeFleetConfig();
+    if (!config) throw new ActionError(404, "No fleet Worker is saved");
+    const secret = openFleetSecret(config.secret_encrypted);
+    if (!secret) return { ok: false as const, error: "The stored key cannot be read. Save the shared key again" };
 
     const started = Date.now();
     try {
       await callFleet({
-        url: credentials.url,
-        secret: credentials.secret,
+        url: config.url,
+        secret,
         request: { v: FLEET_VERSION, id: newMessageId("t"), regions: [] },
         timeoutMs: TEST_TIMEOUT_MS,
       });

@@ -1,6 +1,6 @@
 import db from "$lib/server/db/db.js";
 import { checkWebhookUrl } from "$lib/server/notification/webhook_delivery.js";
-import { clearFleetConfigCache, sealFleetSecret } from "$lib/server/probes/fleet/config.js";
+import { clearFleetConfigCache, openFleetSecret, sealFleetSecret } from "$lib/server/probes/fleet/config.js";
 import { ActionError } from "../../types.js";
 import type { ActionDefinition } from "../../types.js";
 
@@ -35,6 +35,10 @@ export default {
       throw new ActionError(400, "The Worker URL is not valid");
     }
     if (url.protocol !== "https:") throw new ActionError(400, "The Worker URL must use https");
+    // Refused rather than cut off: the Worker is only called at its origin.
+    if (url.pathname !== "/" || url.search || url.hash || url.username || url.password) {
+      throw new ActionError(400, "Enter the Worker URL without a path, query or credentials");
+    }
     const allowed = await checkWebhookUrl(url.toString());
     if (!allowed.allowed) throw new ActionError(400, allowed.reason ?? "The Worker URL is not allowed");
     const normalised = url.origin;
@@ -42,6 +46,9 @@ export default {
     const existing = await db.getProbeFleetConfig();
     const secret = typeof data.secret === "string" ? data.secret.trim() : "";
     if (!secret && !existing) throw new ActionError(400, "The shared key is required");
+    if (!secret && existing && !openFleetSecret(existing.secret_encrypted)) {
+      throw new ActionError(400, "The stored key cannot be read. Enter the shared key again");
+    }
     if (secret && secret.length < MIN_SECRET_LENGTH) {
       throw new ActionError(400, `The shared key must be at least ${MIN_SECRET_LENGTH} characters`);
     }

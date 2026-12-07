@@ -26,6 +26,11 @@ export function sealFleetSecret(secret: string): { secret_encrypted: string; sec
   return { secret_encrypted: seal(secret, FLEET_SECRET_PURPOSE), secret_hint: secretHint(secret) };
 }
 
+/** The stored key, or null when it no longer opens (a rotated `KENER_SECRET_KEY`). */
+export function openFleetSecret(secretEncrypted: string): string | null {
+  return open(secretEncrypted, FLEET_SECRET_PURPOSE);
+}
+
 /** Forget what was read, so a save or delete takes effect in this process at once. */
 export function clearFleetConfigCache(): void {
   cache.clear();
@@ -33,7 +38,7 @@ export function clearFleetConfigCache(): void {
 
 /**
  * The org's Worker, or null when none is configured or the key cannot be
- * opened (a rotated `KENER_SECRET_KEY`). Null makes every fleet region fall back
+ * opened. Null makes every fleet region fall back
  * to the local check, which is the safe reading of a fleet that cannot be called.
  */
 export async function loadFleetCredentials(orgId: number): Promise<FleetCredentials | null> {
@@ -44,7 +49,7 @@ export async function loadFleetCredentials(orgId: number): Promise<FleetCredenti
   try {
     const row = await runWithOrg(orgId, () => db.getProbeFleetConfig());
     if (row) {
-      const secret = open(row.secret_encrypted, FLEET_SECRET_PURPOSE);
+      const secret = openFleetSecret(row.secret_encrypted);
       if (secret) value = { url: row.url, secret };
       else console.error(`The fleet key for org ${orgId} cannot be opened, so fleet regions are skipped`);
     }
