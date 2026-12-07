@@ -20,6 +20,18 @@
   import RegionMap from "$lib/components/regions/RegionMap.svelte";
   import { statusFromSample, type RegionMapEntry } from "$lib/regions/mapModel";
   import { fleetLive } from "$lib/client/fleetLive.svelte.js";
+  import FleetCard from "$lib/components/probes/FleetCard.svelte";
+  import FleetRegionDialog from "$lib/components/probes/FleetRegionDialog.svelte";
+  import CheckIcon from "@lucide/svelte/icons/check";
+  import XIcon from "@lucide/svelte/icons/x";
+  import {
+    checkedLocally,
+    fleetAgentState,
+    fleetOnly,
+    isFleetAgent,
+    locationName,
+    sharedRegionNote
+  } from "$lib/probes/fleetView";
 
   // B1c. Remote probe agents: small daemons elsewhere in the world that run a
   // check Kener asks them to run and report the result back.
@@ -44,6 +56,9 @@
     region_id: number;
     /** B1g. This agent's say among the others in its region. */
     weight: number;
+    /** KENER-112. FLEET is a location of the Cloudflare Worker, with no socket and no token. */
+    transport?: string;
+    fleet_hint?: string | null;
     status: string;
     connection_state: string;
     live: boolean | null;
@@ -96,6 +111,15 @@
   let regionRules = $state<RegionRule[]>([]);
   let regionOverrides = $state<RegionOverride[]>([]);
   let monitors = $state<PickableMonitor[]>([]);
+
+  /** KENER-112. The Worker fleet regions run from. */
+  let fleet = $state<{
+    configured: boolean;
+    url: string | null;
+    secret_hint: string | null;
+    location_hints: string[];
+  } | null>(null);
+  let fleetRegionDialog = $state<FleetRegionDialog>();
 
   // ---- B1d. The merge cascade ------------------------------------------
   interface MergeRegion {
@@ -322,7 +346,13 @@
    * to store an exception, or the next reconcile puts it straight back.
    */
   function sourceLabel(assignment: Assignment): string {
-    return assignment.source === "RULE" ? "by rule" : "added";
+    const source = assignment.source === "RULE" ? "from the rule" : "assigned";
+    const type = monitorType(assignment.monitor_tag);
+    return type ? `${type}, ${source}` : source;
+  }
+
+  function monitorType(tag: string): string | undefined {
+    return monitors.find((monitor) => monitor.tag === tag)?.monitor_type;
   }
 
   /** Monitors an exception is keeping off a region that would otherwise check them. */
@@ -349,12 +379,14 @@
       body: JSON.stringify({ action, data })
     });
     const result = await res.json();
-    if (!res.ok || result.error) throw new Error(result.error || `${action} failed`);
+    // A 200 saying `ok: false` is an answer (`testProbeFleet`), not a failed action.
+    if (!res.ok || (result.error && result.ok !== false)) throw new Error(result.error || `${action} failed`);
     return result;
   }
 
-  async function load() {
-    loading = true;
+  /** `quiet` keeps the screen mounted, for the fleet card which holds a test result. */
+  async function load(quiet = false) {
+    if (!quiet) loading = true;
     try {
       const result = await call("getProbeFleet", {});
       wsEnabled = result.ws_enabled;
@@ -367,6 +399,7 @@
       regionRules = result.region_rules ?? [];
       regionOverrides = result.region_overrides ?? [];
       monitors = result.monitors ?? [];
+      fleet = result.fleet ?? null;
       mergePolicies = result.merge_policies ?? [];
       sourceModes = result.source_modes ?? [];
       localRegionId = result.local_region_id ?? -1;
@@ -822,12 +855,15 @@
         <Card.Content class="p-4 text-sm">
           <span class="font-medium">No probe listener is running.</span>
           <span class="text-muted-foreground">
-            Agents can be configured here, but none can connect until
-            <code class="font-mono text-xs">KENER_PROBE_WS_PORT</code> is set on the process that runs the schedulers. Until
-            then every monitor below is checked locally.
+            Daemon agents cannot connect until <code class="font-mono text-xs">KENER_PROBE_WS_PORT</code> is set. Fleet regions
+            do not need it.
           </span>
         </Card.Content>
       </Card.Root>
+    {/if}
+
+    {#if fleet}
+      <FleetCard {fleet} {agents} {call} onChanged={() => load(true)} onAddRegion={() => fleetRegionDialog?.show()} />
     {/if}
 
     <!--
@@ -857,10 +893,7 @@
 
     {#if agents.length === 0}
       <Card.Root>
-        <Card.Content class="text-muted-foreground p-8 text-center text-sm">
-          No probe agents yet. Create one to get a token, then run the probe daemon somewhere else with that token and
-          this server&rsquo;s address.
-        </Card.Content>
+        <Card.Content class="text-muted-foreground p-8 text-center text-sm">No probe agents yet.</Card.Content>
       </Card.Root>
     {/if}
 
@@ -1165,6 +1198,7 @@
       {@const regionAgents = agentsFor(region.id)}
       {@const covered = assignmentsFor(region.id)}
       {@const excluded = excludedFor(region.id)}
+      {@const sharedNote = sharedRegionNote(regionAgents)}
       <Card.Root>
         <Card.Header>
           <Card.Title class="flex flex-wrap items-center gap-2">
@@ -1191,6 +1225,8 @@
             {#if regionAgents.length === 0}
               Nothing is serving this region, so none of these monitors is being checked from it right now. The list is
               kept: create an agent here and it picks them straight back up.
+            {:else if sharedNote}
+              {sharedNote}
             {:else if regionAgents.length > 1}
               {region.note} These {regionAgents.length} agents all answer for one vantage point: each runs every check, and
               their answers are reduced to the single verdict this region reports. Give one a higher weight to let it settle
@@ -1211,8 +1247,25 @@
                       {agent.weight === 0 ? "no vote" : `weight ${agent.weight}`}
                     </Badge>
                   {/if}
+                  {#if isFleetAgent(agent)}
+                    <Badge variant="secondary">Fleet</Badge>
+                  {/if}
                   {#if agent.status !== "ACTIVE"}
                     <Badge variant="outline">Disabled</Badge>
+                  {:else if isFleetAgent(agent)}
+                    {@const fleetState = fleetAgentState(agent, !!fleet?.configured)}
+                    {#if fleetState === "answering"}
+                      <Badge variant="outline" class="border-green-600/45 text-green-700 dark:text-green-400">
+                        <CheckIcon />
+                        Answering
+                      </Badge>
+                    {:else if fleetState === "not_answering"}
+                      <Badge variant="destructive"><XIcon />Not answering</Badge>
+                    {:else if fleetState === "no_worker"}
+                      <Badge variant="outline" class="border-amber-500/55 text-amber-600">No Worker</Badge>
+                    {:else}
+                      <Badge variant="outline">Not called yet</Badge>
+                    {/if}
                   {:else if agent.live === true}
                     <Badge variant="secondary">Connected</Badge>
                   {:else}
@@ -1220,8 +1273,14 @@
                   {/if}
                 </p>
                 <p class="text-muted-foreground flex flex-wrap gap-x-3 text-xs">
-                  <span>token &hellip;{agent.token_hint ?? "????"}</span>
-                  <span>last seen {lastSeenText(agent.last_seen_at)}</span>
+                  {#if isFleetAgent(agent)}
+                    <span><span class="font-mono">{agent.fleet_hint}</span> {locationName(agent.fleet_hint ?? "")}</span
+                    >
+                    <span>last answered {lastSeenText(agent.last_seen_at)}</span>
+                  {:else}
+                    <span>token &hellip;{agent.token_hint ?? "????"}</span>
+                    <span>last seen {lastSeenText(agent.last_seen_at)}</span>
+                  {/if}
                   {#if agent.agent_version}<span>v{agent.agent_version}</span>{/if}
                   {#if agent.capabilities}<span>runs {agent.capabilities.join(", ")}</span>{/if}
                 </p>
@@ -1230,19 +1289,36 @@
                 <Button variant="outline" size="sm" disabled={busy} onclick={() => toggleStatus(agent)}>
                   {agent.status === "ACTIVE" ? "Disable" : "Enable"}
                 </Button>
+                {#if !isFleetAgent(agent)}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    onclick={() => rotateToken(agent)}
+                    title={`New token for ${agent.name}`}
+                    aria-label={`New token for ${agent.name}`}
+                  >
+                    <KeyRoundIcon class="size-4" />
+                  </Button>
+                {/if}
                 <Button
                   variant="outline"
                   size="sm"
                   disabled={busy}
-                  onclick={() => rotateToken(agent)}
-                  title="New token"
+                  onclick={() => openEdit(agent)}
+                  title={`Edit ${agent.name}`}
+                  aria-label={`Edit ${agent.name}`}
                 >
-                  <KeyRoundIcon class="size-4" />
-                </Button>
-                <Button variant="outline" size="sm" disabled={busy} onclick={() => openEdit(agent)}>
                   <PencilIcon class="size-4" />
                 </Button>
-                <Button variant="outline" size="sm" disabled={busy} onclick={() => (confirmingDelete = agent)}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onclick={() => (confirmingDelete = agent)}
+                  title={`Remove ${agent.name}`}
+                  aria-label={`Remove ${agent.name}`}
+                >
                   <TrashIcon class="size-4" />
                 </Button>
               </div>
@@ -1284,6 +1360,9 @@
               <div class="flex min-w-0 items-center gap-2 truncate text-sm">
                 <span class="font-medium">{assignment.monitor_tag}</span>
                 <span class="text-muted-foreground text-xs">{sourceLabel(assignment)}</span>
+                {#if checkedLocally(regionAgents, monitorType(assignment.monitor_tag))}
+                  <Badge variant="outline" class="border-amber-500/55 text-amber-600">checked locally</Badge>
+                {/if}
                 <!-- `assignment.mode` deliberately not shown. It is B1c's
                      REMOTE_PREFERRED column, which B1d stopped reading: how a
                      source takes part is now the resolved VOTE / DISPLAY_ONLY /
@@ -1436,6 +1515,17 @@
   </Dialog.Content>
 </Dialog.Root>
 
+{#if fleet}
+  <FleetRegionDialog
+    bind:this={fleetRegionDialog}
+    hints={fleet.location_hints}
+    addedHints={agents.filter(isFleetAgent).map((agent) => agent.fleet_hint ?? "")}
+    regions={selectableRegions.map((region) => ({ id: region.id, label: regionLabel(region.id) }))}
+    {call}
+    onCreated={() => load(true)}
+  />
+{/if}
+
 <Dialog.Root open={editing !== null} onOpenChange={(open) => (editing = open ? editing : null)}>
   <Dialog.Content>
     <Dialog.Header>
@@ -1520,8 +1610,12 @@
     <Dialog.Header>
       <Dialog.Title>Check a monitor from {assigning?.name}</Dialog.Title>
       <Dialog.Description>
-        Only {eligibleTypes.join(", ")} monitors can run on a probe. The rest need something only this server has: Redis,
-        the database, or a connection Kener holds.
+        {#if assigning && fleetOnly(agentsFor(assigning.id))}
+          The fleet runs API monitors only. Others are checked locally.
+        {:else}
+          Only {eligibleTypes.join(", ")} monitors can run on a probe. The rest need something only this server has: Redis,
+          the database, or a connection Kener holds.
+        {/if}
       </Dialog.Description>
     </Dialog.Header>
     <div class="flex flex-col gap-2">
@@ -1552,9 +1646,13 @@
     <Dialog.Header>
       <Dialog.Title>Remove {confirmingDelete?.name}?</Dialog.Title>
       <Dialog.Description>
-        Its token stops working and the monitors its region covers are checked locally from the next tick, so nothing
-        stops being monitored. The region keeps its coverage: create an agent there again and it picks the same monitors
-        back up.
+        {#if confirmingDelete && isFleetAgent(confirmingDelete)}
+          Its monitors are no longer checked from this location. The region keeps its coverage and its other agents.
+        {:else}
+          Its token stops working and the monitors its region covers are checked locally from the next tick, so nothing
+          stops being monitored. The region keeps its coverage: create an agent there again and it picks the same
+          monitors back up.
+        {/if}
       </Dialog.Description>
     </Dialog.Header>
     <Dialog.Footer>
