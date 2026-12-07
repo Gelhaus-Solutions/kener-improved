@@ -320,7 +320,7 @@ scrape_configs:
 | Metric                                                                                        | Alert when                                                |
 | :-------------------------------------------------------------------------------------------- | :-------------------------------------------------------- |
 | `kener_monitor_last_sample_age_seconds{org_id, monitor_tag}`                                  | above a few check intervals: the monitor stopped checking |
-| `kener_probe_agent_last_seen_age_seconds{org_id, agent, region_id, status}`                   | above 300 for an active agent                             |
+| `kener_probe_agent_last_seen_age_seconds{org_id, agent, region_id, transport, status}`        | above 300 for an active agent with `transport="WS"`       |
 | `kener_queue_jobs{queue, state}` and `kener_queue_oldest_waiting_age_seconds{queue}`          | waiting jobs keep growing or grow old                     |
 | `kener_rollup_watermark_lag_seconds{org_id, grain, region_id}` and `kener_rollup_dirty_hours` | the lag keeps growing                                     |
 | `kener_event_deliveries{org_id, consumer, status}`                                            | `DEAD` or `FAILED` grows                                  |

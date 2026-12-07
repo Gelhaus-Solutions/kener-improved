@@ -19,8 +19,8 @@ function sources(overrides: Partial<MetricsSources> = {}): MetricsSources {
       { org_id: 1, monitor_tag: "new", last_sample_at: null },
     ],
     probeAgents: async () => [
-      { org_id: 1, name: "fra-1", region_id: 2, status: "ACTIVE", last_seen_at: NOW - 400 },
-      { org_id: 1, name: "never", region_id: 3, status: "ACTIVE", last_seen_at: null },
+      { org_id: 1, name: "fra-1", region_id: 2, transport: "WS", status: "ACTIVE", last_seen_at: NOW - 400 },
+      { org_id: 1, name: "never", region_id: 3, transport: "FLEET", status: "ACTIVE", last_seen_at: null },
     ],
     deliveries: async () => [{ org_id: 1, consumer: "webhooks", status: "DEAD", count: 4 }],
     rollups: async () => ({
@@ -89,6 +89,9 @@ describe("collectMetrics", () => {
     expect(text).not.toContain('monitor_tag="new"');
     expect(lineOf(text, "kener_monitors_without_samples ")).toBe("kener_monitors_without_samples 1");
     expect(lineOf(text, 'kener_probe_agent_last_seen_age_seconds{org_id="1",agent="fra-1"')).toMatch(/ 400$/);
+    expect(lineOf(text, 'kener_probe_agent_last_seen_age_seconds{org_id="1",agent="fra-1"')).toContain(
+      'transport="WS"',
+    );
     expect(text).not.toContain('agent="never"');
     expect(lineOf(text, 'kener_queue_oldest_waiting_age_seconds{queue="monitorExecuteQueue"}')).toMatch(/ 90$/);
     expect(text).not.toContain('kener_queue_oldest_waiting_age_seconds{queue="emailQueue"}');

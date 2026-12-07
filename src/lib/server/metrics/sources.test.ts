@@ -76,7 +76,7 @@ describe("defaultMetricsSources", () => {
 
   it("reads the probe agents", async () => {
     expect(await sources.probeAgents()).toEqual([
-      { org_id: 1, name: "fra-1", region_id: 0, status: "ACTIVE", last_seen_at: 1_799_999_000 },
+      { org_id: 1, name: "fra-1", region_id: 0, transport: "WS", status: "ACTIVE", last_seen_at: 1_799_999_000 },
     ]);
   });
 

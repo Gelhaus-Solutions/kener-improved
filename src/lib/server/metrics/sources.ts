@@ -67,6 +67,7 @@ export const defaultMetricsSources: MetricsSources = {
         org_id: agent.org_id,
         name: agent.name,
         region_id: agent.region_id,
+        transport: agent.transport ?? "WS",
         status: agent.status,
         last_seen_at: agent.last_seen_at,
       })),

@@ -8,7 +8,14 @@ export interface MetricsSources {
   queues(): Promise<Array<{ queue: string; counts: Record<string, number>; oldestWaitingAt: number | null }>>;
   monitors(): Promise<Array<{ org_id: number; monitor_tag: string; last_sample_at: number | null }>>;
   probeAgents(): Promise<
-    Array<{ org_id: number; name: string; region_id: number; status: string; last_seen_at: number | null }>
+    Array<{
+      org_id: number;
+      name: string;
+      region_id: number;
+      transport: string;
+      status: string;
+      last_seen_at: number | null;
+    }>
   >;
   deliveries(): Promise<Array<{ org_id: number; consumer: string; status: string; count: number }>>;
   rollups(): Promise<{
@@ -122,10 +129,12 @@ export async function collectMetrics(sources: MetricsSources): Promise<Metric[]>
     metrics.push(
       gauge(
         "kener_probe_agent_last_seen_age_seconds",
-        "Seconds since each remote probe agent last reported; absent for one never seen.",
-        probeAgents.flatMap(({ org_id, name, region_id, status, last_seen_at }) => {
+        "Seconds since each remote probe agent last reported; absent for one never seen. A FLEET one reports only when it is given a check.",
+        probeAgents.flatMap(({ org_id, name, region_id, transport, status, last_seen_at }) => {
           const seconds = age(now, last_seen_at);
-          return seconds === null ? [] : [{ labels: { org_id, agent: name, region_id, status }, value: seconds }];
+          return seconds === null
+            ? []
+            : [{ labels: { org_id, agent: name, region_id, transport, status }, value: seconds }];
         }),
       ),
     );
