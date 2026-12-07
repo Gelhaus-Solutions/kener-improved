@@ -151,7 +151,7 @@ export async function planProbeExecution(monitor: MonitorRecordTyped): Promise<P
     (monitor.type_data as { allowPlaintextSecrets?: boolean } | null | undefined)?.allowPlaintextSecrets === true;
   if (carriesSecret && !plaintextSecretsAllowed) {
     console.warn(
-      `Monitor ${monitor.tag} carries a secret and is not dispatched to a probe: the probe channel is plaintext. ` +
+      `Monitor ${monitor.tag} carries a secret and is not dispatched to a probe or the fleet. ` +
         `Tick "Allow secrets over plaintext" on the monitor to send it anyway.`,
     );
   }
@@ -178,7 +178,9 @@ export async function planProbeExecution(monitor: MonitorRecordTyped): Promise<P
     // over a plain `ws://` socket, because Kener opens no TLS listener. Unless
     // the monitor says it accepts that, it is not dispatched at all and the
     // server checks it locally - the same fallback every other unhappy probe
-    // path takes, so nothing stops being monitored.
+    // path takes, so nothing stops being monitored. The same opt-in covers a
+    // fleet region: that call is HTTPS, but the credential still leaves for a
+    // machine that is not this one.
     if (!plaintextSecretsAllowed && carriesSecret) continue;
 
     // An agent configured at region 0 is B1c's "replaces the local check". Under
