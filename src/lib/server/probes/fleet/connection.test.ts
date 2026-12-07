@@ -12,6 +12,7 @@ const fake = {
       (options: { url: string; secret: string; request: FleetRequest; timeoutMs: number }) => Promise<FleetResponse>
     >(),
   push: vi.fn<(tag: string, ts: number, result: unknown, regionId: number) => Promise<void>>(),
+  emitProbeEvent: vi.fn<(agent: { id: number }, type: string, payload?: Record<string, unknown>) => Promise<void>>(),
 };
 
 vi.mock("../../db/db.js", () => ({
@@ -22,6 +23,10 @@ vi.mock("../../db/db.js", () => ({
   },
 }));
 vi.mock("../../controllers/siteDataController.js", () => ({ GetSiteDataByKey: vi.fn() }));
+vi.mock("../session.js", () => ({
+  emitProbeEvent: (agent: { id: number }, type: string, payload?: Record<string, unknown>) =>
+    fake.emitProbeEvent(agent, type, payload),
+}));
 vi.mock("./config.js", () => ({ loadFleetCredentials: (orgId: number) => fake.loadFleetCredentials(orgId) }));
 vi.mock("./client.js", () => ({
   callFleet: (options: Parameters<typeof fake.callFleet>[0]) => fake.callFleet(options),
@@ -32,8 +37,14 @@ vi.mock("../../queues/monitorResponseQueue.js", () => ({
   },
 }));
 
-const { fleetConnectionFor, resetFleetConnections, dropFleetConnection, BATCH_WINDOW_MS } =
-  await import("./connection.js");
+const {
+  fleetConnectionFor,
+  resetFleetConnections,
+  dropFleetConnection,
+  forgetFleetAgent,
+  BATCH_WINDOW_MS,
+  OFFLINE_EVENT_AFTER_MS,
+} = await import("./connection.js");
 const { runOnProbe, dispatchSample } = await import("../dispatch.js");
 const { MAX_CHECKS_PER_REQUEST } = await import("./wire.js");
 
@@ -64,7 +75,7 @@ function monitor(tag = "api"): MonitorRecordTyped {
     tag,
     monitor_type: "API",
     type_data: { url: "https://example.com", timeout: 1000 },
-  } as MonitorRecordTyped;
+  } as unknown as MonitorRecordTyped;
 }
 
 function up(id: string, tag = "api", ts = 100): FleetOutcome {
@@ -324,5 +335,50 @@ describe("a fleet connection run through the ordinary dispatch", () => {
 
     expect(await answer).toBeNull();
     expect(fake.callFleet).not.toHaveBeenCalled();
+  });
+});
+
+describe("the events a fleet region raises", () => {
+  /** One check, answered or not, then `after` ms pass. */
+  async function call(ok: boolean, after = 0) {
+    if (ok) answerWith((check) => up(check.id, check.monitor_tag, check.ts));
+    else fake.callFleet.mockRejectedValue(new Error("unreachable"));
+    const connection = await connect();
+    const answer = runOnProbe(connection, monitor(), 100);
+    await vi.advanceTimersByTimeAsync(BATCH_WINDOW_MS);
+    await answer;
+    await vi.advanceTimersByTimeAsync(after);
+  }
+
+  const raised = () => fake.emitProbeEvent.mock.calls.map(([, type]) => type);
+
+  it("raises nothing for one failed call or for ordinary answers", async () => {
+    await call(true);
+    await call(false);
+    await call(true, OFFLINE_EVENT_AFTER_MS);
+    await call(true);
+    expect(raised()).toEqual([]);
+  });
+
+  it("raises probe.offline once when calls keep failing, and probe.connected on recovery", async () => {
+    await call(false, OFFLINE_EVENT_AFTER_MS);
+    await call(false, OFFLINE_EVENT_AFTER_MS);
+    await call(false);
+    expect(raised()).toEqual(["probe.offline"]);
+    expect(fake.emitProbeEvent.mock.calls[0][2]).toEqual({ silent_for_seconds: expect.any(Number) });
+
+    await call(true);
+    await call(true);
+    expect(raised()).toEqual(["probe.offline", "probe.connected"]);
+  });
+
+  it("writes the row again after an agent is forgotten, though its state did not change", async () => {
+    await call(true);
+    await call(true);
+    expect(fake.setProbeAgentConnection).toHaveBeenCalledTimes(1);
+
+    forgetFleetAgent(1);
+    await call(true);
+    expect(fake.setProbeAgentConnection).toHaveBeenCalledTimes(2);
   });
 });

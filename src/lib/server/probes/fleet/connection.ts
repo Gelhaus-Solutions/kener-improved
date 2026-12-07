@@ -50,6 +50,12 @@ const MAX_CHUNK_BYTES = Math.floor(MAX_REQUEST_BYTES * 0.9);
 /** `last_seen_at` is written at most this often while the state does not change. */
 const SEEN_WRITE_INTERVAL_MS = 60_000;
 
+/**
+ * Calls must have failed for this long, with none answered between, before
+ * `probe.offline` is raised. The same silence a probe socket is given.
+ */
+export const OFFLINE_EVENT_AFTER_MS = 90_000;
+
 interface Queued {
   hint: LocationHint;
   check: FleetCheck;
@@ -64,7 +70,10 @@ interface Cached {
 const connections = new Map<number, Cached>();
 const queues = new Map<number, Queued[]>();
 const timers = new Map<number, NodeJS.Timeout>();
-const health = new Map<number, { state: string; wroteAt: number }>();
+const health = new Map<
+  number,
+  { state: string; wroteAt: number; failingSince: number | null; offlineRaised: boolean }
+>();
 
 /** Forgets every cached connection and queued check. Tests and shutdown. */
 export function resetFleetConnections(): void {
@@ -78,6 +87,12 @@ export function resetFleetConnections(): void {
 /** Drops one agent's connection, so a changed or deleted row takes effect at once. */
 export function dropFleetConnection(agentId: number): void {
   connections.delete(agentId);
+}
+
+/** Drops the connection and what was last recorded about it, so the next call writes the row again. */
+export function forgetFleetAgent(agentId: number): void {
+  connections.delete(agentId);
+  health.delete(agentId);
 }
 
 /**
@@ -305,21 +320,49 @@ async function settle(entry: Queued, outcome: FleetOutcome): Promise<void> {
 }
 
 /**
- * Records whether the Worker answered, for the screen.
+ * Records whether the Worker answered: on the row for the screen, and as the
+ * `probe.offline` / `probe.connected` events a socket agent raises.
  *
  * A change of state is written at once; an unchanged one at most once a minute,
- * so a fleet checked every minute does not add a row update per check.
+ * so a fleet checked every minute does not add a row update per check. The event
+ * waits longer than the row, so one failed call pages nobody.
  */
 function noteHealth(agents: Iterable<ProbeAgentRecord>, ok: boolean): void {
   const state = ok ? "CONNECTED" : "OFFLINE";
   const now = Date.now();
   for (const agent of agents) {
     const last = health.get(agent.id);
-    if (last && last.state === state && now - last.wroteAt < SEEN_WRITE_INTERVAL_MS) continue;
-    health.set(agent.id, { state, wroteAt: now });
+    const failingSince = ok ? null : (last?.failingSince ?? now);
+    let offlineRaised = last?.offlineRaised ?? false;
+    if (ok && offlineRaised) {
+      offlineRaised = false;
+      void raise(agent, "probe.connected");
+    } else if (failingSince !== null && !offlineRaised && now - failingSince >= OFFLINE_EVENT_AFTER_MS) {
+      offlineRaised = true;
+      void raise(agent, "probe.offline", { silent_for_seconds: Math.floor((now - failingSince) / 1000) });
+    }
+
+    const write = !last || last.state !== state || now - last.wroteAt >= SEEN_WRITE_INTERVAL_MS;
+    health.set(agent.id, { state, wroteAt: write ? now : last.wroteAt, failingSince, offlineRaised });
+    if (!write) continue;
+
     const patch = ok ? { connection_state: state, last_seen_at: Math.floor(now / 1000) } : { connection_state: state };
     void runWithOrg(agent.org_id, () => db.setProbeAgentConnection(agent.id, patch)).catch((error) => {
       console.error(`Could not record fleet agent ${agent.id} state:`, error);
     });
+  }
+}
+
+async function raise(
+  agent: ProbeAgentRecord,
+  type: "probe.connected" | "probe.offline",
+  payload: Record<string, unknown> = {},
+): Promise<void> {
+  try {
+    // Loaded on use, for the same reason as the response queue.
+    const { emitProbeEvent } = await import("../session.js");
+    await emitProbeEvent(agent, type, payload);
+  } catch (error) {
+    console.error(`Could not raise ${type} for fleet agent ${agent.id}:`, error);
   }
 }
