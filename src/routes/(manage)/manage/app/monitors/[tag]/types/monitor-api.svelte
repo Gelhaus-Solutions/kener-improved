@@ -257,7 +257,8 @@
         </p>
       {/if}
       <p class="text-muted-foreground text-xs">
-        Also governs whether this monitor may be handed to a remote probe: the probe channel is unencrypted.
+        Also governs whether this monitor may be handed to a remote probe or the Cloudflare fleet. The probe channel is
+        unencrypted; the fleet is called over HTTPS.
       </p>
     </div>
   {/if}
