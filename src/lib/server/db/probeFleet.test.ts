@@ -47,8 +47,8 @@ describe("20261206140000_add_probe_fleet", () => {
   });
 
   it("can run twice and be undone", async () => {
-    await migrations[MIGRATION].up(knex);
-    await migrations[MIGRATION].down(knex);
+    await migrations[MIGRATION].up!(knex);
+    await migrations[MIGRATION].down!(knex);
     expect(await knex.schema.hasTable("probe_fleet_config")).toBe(false);
     expect(await knex.schema.hasColumn("probe_agents", "transport")).toBe(false);
     expect(await knex.schema.hasColumn("probe_agents", "fleet_hint")).toBe(false);
