@@ -15,6 +15,7 @@ import type { IncidentForMonitorListWithComments, MaintenanceEventsMonitorList }
 import { GetPublishedPostmortemsFor } from "./incidents/postmortem.js";
 import type { Postmortem } from "./types/postmortem.js";
 import { publicBaseUrl } from "./http/publicUrl.js";
+import { PageClosedToReader, ReadableTagsOrAll, ReaderMayReadMonitorTag } from "./access/readerAccess.js";
 
 export type RssFeedItemType = "incident" | "maintenance" | "postmortem";
 
@@ -160,6 +161,7 @@ export async function renderRssFeedResponse(args: RenderRssFeedArgs): Promise<Re
     if (!monitor || monitor.is_hidden === "YES" || monitor.status !== "ACTIVE") {
       return new Response("Not found", { status: 404 });
     }
+    if (!(await ReaderMayReadMonitorTag(monitor.tag))) return new Response("Unauthorized", { status: 401 });
     // The physical tag, not the URL's slug: everything below keys monitoring
     // data and incidents by tag.
     monitorTags = [monitor.tag];
@@ -173,9 +175,12 @@ export async function renderRssFeedResponse(args: RenderRssFeedArgs): Promise<Re
       if (!page) {
         return new Response("Not found", { status: 404 });
       }
+      if (await PageClosedToReader(pagePath)) return new Response("Unauthorized", { status: 401 });
       const pageMonitors = await db.getActivePageMonitors(page.id);
       monitorTags = pageMonitors.map((m) => m.monitor_tag);
     }
+    // KENER-63: without a page this is every monitor, less those only on pages closed to the reader.
+    monitorTags = await ReadableTagsOrAll(monitorTags);
   }
 
   const nowTs = nowSeconds();

@@ -13,6 +13,7 @@ import GC from "$lib/global-constants.js";
 import { GetAllSiteData } from "$lib/server/controllers/siteDataController.js";
 import { parseDbTimestamp } from "$lib/server/tool.js";
 import { publicBaseUrl } from "./http/publicUrl.js";
+import { PageClosedToReader, ReadableTagsOrAll } from "./access/readerAccess.js";
 
 export interface CalendarEvent {
   uid: string;
@@ -153,8 +154,11 @@ export async function RenderMaintenanceCalendar(args: RenderMaintenanceCalendarA
   if (pagePath !== null) {
     const page = await db.getPageByPath(pagePath);
     if (!page) return new Response("Not found", { status: 404 });
+    if (await PageClosedToReader(pagePath)) return new Response("Unauthorized", { status: 401 });
     monitorTags = (await db.getActivePageMonitors(page.id)).map((m) => m.monitor_tag);
   }
+  // KENER-63: without a page this is every monitor, less those only on pages closed to the reader.
+  monitorTags = await ReadableTagsOrAll(monitorTags);
 
   const now = Math.floor(Date.now() / 1000);
   const rows = await db.getMaintenanceCalendarEvents(

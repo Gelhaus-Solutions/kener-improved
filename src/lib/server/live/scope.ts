@@ -1,5 +1,6 @@
 import { GetPageByPathWithMonitors } from "../controllers/pagesController.js";
 import { ResolveVisiblePublicMonitor } from "../controllers/publicMonitorResolver.js";
+import { PageClosedToReader } from "../access/readerAccess.js";
 
 /**
  * G5/B13: what one public live stream is allowed to hear.
@@ -67,6 +68,8 @@ export async function resolveLiveScope(params: URLSearchParams): Promise<LiveSco
   // Which page the viewer has open, so a stream carries that page's monitors and
   // nothing else. Absent means the home page, whose `page_path` is "".
   const pagePath = params.get("page") ?? "";
+  // KENER-63: a page closed to the reader streams nothing, like an unknown one.
+  if (await PageClosedToReader(pagePath)) return { allowedTags: new Set(), pageId: null };
   const pageData = await GetPageByPathWithMonitors(pagePath);
 
   return {

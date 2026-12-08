@@ -6,6 +6,7 @@ import {
   GetAffectedMonitorsByIncidentId,
 } from "$lib/server/controllers/dashboardController.js";
 import { GetPublishedPostmortem } from "$lib/server/incidents/postmortem.js";
+import { ReadableTags } from "$lib/server/access/readerAccess";
 
 export const load: PageServerLoad = async ({ params, parent }) => {
   const { incident_id } = params;
@@ -20,7 +21,11 @@ export const load: PageServerLoad = async ({ params, parent }) => {
     throw error(404, { message: "Incident not found" });
   }
   const { canSeeHiddenMonitors } = await parent();
-  const affectedMonitors = await GetAffectedMonitorsByIncidentId(incidentIdNum, canSeeHiddenMonitors);
+  // KENER-63: a monitor only on pages closed to the reader is not listed, and an
+  // incident with nothing else left is as absent as one on hidden monitors.
+  const allAffected = await GetAffectedMonitorsByIncidentId(incidentIdNum, canSeeHiddenMonitors);
+  const readable = new Set(await ReadableTags(allAffected.map((m) => m.monitor_tag)));
+  const affectedMonitors = allAffected.filter((m) => readable.has(m.monitor_tag));
   if (incident.is_global !== "YES" && affectedMonitors.length === 0) {
     throw error(404, { message: "Incident not found" });
   }

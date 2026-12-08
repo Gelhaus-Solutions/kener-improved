@@ -4,6 +4,7 @@ import type { MonitorRecord } from "../types/db.js";
 const fake = {
   GetPageByPathWithMonitors: vi.fn<(path: string) => Promise<unknown>>(),
   ResolveVisiblePublicMonitor: vi.fn<(name: string) => Promise<MonitorRecord | undefined>>(),
+  PageClosedToReader: vi.fn<(path: string) => Promise<boolean>>(async () => false),
 };
 
 vi.mock("../controllers/pagesController.js", () => ({
@@ -12,6 +13,10 @@ vi.mock("../controllers/pagesController.js", () => ({
 
 vi.mock("../controllers/publicMonitorResolver.js", () => ({
   ResolveVisiblePublicMonitor: (name: string) => fake.ResolveVisiblePublicMonitor(name),
+}));
+
+vi.mock("../access/readerAccess.js", () => ({
+  PageClosedToReader: (path: string) => fake.PageClosedToReader(path),
 }));
 
 const { resolveLiveScope } = await import("./scope.js");
@@ -128,6 +133,17 @@ describe("resolveLiveScope, monitor scope", () => {
     const scope = await resolveLiveScope(new URLSearchParams("monitor="));
 
     expect(scope.allowedTags.size).toBe(0);
+    expect(fake.GetPageByPathWithMonitors).not.toHaveBeenCalled();
+  });
+});
+
+describe("a private page closed to the reader (KENER-63)", () => {
+  it("streams nothing and does not look the page up", async () => {
+    fake.PageClosedToReader.mockResolvedValueOnce(true);
+    const scope = await resolveLiveScope(new URLSearchParams("page=secret"));
+    expect(scope.allowedTags.size).toBe(0);
+    expect(scope.pageId).toBeNull();
+    expect(fake.PageClosedToReader).toHaveBeenCalledWith("secret");
     expect(fake.GetPageByPathWithMonitors).not.toHaveBeenCalled();
   });
 });

@@ -3,6 +3,7 @@ import type { PageRecord, PageRecordInsert, PageMonitorRecord, PageMonitorRecord
 import type { PageNavItem } from "./dashboardController.js";
 import type { PageOrderingSettings } from "../../types/site.js";
 import { GetSiteDataByKey } from "./siteDataController.js";
+import { CurrentReaderAccess } from "../access/readerAccess.js";
 
 // ============ Page CRUD Operations ============
 
@@ -74,8 +75,11 @@ export async function GetSwitcherPages(): Promise<PageNavItem[]> {
     GetSiteDataByKey("pageOrderingSettings") as Promise<PageOrderingSettings | null>,
   ]);
 
+  // KENER-63: a private page the reader may not open is not listed either.
+  const { closedPageIds } = await CurrentReaderAccess();
   // A page opts *out*, so every page that predates the flag keeps appearing.
   const listed = allPages.filter((page) => {
+    if (closedPageIds.has(page.id)) return false;
     if (!page.page_settings_json) return true;
     try {
       const parsed =
@@ -128,7 +132,22 @@ export async function GetSwitcherPages(): Promise<PageNavItem[]> {
 /**
  * Update page by ID
  */
+/**
+ * KENER-63. Columns `UpdatePage` never writes: who may open a page is set by
+ * `SetPageAccess` alone, which hashes the password and ends old grants. The
+ * page editor sends whole rows back, so these are dropped rather than refused.
+ */
+const ACCESS_KEYS = [
+  "visibility",
+  "access_password_hash",
+  "has_access_password",
+  "access_password_expires_at",
+  "access_epoch",
+  "access_cidrs",
+] as const;
+
 export async function UpdatePage(id: number, data: Partial<PageRecordInsert>): Promise<PageRecord> {
+  for (const key of ACCESS_KEYS) delete (data as Record<string, unknown>)[key];
   // Check if page exists
   const existingPage = await db.getPageById(id);
   if (!existingPage) {

@@ -7,6 +7,8 @@ vi.mock("$lib/server/db/db.js", () => ({
     getMaintenanceEventsForEventsByDateRange: vi.fn(),
     // Fork (C1): the feed also lists published postmortems; none here.
     getPublishedPostmortemsForIncidents: vi.fn(async () => []),
+    // KENER-63: no private pages here, so nothing is left out of the feed.
+    getGatedPages: vi.fn(async () => []),
   },
 }));
 
@@ -89,7 +91,7 @@ describe("/rss.xml with forceExclusivity off", () => {
       monitor_slug: "api",
       monitor_impact: "DOWN",
       monitor_name: "API",
-      monitor_image: null
+      monitor_image: null,
     };
     const xml = await rootFeed([incident({ id: 3, monitors: [api] }), incident({ id: 4, monitors: [] })], []);
     expect(itemFor(xml, "incident-3")).toContain("Affected: API");

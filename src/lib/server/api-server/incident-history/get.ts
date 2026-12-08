@@ -4,6 +4,7 @@ import type { IncidentForMonitorListWithComments } from "$lib/server/types/db";
 import type { PublicIncidentCursor } from "$lib/server/db/repositories/incidents";
 import db from "$lib/server/db/db";
 import { GetAllSiteData } from "$lib/server/controllers/siteDataController";
+import { PageClosedToReader, ReadableTagsOrAll } from "$lib/server/access/readerAccess";
 
 // G7. The public, searchable, keyset-paged incident history.
 //
@@ -69,11 +70,14 @@ export default async function get(req: APIServerRequest): Promise<Response> {
   if (pagePath !== null) {
     const page = await db.getPageByPath(pagePath);
     if (!page) return error(404, { message: "Page not found" });
+    if (await PageClosedToReader(pagePath)) return error(401, { message: "Unauthorized" });
     // Excludes hidden and inactive monitors, which is what makes this the
     // page's *public* component list rather than its configured one.
     const monitors = await db.getActivePageMonitors(page.id);
     monitorTags = monitors.map((m) => m.monitor_tag);
   }
+  // KENER-63: without a page this is every monitor, less those only on pages closed to the reader.
+  monitorTags = await ReadableTagsOrAll(monitorTags);
 
   const limitParam = Number(query.get("limit"));
   const limit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(MAX_LIMIT, limitParam) : DEFAULT_LIMIT;

@@ -1,5 +1,6 @@
 import db from "../db/db.js";
 import { isPubliclyVisible } from "./publicMonitorResolver.js";
+import { PageClosedToReader } from "../access/readerAccess.js";
 
 /**
  * What the subscribe dialog can offer as a scope on the page it is standing on (E1b).
@@ -39,6 +40,7 @@ export async function GetScopeOptionsForPage(pagePath?: string): Promise<ScopeOp
 
   const page = await db.getPageByPath(pagePath);
   if (!page) return NOTHING;
+  if (await PageClosedToReader(pagePath)) return NOTHING;
 
   // Excludes hidden and inactive monitors, the same rule every other public
   // surface applies (KENER-126). Offering a subscription to a monitor the

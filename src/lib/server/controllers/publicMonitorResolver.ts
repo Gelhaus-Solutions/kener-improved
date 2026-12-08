@@ -1,6 +1,7 @@
 import db from "../db/db.js";
 import GC from "../../global-constants.js";
 import type { MonitorRecord } from "../types/db.js";
+import { CurrentReaderAccess } from "../access/readerAccess.js";
 
 /**
  * Resolves the monitor name in a public URL to the physical tag (I3e).
@@ -115,7 +116,10 @@ export async function ResolveVisiblePublicMonitor(
 ): Promise<MonitorRecord | undefined> {
   const monitor = await ResolvePublicMonitor(nameInUrl);
   if (!monitor) return undefined;
-  return isVisibleOnStatusPage(monitor, canSeeHidden) ? monitor : undefined;
+  if (!isVisibleOnStatusPage(monitor, canSeeHidden)) return undefined;
+  // KENER-63: a monitor only on pages closed to this reader is as unreachable
+  // as a hidden one.
+  return (await CurrentReaderAccess()).restrictedTags.has(monitor.tag) ? undefined : monitor;
 }
 
 /**
@@ -128,7 +132,10 @@ export async function ResolveVisiblePublicMonitor(
  */
 export async function GetVisiblePublicMonitorsByTags(tags: string[], canSeeHidden = false): Promise<MonitorRecord[]> {
   if (tags.length === 0) return [];
-  return (await db.getMonitorsByTags(tags)).filter((monitor) => isVisibleOnStatusPage(monitor, canSeeHidden));
+  const { restrictedTags } = await CurrentReaderAccess();
+  return (await db.getMonitorsByTags(tags)).filter(
+    (monitor) => isVisibleOnStatusPage(monitor, canSeeHidden) && !restrictedTags.has(monitor.tag),
+  );
 }
 
 /**
@@ -151,9 +158,10 @@ export async function ResolveVisiblePublicMonitors(
   const resolved = new Map<string, MonitorRecord>();
   if (namesInUrl.length === 0) return resolved;
 
-  const [bySlugRows, byTagRows] = await Promise.all([
+  const [bySlugRows, byTagRows, { restrictedTags }] = await Promise.all([
     db.getMonitorsBySlugs(namesInUrl),
     db.getMonitorsByTags(namesInUrl),
+    CurrentReaderAccess(),
   ]);
   // A row whose `slug` is null is skipped rather than indexed under a null key:
   // the column is nullable, and `null` is not a name anybody can ask for.
@@ -162,7 +170,9 @@ export async function ResolveVisiblePublicMonitors(
 
   for (const name of namesInUrl) {
     const monitor = bySlug.get(name) ?? byTag.get(name);
-    if (monitor && isVisibleOnStatusPage(monitor, canSeeHidden)) resolved.set(name, monitor);
+    if (monitor && isVisibleOnStatusPage(monitor, canSeeHidden) && !restrictedTags.has(monitor.tag)) {
+      resolved.set(name, monitor);
+    }
   }
   return resolved;
 }

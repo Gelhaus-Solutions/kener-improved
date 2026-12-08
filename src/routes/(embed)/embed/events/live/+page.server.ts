@@ -2,6 +2,7 @@ import type { PageServerLoad } from "./$types";
 import db from "$lib/server/db/db";
 
 import { GetNowTimestampUTC } from "$lib/server/tool";
+import { ReadableTags } from "$lib/server/access/readerAccess";
 
 export const load: PageServerLoad = async ({ params, parent, url }) => {
   const ts = GetNowTimestampUTC();
@@ -27,6 +28,8 @@ export const load: PageServerLoad = async ({ params, parent, url }) => {
   if (tagsParam) {
     tags = tagsParam.split(",").map((tag) => tag.trim());
   }
+  // KENER-63: a monitor only on pages closed to the reader is left out.
+  tags = await ReadableTags(tags);
   return {
     ...{
       theme,

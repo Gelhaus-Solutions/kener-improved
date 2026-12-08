@@ -5,6 +5,7 @@ import serverResolver from "$lib/server/resolver.js";
 import type { SitemapXMLConfig } from "$lib/types/site.js";
 import type { RequestHandler } from "./$types";
 import { publicBaseUrlFromRequest } from "$lib/server/http/publicUrl.js";
+import { CurrentReaderAccess, RunAsReader } from "$lib/server/access/readerAccess.js";
 
 export const GET: RequestHandler = async ({ request, locals }) => {
   const sitemap = (await GetSiteDataByKey("sitemap")) as SitemapXMLConfig | null;
@@ -42,8 +43,13 @@ export const GET: RequestHandler = async ({ request, locals }) => {
   // somebody else's status page.
   const boundPagePath = locals.pagePath;
   const pages = await GetAllPages();
+  // KENER-63: only what an anonymous visitor may open, whoever asks.
+  const anonymous = await RunAsReader(null, CurrentReaderAccess);
+  const homePath = boundPagePath ?? "";
+  const homeIsPublic = !anonymous.gatedPagesByPath.has(homePath);
   for (const page of pages) {
     if (boundPagePath !== undefined && page.page_path !== boundPagePath) continue;
+    if (anonymous.gatedPagesByPath.has(page.page_path)) continue;
     const path = boundPagePath !== undefined ? "/" : page.page_path ? `/${page.page_path}` : "/";
     locs.push(siteURL + serverResolver(path));
   }
@@ -58,6 +64,7 @@ export const GET: RequestHandler = async ({ request, locals }) => {
   // anyway. A no-op on the default org, whose slug and tag are identical.
   const monitors = await GetMonitors({ status: "ACTIVE", is_hidden: "NO" });
   for (const monitor of monitors) {
+    if (anonymous.restrictedTags.has(monitor.tag)) continue;
     locs.push(siteURL + serverResolver(`/monitors/${monitor.slug || monitor.tag}`));
   }
 
@@ -80,8 +87,10 @@ export const GET: RequestHandler = async ({ request, locals }) => {
   const currentMonth = `${months[now.getUTCMonth()]}-${now.getUTCFullYear()}`;
   const prevDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
   const previousMonth = `${months[prevDate.getUTCMonth()]}-${prevDate.getUTCFullYear()}`;
-  locs.push(siteURL + serverResolver(`/events/${currentMonth}`));
-  locs.push(siteURL + serverResolver(`/events/${previousMonth}`));
+  if (homeIsPublic) {
+    locs.push(siteURL + serverResolver(`/events/${currentMonth}`));
+    locs.push(siteURL + serverResolver(`/events/${previousMonth}`));
+  }
 
   // Add any manual URLs configured alongside auto
   const manualUrls = sitemap?.urls ?? [];

@@ -44,6 +44,7 @@ import { translate, isLocaleAvailable } from "../i18n.js";
 import type { HeartbeatMonitor, GroupMonitorTypeData } from "../types/monitor.js";
 import { IsValidProxyURL, IsValidHeartbeatSecret, HEARTBEAT_SECRET_RULE } from "../../anywhere.js";
 import { reconcileProbeAssignments } from "../probes/reconcile.js";
+import { ReadableTags } from "../access/readerAccess.js";
 import { protocolConfigError } from "../services/apiProtocol.js";
 
 interface GroupUpdateData {
@@ -729,7 +730,8 @@ export const GetLatestMonitoringData = async (monitor_tag: string): Promise<Moni
 export const GetLatestStatusActiveAll = async (): Promise<{ status: string }> => {
   //get all the active not hidden monitor tags
   const monitors = await db.getMonitors({ status: GC.ACTIVE, is_hidden: GC.NO });
-  const monitor_tags = monitors.map((m) => m.tag);
+  // KENER-63: the "all monitors" badge leaves out what this reader may not read.
+  const monitor_tags = await ReadableTags(monitors.map((m) => m.tag));
 
   const latestData: MonitoringData[] = [];
   for (let i = 0; i < monitor_tags.length; i++) {
@@ -1213,7 +1215,7 @@ export const GetBadge = async (badgeType: BadgeType, params: BadgeParams): Promi
       const siteName = siteData?.value as string | undefined;
       name = siteName || "All Monitors";
       const goodMonitors = await GetMonitorsParsed({ status: GC.ACTIVE, is_hidden: GC.NO });
-      const activeTags = goodMonitors.map((monitor) => monitor.tag);
+      const activeTags = await ReadableTags(goodMonitors.map((monitor) => monitor.tag));
 
       stats = await db.getStatusCountsByInterval(activeTags, since, now - since, 1);
       uptimeData = UptimeCalculator(stats);
