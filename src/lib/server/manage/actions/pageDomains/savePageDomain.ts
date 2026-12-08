@@ -1,6 +1,7 @@
 import db from "$lib/server/db/db.js";
 import { invalidateOrgDomainCache } from "$lib/server/http/orgResolve.js";
 import { normalizeHostname } from "$lib/server/http/hostname.js";
+import { pageOfDomain, pageRef } from "../../pageTargets.js";
 import type { ActionDefinition, LegacyPayload } from "../../types.js";
 
 interface SavePageDomainPayload {
@@ -26,6 +27,11 @@ interface SavePageDomainPayload {
  */
 export default {
   action: "savePageDomain",
+  pageTargets: (data) => {
+    // The same branch the handler takes: with an id it edits that domain.
+    const { id, page_id } = data as SavePageDomainPayload;
+    return id ? pageOfDomain(id) : pageRef(page_id);
+  },
   handler: async (data: LegacyPayload) => {
     const payload = data as SavePageDomainPayload;
 

@@ -1,4 +1,5 @@
 import { DeletePage } from "$lib/server/controllers/pagesController.js";
+import { pageRef } from "../../pageTargets.js";
 import type { ActionDefinition, LegacyPayload } from "../../types.js";
 
 /**
@@ -6,6 +7,7 @@ import type { ActionDefinition, LegacyPayload } from "../../types.js";
  */
 export default {
   action: "deletePage",
+  pageTargets: (data) => pageRef(data.id),
   audit: { targetType: "page" },
   handler: async (data: LegacyPayload) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

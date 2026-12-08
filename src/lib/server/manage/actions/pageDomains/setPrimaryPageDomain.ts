@@ -1,5 +1,6 @@
 import db from "$lib/server/db/db.js";
 import { invalidateOrgDomainCache } from "$lib/server/http/orgResolve.js";
+import { pageOfDomain } from "../../pageTargets.js";
 import type { ActionDefinition, LegacyPayload } from "../../types.js";
 
 /**
@@ -10,6 +11,7 @@ import type { ActionDefinition, LegacyPayload } from "../../types.js";
  */
 export default {
   action: "setPrimaryPageDomain",
+  pageTargets: (data) => pageOfDomain((data as { id?: number }).id),
   handler: async (data: LegacyPayload) => {
     const id = Number((data as { id?: number }).id);
     if (!Number.isFinite(id)) throw new Error("id is required");

@@ -573,7 +573,12 @@ const normalizeRoleId = (id: string): string => {
   return id.trim().toLowerCase().replace(/\s+/g, "_");
 };
 
-export const CreateRole = async (data: { role_id: string; name: string }): Promise<RoleRecord> => {
+export const CreateRole = async (data: {
+  role_id: string;
+  name: string;
+  /** The role being duplicated, whose page limit the new one takes over. */
+  clone_from?: string;
+}): Promise<RoleRecord> => {
   const roleId = normalizeRoleId(data.role_id || "");
   const roleName = data.name?.trim();
 
@@ -596,7 +601,13 @@ export const CreateRole = async (data: { role_id: string; name: string }): Promi
     throw new Error(`Role with ID "${roleId}" already exists`);
   }
 
-  await db.insertRole({ id: roleId, role_name: roleName });
+  // Together, and before any grant: a copy of a limited role is never unlimited.
+  await db.withTransaction(async () => {
+    await db.insertRole({ id: roleId, role_name: roleName });
+    if (data.clone_from) {
+      await db.replaceRolePageScope(roleId, await db.getRolePageScope(data.clone_from));
+    }
+  });
 
   const created = await db.getRoleById(roleId);
   if (!created) {
@@ -691,6 +702,9 @@ export const DeleteRole = async (
 
   // CASCADE on FK will clean up users_roles and roles_permissions
   await db.deleteRole(roleId);
+  // SQLite runs without that cascade, and a new role may reuse the id. After the
+  // delete, never before: a role without these rows is limited to nothing less.
+  await db.replaceRolePageScope(roleId, []);
 
   for (const user of affectedUsers) {
     await BumpUserEpoch(user.id);

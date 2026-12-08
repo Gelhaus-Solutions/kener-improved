@@ -165,7 +165,11 @@
     }
     creatingRole = true;
     try {
-      const created = await apiCall("createRole", { role_id: newRole.role_id, name: newRole.name });
+      const created = await apiCall("createRole", {
+        role_id: newRole.role_id,
+        name: newRole.name,
+        clone_from: createPermissionMode === "clone" ? cloneFromRoleId : undefined
+      });
 
       // Clone permissions if selected
       if (createPermissionMode === "clone" && cloneFromRoleId) {

@@ -171,7 +171,10 @@ export async function DeletePage(id: number): Promise<void> {
     throw new Error("Cannot delete the home page");
   }
 
-  await db.deletePage(id);
+  await db.withTransaction(async () => {
+    await db.deletePage(id);
+    await db.retirePageFromRoleScopes(existingPage.id);
+  });
 }
 
 // ============ Page Monitor Operations ============

@@ -7,6 +7,7 @@ import { authenticate } from "./middleware/authenticate.js";
 import { requireOrg } from "./middleware/requireOrg.js";
 import { authorize, isKnownAction } from "./middleware/authorize.js";
 import { requireSuperadmin } from "./middleware/requireSuperadmin.js";
+import { requirePageScope } from "./middleware/requirePageScope.js";
 import { requireMfaEnrolment } from "./middleware/requireMfa.js";
 import { rateLimit } from "./middleware/rateLimit.js";
 import { auditBefore, auditDiff, auditWrite, auditOutcomeOnly } from "./middleware/audit.js";
@@ -20,7 +21,7 @@ import { runWithEventContext, DEFAULT_ORG_ID } from "$lib/server/events/eventCon
  *
  *   requestId -> authenticate -> requireMfa -> requireOrg -> authorize
  *             -> requireSuperadmin -> rateLimit
- *             -> validate -> audit:before -> handler -> audit:diff
+ *             -> validate -> requirePageScope -> audit:before -> handler -> audit:diff
  *             -> events -> audit:write -> errors
  *
  * The reasoning for each position lives on the middleware itself, so that
@@ -125,6 +126,9 @@ export async function runAction(event: RequestEvent): Promise<Response> {
     }
 
     const validated = def.schema ? def.schema(data) : data;
+
+    // KENER-69. The permission, narrowed to the pages the caller's roles cover.
+    await requirePageScope(action, def, validated, ctx);
 
     const auditRecord = await auditBefore(action, def, validated, ctx);
 

@@ -1,5 +1,6 @@
 import { GetPageById } from "$lib/server/controllers/pagesController.js";
 import { UpdatePage } from "$lib/server/controllers/pagesController.js";
+import { pageRef } from "../../pageTargets.js";
 import type { ActionDefinition, LegacyPayload } from "../../types.js";
 
 /**
@@ -7,6 +8,7 @@ import type { ActionDefinition, LegacyPayload } from "../../types.js";
  */
 export default {
   action: "updatePage",
+  pageTargets: (data) => pageRef(data.id),
   // Before/after on this one: it is a config change people ask questions about later.
   audit: { targetType: "page", snapshot: async (data) => (data.id ? await GetPageById(Number(data.id)) : undefined) },
   handler: async (data: LegacyPayload) => {

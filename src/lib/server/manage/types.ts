@@ -1,5 +1,6 @@
 import type { Cookies } from "@sveltejs/kit";
 import type { SessionRecord, UserRecordPublic } from "$lib/server/types/db";
+import type { PageTargets } from "./pageTargets.js";
 
 /**
  * Everything a handler is allowed to know about the caller.
@@ -112,6 +113,15 @@ export interface ActionDefinition<T = Record<string, unknown>> {
    * `Record<string, unknown>`.
    */
   schema?: ActionValidator<T>;
+
+  /**
+   * The status pages this call writes to (KENER-69), checked against the page
+   * limit of the caller's roles by `requirePageScope`.
+   *
+   * Required in effect for every `pages.write` action: without it a limited
+   * caller is refused.
+   */
+  pageTargets?: (data: T) => PageTargets | Promise<PageTargets>;
 
   /** Seam for per-action rate limiting. Not enforced yet. */
   rateLimit?: { limit: number; windowSeconds: number };

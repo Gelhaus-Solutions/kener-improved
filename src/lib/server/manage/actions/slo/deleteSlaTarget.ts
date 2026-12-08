@@ -1,5 +1,6 @@
 import db from "$lib/server/db/db.js";
 import { ActionError } from "../../types.js";
+import { pagesOfSlaTarget } from "../../pageTargets.js";
 import type { ActionDefinition } from "../../types.js";
 
 interface Payload {
@@ -16,6 +17,7 @@ interface Payload {
 export default {
   action: "deleteSlaTarget",
   audit: { targetType: "sla_target" },
+  pageTargets: (data) => pagesOfSlaTarget(data.id),
   handler: async (data: Payload) => {
     const id = Number(data.id);
     if (!Number.isFinite(id) || id <= 0) throw new ActionError(400, "An SLO target id is required");

@@ -72,6 +72,7 @@ const ACTION_EVENT_MAP: Record<string, EventType | EventResolver> = {
   // Access control. Only the permission change: creating or renaming a role
   // grants nobody anything, and the taxonomy has one type here on purpose.
   updateRolePermissions: "role.permissions_changed",
+  setRolePageScope: "role.permissions_changed",
 
   // Subscribers.
   adminAddSubscriber: "subscriber.created",

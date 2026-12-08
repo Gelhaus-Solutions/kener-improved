@@ -177,6 +177,11 @@ export const ORG_ACTION_PERMISSION_MAP: Record<string, string | null> = {
   deletePageDomain: "pages.write",
   setPrimaryPageDomain: "pages.write",
 
+  // Page limits on a role (KENER-69). Changing one changes what the role can do,
+  // so it takes the permission that changing its grants takes.
+  getRolePageScope: "roles.read",
+  setRolePageScope: "roles.assign_permissions",
+
   // Incidents (C2c). A fork-invented action on an upstream resource, so it maps
   // to the upstream permission rather than inventing one: acknowledging is
   // acting on an incident, and anybody who may comment on one may take it.
