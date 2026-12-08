@@ -25,7 +25,8 @@ export { RegionProbe } from "./region.js";
  *
  * A chunk that cannot be delivered becomes `reject` outcomes, never silence:
  * Kener reads a reject as "check it yourself", which is the same fallback every
- * other unhappy probe path takes.
+ * other unhappy probe path takes. Those rejects are marked `unreachable`, so
+ * Kener does not count the region as seen.
  */
 
 interface StubLike {
@@ -47,8 +48,16 @@ function checksPerInvocation(env: FleetEnv): number {
   return Number.isInteger(configured) && configured > 0 ? configured : DEFAULT_CHECKS_PER_INVOCATION;
 }
 
+/** For checks the region's object did not answer. */
 function rejectAll(checks: FleetCheck[], reason: string): FleetOutcome[] {
-  return checks.map((c) => ({ id: c.id, monitor_tag: c.monitor_tag, ts: c.ts, kind: "reject" as const, reason }));
+  return checks.map((c) => ({
+    id: c.id,
+    monitor_tag: c.monitor_tag,
+    ts: c.ts,
+    kind: "reject" as const,
+    reason,
+    unreachable: true,
+  }));
 }
 
 async function runChunk(env: FleetEnv, hint: LocationHint, checks: FleetCheck[]): Promise<FleetOutcome[]> {

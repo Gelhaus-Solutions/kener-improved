@@ -219,7 +219,11 @@ describe("running a request", () => {
       { hint: "apac", checks: [check("b")] },
     ]);
     const [weur, apac] = (JSON.parse(text) as FleetResponse).regions;
-    expect(weur.outcomes[0]).toMatchObject({ kind: "reject", reason: "the weur probe answered 500" });
+    expect(weur.outcomes[0]).toMatchObject({
+      kind: "reject",
+      reason: "the weur probe answered 500",
+      unreachable: true,
+    });
     expect(apac.outcomes[0].kind).toBe("result");
   });
 
@@ -229,7 +233,7 @@ describe("running a request", () => {
     });
     const { text } = await run(env, [{ hint: "weur", checks: [check("a")] }]);
     const outcome = (JSON.parse(text) as FleetResponse).regions[0].outcomes[0];
-    expect(outcome).toMatchObject({ kind: "reject" });
+    expect(outcome).toMatchObject({ kind: "reject", unreachable: true });
     expect((outcome as { reason: string }).reason).toContain("no such object");
   });
 
@@ -238,7 +242,15 @@ describe("running a request", () => {
     const { text } = await run(env, [{ hint: "weur", checks: [check("a"), check("b")] }]);
     const outcomes = (JSON.parse(text) as FleetResponse).regions[0].outcomes;
     expect(outcomes.map((o) => o.kind)).toEqual(["reject", "result"]);
-    expect(outcomes[0]).toMatchObject({ id: "a", monitor_tag: "tag-a", ts: 1_799_999_940 });
+    expect(outcomes[0]).toMatchObject({ id: "a", monitor_tag: "tag-a", ts: 1_799_999_940, unreachable: true });
+  });
+
+  it("leaves a reject the object gave itself unmarked", async () => {
+    const { env } = fakeEnv((checks) =>
+      Response.json(checks.map(({ id, monitor_tag, ts }) => ({ id, monitor_tag, ts, kind: "reject", reason: "no" }))),
+    );
+    const { text } = await run(env, [{ hint: "weur", checks: [check("a")] }]);
+    expect((JSON.parse(text) as FleetResponse).regions[0].outcomes[0]).not.toHaveProperty("unreachable");
   });
 
   it("ignores an outcome for a check it was never given", async () => {

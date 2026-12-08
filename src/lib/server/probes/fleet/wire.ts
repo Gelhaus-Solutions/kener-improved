@@ -51,8 +51,12 @@ export interface FleetRequest {
 
 export type FleetOutcome =
   | { id: string; monitor_tag: string; ts: number; kind: "result"; result: MonitoringResult }
-  /** Not run. Kener checks it some other way, the same as a probe `reject`. */
-  | { id: string; monitor_tag: string; ts: number; kind: "reject"; reason: string };
+  /**
+   * Not run. Kener checks it some other way, the same as a probe `reject`.
+   * `unreachable` marks one the entry Worker wrote because the region's object
+   * did not answer for it.
+   */
+  | { id: string; monitor_tag: string; ts: number; kind: "reject"; reason: string; unreachable?: boolean };
 
 export interface FleetRegionResponse {
   hint: LocationHint;
