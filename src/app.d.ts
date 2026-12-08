@@ -2,7 +2,12 @@
 // for information about these interfaces
 declare global {
   namespace App {
-    // interface Error {}
+    interface Error {
+      message: string;
+      // KENER-63. Set on the 401 a closed private page answers with, so the
+      // error page can offer the way in: the page password or viewer sign-in.
+      gate?: import("$lib/server/access/gate").GateInfo;
+    }
     interface Locals {
       // Set by requestIdHandle, first in the hooks sequence. Always present.
       requestId?: string;
@@ -27,6 +32,9 @@ declare global {
       // and the thing route handlers should consult rather than re-reading the
       // Authorization header.
       apiKey?: import("$lib/server/controllers/apiController").ApiKeyPrincipal;
+      // KENER-63. Set by readerAccessHandle when the page or monitor this route
+      // shows is closed to the reader; the route's load then answers 401.
+      readerGate?: import("$lib/server/access/gate").GateInfo;
     }
 
     interface PageData {

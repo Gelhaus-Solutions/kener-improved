@@ -19,8 +19,11 @@ import { publishedSlosFor } from "$lib/server/services/sloPublic";
 import { regionMapForMonitor } from "$lib/server/regions/mapData";
 import type { GroupMemberDisplay, GroupMonitorTypeData } from "$lib/server/types/monitor";
 import type { MonitorSettings } from "$lib/server/types/db";
+import { ThrowIfGated } from "$lib/server/access/gate";
+import { ReadableTags } from "$lib/server/access/readerAccess";
 
-export const load: PageServerLoad = async ({ params, parent }) => {
+export const load: PageServerLoad = async ({ params, parent, locals }) => {
+  ThrowIfGated(locals);
   const { monitor_tag } = params;
   const parentData = await parent();
   // I3e: the URL carries the monitor's per-org slug. Identical to the tag for
@@ -109,7 +112,12 @@ export const load: PageServerLoad = async ({ params, parent }) => {
   }
 
   if (extendedTags.length > 0) {
-    const parsedExtendedMonitors = await GetMonitorsParsed({ tags: extendedTags, status: "ACTIVE", is_hidden });
+    // KENER-63: group members only on pages closed to the reader are left out too.
+    const parsedExtendedMonitors = await GetMonitorsParsed({
+      tags: await ReadableTags(extendedTags),
+      status: "ACTIVE",
+      is_hidden,
+    });
     // KENER-126: this list is serialised into the page and the browser then asks
     // the bar endpoint for each tag in it. Taken straight from `type_data` it
     // published the tag of any hidden or inactive group member, which is how a

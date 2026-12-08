@@ -7,6 +7,7 @@ import { manageRedirectHandle } from "$lib/server/http/manageRedirects";
 import { orgResolveHandle } from "$lib/server/http/orgResolve";
 import { isForbiddenCrossSiteForm } from "$lib/server/http/csrf";
 import { sessionOrgHandle } from "$lib/server/http/sessionOrg";
+import { readerAccessHandle } from "$lib/server/http/readerAccess";
 import { eventContextHandle } from "$lib/server/http/eventContext";
 import { auditApiKeyAuthFailure, auditApiKeyScopeDenied } from "$lib/server/audit/events";
 import { AuthenticateAPIKey, ApiKeyHasScope, TouchAPIKey } from "$lib/server/controllers/apiController";
@@ -250,6 +251,7 @@ export const handle = sequence(
   privateCacheHandle,
   orgResolveHandle,
   sessionOrgHandle,
+  readerAccessHandle,
   apiAuthHandle,
   eventContextHandle,
 );

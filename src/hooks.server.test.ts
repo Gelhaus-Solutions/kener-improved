@@ -36,6 +36,7 @@ vi.mock("$lib/server/http/requestId", () => ({ requestIdHandle: passThrough }));
 vi.mock("$lib/server/http/manageRedirects", () => ({ manageRedirectHandle: passThrough }));
 vi.mock("$lib/server/http/orgResolve", () => ({ orgResolveHandle: passThrough }));
 vi.mock("$lib/server/http/sessionOrg", () => ({ sessionOrgHandle: passThrough }));
+vi.mock("$lib/server/http/readerAccess", () => ({ readerAccessHandle: passThrough }));
 vi.mock("$lib/server/http/eventContext", () => ({ eventContextHandle: passThrough }));
 vi.mock("$lib/server/controllers/monitorsController", () => ({ GetMonitorsParsed }));
 // SvelteKit's sequence() needs a request store that only its server runtime sets up.
