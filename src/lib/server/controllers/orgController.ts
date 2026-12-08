@@ -345,11 +345,9 @@ export async function RemoveOrgMember(orgId: number, userId: number, actingUserI
   }
   await AssertNotLastOwner(orgId, userId, "removed");
 
-  await runWithOrg(orgId, async () => {
-    for (const roleId of await db.getUserRoleIds(userId)) {
-      await db.removeUserFromRole(roleId, userId);
-    }
-  });
+  // Every row, not only the roles `getUserRoleIds` honours: a row naming another
+  // org's role is not honoured, but it is still the user's in this org.
+  await runWithOrg(orgId, () => db.removeUserRoles(userId));
   await runAcrossOrgs(() => db.removeOrgMember(orgId, userId));
 }
 
