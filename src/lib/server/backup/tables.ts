@@ -61,6 +61,7 @@ export const BACKUP_TABLES: readonly BackupTable[] = [
   config("pages"),
   config("pages_monitors", ["page_id", "monitor_tag"]),
   config("page_domains"),
+  config("role_page_scope", ["roles_id", "page_id"]),
   config("component_dependencies"),
   config("monitor_rollup_settings"),
   config("monitor_region_targets"),

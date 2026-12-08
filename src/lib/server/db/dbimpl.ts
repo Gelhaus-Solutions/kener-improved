@@ -22,6 +22,7 @@ import { PostmortemsRepository } from "./repositories/postmortems.js";
 import { IncidentTemplatesRepository } from "./repositories/incidentTemplates.js";
 import { ImagesRepository } from "./repositories/images.js";
 import { PagesRepository } from "./repositories/pages.js";
+import { RolePageScopeRepository } from "./repositories/rolePageScope.js";
 import { MaintenancesRepository } from "./repositories/maintenances.js";
 import { MonitorAlertConfigRepository } from "./repositories/monitorAlertConfig.js";
 import { AuditRepository } from "./repositories/audit.js";
@@ -158,6 +159,7 @@ class DbImpl {
   deleteArtifactRows!: ReportsRepository["deleteArtifactRows"];
   private images!: ImagesRepository;
   private pages!: PagesRepository;
+  private rolePageScope!: RolePageScopeRepository;
   private maintenances!: MaintenancesRepository;
   private monitorAlertConfig!: MonitorAlertConfigRepository;
   private audit!: AuditRepository;
@@ -370,6 +372,12 @@ class DbImpl {
   getImageById!: ImagesRepository["getImageById"];
   deleteImage!: ImagesRepository["deleteImage"];
   getAllImages!: ImagesRepository["getAllImages"];
+
+  // ============ Role page scope ============
+  getRolePageScope!: RolePageScopeRepository["getRolePageScope"];
+  replaceRolePageScope!: RolePageScopeRepository["replaceRolePageScope"];
+  getUserRolePageScopes!: RolePageScopeRepository["getUserRolePageScopes"];
+  retirePageFromRoleScopes!: RolePageScopeRepository["retirePageFromRoleScopes"];
 
   // ============ Pages ============
   createPage!: PagesRepository["createPage"];
@@ -824,6 +832,7 @@ class DbImpl {
 
     this.images = new ImagesRepository(this.knex);
     this.pages = new PagesRepository(this.knex);
+    this.rolePageScope = new RolePageScopeRepository(this.knex);
     this.maintenances = new MaintenancesRepository(this.knex);
     this.monitorAlertConfig = new MonitorAlertConfigRepository(this.knex);
     this.audit = new AuditRepository(this.knex);
@@ -860,6 +869,7 @@ class DbImpl {
     this.bindIncidentsMethods();
     this.bindImagesMethods();
     this.bindPagesMethods();
+    this.bindRolePageScopeMethods();
     this.bindMaintenancesMethods();
     this.bindMonitorAlertConfigMethods();
     this.bindSubscriptionSystemMethods();
@@ -1073,6 +1083,13 @@ class DbImpl {
     this.getImageById = this.images.getImageById.bind(this.images);
     this.deleteImage = this.images.deleteImage.bind(this.images);
     this.getAllImages = this.images.getAllImages.bind(this.images);
+  }
+
+  private bindRolePageScopeMethods(): void {
+    this.getRolePageScope = this.rolePageScope.getRolePageScope.bind(this.rolePageScope);
+    this.replaceRolePageScope = this.rolePageScope.replaceRolePageScope.bind(this.rolePageScope);
+    this.getUserRolePageScopes = this.rolePageScope.getUserRolePageScopes.bind(this.rolePageScope);
+    this.retirePageFromRoleScopes = this.rolePageScope.retirePageFromRoleScopes.bind(this.rolePageScope);
   }
 
   private bindPagesMethods(): void {

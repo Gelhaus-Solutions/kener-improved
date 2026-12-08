@@ -46,6 +46,11 @@ async function populate(knex: KnexType): Promise<void> {
   ]);
   await knex("pages").insert({ id: 2, org_id: 1, page_path: "status", page_title: "Status" });
   await knex("pages_monitors").insert({ org_id: 1, page_id: 2, monitor_tag: "api" });
+  await knex("roles").insert({ id: "team_status", org_id: 1, role_name: "Team status" });
+  // The older-schema case below populates a database from before the table.
+  if (await knex.schema.hasTable("role_page_scope")) {
+    await knex("role_page_scope").insert({ org_id: 1, roles_id: "team_status", page_id: 2 });
+  }
   await knex("incidents").insert({ id: 5, org_id: 1, title: "API down", start_date_time: 600 });
   await knex("incident_monitors").insert({ org_id: 1, incident_id: 5, monitor_tag: "api" });
   await knex("incident_comments").insert({ org_id: 1, incident_id: 5, comment: "Looking", commented_at: 660 });
