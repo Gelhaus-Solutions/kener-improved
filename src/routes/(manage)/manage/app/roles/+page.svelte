@@ -25,6 +25,8 @@
   import { onMount } from "svelte";
   import { resolve } from "$app/paths";
   import clientResolver from "$lib/client/resolver.js";
+  import { saveRoleAccess, type PageLimit } from "$lib/client/roleAccess.js";
+  import RolePageLimit from "$lib/components/manage/RolePageLimit.svelte";
   import type { UserRecordPublic, RoleRecord } from "$lib/server/types/db.js";
 
   interface Permission {
@@ -83,6 +85,12 @@
   let rolePermissionIds = $state<Set<string>>(new Set());
   let savingPermissions = $state(false);
   let loadingPermissions = $state(false);
+  let permissionsLoaded = $state(false);
+  let permissionsRequest = 0;
+  let pageOptions = $state<{ id: number; page_path: string; page_title: string }[]>([]);
+  let pagesRestricted = $state(false);
+  let pageSelection = $state<number[]>([]);
+  let savedPageLimit: PageLimit = { restricted: false, page_ids: [] };
 
   // Users sheet
   let showUsersSheet = $state(false);
@@ -259,28 +267,43 @@
 
   // Open permissions sheet
   async function openPermissions(role: RoleRecord) {
+    // A slow answer for the role opened before must not fill this one's sheet.
+    const request = ++permissionsRequest;
     permissionsRole = role;
     rolePermissionIds = new Set();
     showPermissionsSheet = true;
     loadingPermissions = true;
+    permissionsLoaded = false;
     try {
-      const perms = await apiCall("getRolePermissions", { roleId: role.id });
+      const [perms, limit] = await Promise.all([
+        apiCall("getRolePermissions", { roleId: role.id }),
+        apiCall("getRolePageScope", { role_id: role.id })
+      ]);
+      if (request !== permissionsRequest) return;
       rolePermissionIds = new Set(perms.map((p: { permissions_id: string }) => p.permissions_id));
+      pageOptions = limit.pages;
+      pagesRestricted = limit.restricted;
+      pageSelection = limit.page_ids;
+      savedPageLimit = { restricted: limit.restricted, page_ids: limit.page_ids };
+      permissionsLoaded = true;
     } catch {
-      toast.error("Failed to load permissions");
+      if (request === permissionsRequest) toast.error("Failed to load permissions");
     } finally {
-      loadingPermissions = false;
+      if (request === permissionsRequest) loadingPermissions = false;
     }
   }
 
-  // Save permissions
+  // Save permissions and the page limit
   async function savePermissions() {
     if (!permissionsRole) return;
     savingPermissions = true;
     try {
-      await apiCall("updateRolePermissions", {
+      await saveRoleAccess(apiCall, {
         roleId: permissionsRole.id,
-        permissionIds: Array.from(rolePermissionIds)
+        permissionIds: Array.from(rolePermissionIds),
+        saved: savedPageLimit,
+        wanted: { restricted: pagesRestricted, page_ids: pageSelection },
+        limitSaved: (limit) => (savedPageLimit = limit)
       });
       toast.success("Permissions updated");
       showPermissionsSheet = false;
@@ -663,7 +686,7 @@
   <Sheet.Content side="right" class="w-full overflow-y-auto sm:max-w-lg">
     <Sheet.Header>
       <Sheet.Title>
-        Permissions — {permissionsRole?.role_name}
+        Permissions: {permissionsRole?.role_name}
       </Sheet.Title>
       <Sheet.Description>
         {#if permissionsRole?.readonly === 1}
@@ -678,7 +701,16 @@
         <div class="flex items-center justify-center p-8">
           <Spinner class="h-6 w-6" />
         </div>
-      {:else}
+      {:else if permissionsLoaded}
+        <RolePageLimit
+          pages={pageOptions}
+          bind:restricted={pagesRestricted}
+          bind:selected={pageSelection}
+          builtIn={permissionsRole?.readonly === 1}
+          disabled={!hasPermission("roles.assign_permissions")}
+          createsApiKeys={rolePermissionIds.has("api_keys.write")}
+        />
+        <h3 class="mt-4 mb-2 text-sm font-semibold">Permissions</h3>
         <div class="rounded-xl border">
           <Accordion.Root type="multiple">
             {#each groupedPermissions as group (group.group)}
@@ -725,11 +757,14 @@
         {#if permissionsRole?.readonly !== 1 && hasPermission("roles.assign_permissions")}
           <div class="flex justify-end gap-2 p-4">
             <Button variant="outline" onclick={() => (showPermissionsSheet = false)}>Cancel</Button>
-            <Button onclick={savePermissions} disabled={savingPermissions}>
+            <Button
+              onclick={savePermissions}
+              disabled={savingPermissions || (pagesRestricted && pageSelection.length === 0)}
+            >
               {#if savingPermissions}
                 <Spinner class="mr-2 h-4 w-4" />
               {/if}
-              Save Permissions
+              Save
             </Button>
           </div>
         {/if}
@@ -743,7 +778,7 @@
   <Sheet.Content side="right" class="w-full overflow-y-auto sm:max-w-lg">
     <Sheet.Header>
       <Sheet.Title>
-        Users — {usersRole?.role_name}
+        Users: {usersRole?.role_name}
       </Sheet.Title>
       <Sheet.Description>Manage users assigned to this role.</Sheet.Description>
     </Sheet.Header>
