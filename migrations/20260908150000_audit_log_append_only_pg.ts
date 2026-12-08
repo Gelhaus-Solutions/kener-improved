@@ -11,19 +11,21 @@ import type { Knex } from "knex";
 // rule in AGENTS.md explicitly permits: the feature degrades rather than blocking
 // the migration.
 //
-// DELETE is revoked too, so retention pruning needs its own path. dailyCleanup
-// calls a SECURITY DEFINER function created here rather than issuing a DELETE,
-// which means pruning is possible only through the one narrow, date-bounded
-// entry point and not by anything else that gets hold of the connection.
+// Retention pruning goes through a SECURITY DEFINER function created here, so
+// a role without DELETE can still prune.
+//
+// KENER-33: this used to REVOKE UPDATE, DELETE and TRUNCATE from current_user,
+// the owner. That did nothing for a superuser, and for any other owner it broke
+// the next migration that rewrites audit rows (phase 3's org_id backfill), so a
+// fresh install as an ordinary role could not migrate at all. The privilege is
+// now withheld from the app's own role instead (DATABASE_APP_URL), and the owner
+// keeps its rights (an install that ran the old version gets them back in
+// 20260908150500); see src/lib/server/db/rowLevelSecurity.ts.
 const PRUNE_FN = "audit_log_prune";
 
 export async function up(knex: Knex): Promise<void> {
   if (knex.client.config.client !== "pg") return;
   if (!(await knex.schema.hasTable("audit_log"))) return;
-
-  const { rows } = await knex.raw("SELECT current_user AS role");
-  const role = rows?.[0]?.role;
-  if (!role) return;
 
   await knex.raw(`
     CREATE OR REPLACE FUNCTION ${PRUNE_FN}(cutoff_ts integer)
@@ -39,20 +41,11 @@ export async function up(knex: Knex): Promise<void> {
     END;
     $$;
   `);
-
-  // Revoke from the app role after the function exists, so pruning is never
-  // impossible in between.
-  await knex.raw(`REVOKE UPDATE, DELETE, TRUNCATE ON audit_log FROM ${knex.client.wrapIdentifier(role)}`);
 }
 
 export async function down(knex: Knex): Promise<void> {
   if (knex.client.config.client !== "pg") return;
   if (!(await knex.schema.hasTable("audit_log"))) return;
 
-  const { rows } = await knex.raw("SELECT current_user AS role");
-  const role = rows?.[0]?.role;
-  if (role) {
-    await knex.raw(`GRANT UPDATE, DELETE, TRUNCATE ON audit_log TO ${knex.client.wrapIdentifier(role)}`);
-  }
   await knex.raw(`DROP FUNCTION IF EXISTS ${PRUNE_FN}(integer)`);
 }
