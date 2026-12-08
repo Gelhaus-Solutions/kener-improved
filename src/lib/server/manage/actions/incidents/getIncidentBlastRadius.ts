@@ -10,6 +10,7 @@ interface Payload {
 /** J4: the components, pages and regions an incident reaches. */
 export default {
   action: "getIncidentBlastRadius",
+  api: true,
   permission: "incidents.read",
   handler: async (data: Payload) => {
     const incidentId = Number(data.incident_id ?? data.id);

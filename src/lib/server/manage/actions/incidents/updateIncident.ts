@@ -7,6 +7,7 @@ import type { ActionDefinition, LegacyPayload } from "../../types.js";
  */
 export default {
   action: "updateIncident",
+  api: true,
   // Before/after on this one: it is a config change people ask questions about later.
   audit: { targetType: "incident", snapshot: async (data) => (data.id ? await GetIncidentByIDDashboard({ incident_id: Number(data.id) }) : undefined) },
   handler: async (data: LegacyPayload) => {

@@ -10,6 +10,7 @@ import type { ActionDefinition, LegacyPayload } from "../../types.js";
  */
 export default {
   action: "getMonitors",
+  api: true,
   handler: async (data: LegacyPayload, ctx) => {
     const keepHeartbeatSecret = ctx.permissions.has("monitors.write");
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

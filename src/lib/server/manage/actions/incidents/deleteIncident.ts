@@ -6,6 +6,7 @@ import type { ActionDefinition, LegacyPayload } from "../../types.js";
  */
 export default {
   action: "deleteIncident",
+  api: true,
   audit: { targetType: "incident" },
   handler: async (data: LegacyPayload) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -16,6 +16,7 @@ interface Payload {
  */
 export default {
   action: "getMultiRegionEndpoints",
+  api: true,
   handler: async (data: Payload) => {
     const parentTag = String(data.monitor_tag ?? "").trim();
     if (!parentTag) throw new ActionError(400, "monitor_tag is required");

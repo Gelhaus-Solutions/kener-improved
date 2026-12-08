@@ -64,6 +64,7 @@ function endpointTag(parentTag: string, regionCode: string): string {
 
 export default {
   action: "setMultiRegionEndpoints",
+  api: true,
   audit: { targetType: "monitor" },
   handler: async (data: Payload) => {
     const parentTag = String(data.monitor_tag ?? "").trim();

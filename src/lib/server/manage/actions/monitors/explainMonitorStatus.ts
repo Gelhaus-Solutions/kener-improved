@@ -28,6 +28,7 @@ interface Payload {
  */
 export default {
   action: "explainMonitorStatus",
+  api: true,
   handler: async (data: Payload): Promise<ComponentExplanation & { dependencies: string[] }> => {
     const tag = String(data.monitor_tag ?? "").trim();
     if (!tag) throw new ActionError(400, "monitor_tag is required");

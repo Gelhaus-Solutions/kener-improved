@@ -7,6 +7,7 @@ import type { ActionDefinition, LegacyPayload } from "../../types.js";
  */
 export default {
   action: "storeMonitorData",
+  api: true,
   // Before/after on this one: it is a config change people ask questions about later.
   audit: { targetType: "monitor", snapshot: async (data) => (data.tag ? (await GetMonitorsParsed({ tag: String(data.tag) }))[0] : undefined) },
   handler: async (data: LegacyPayload) => {

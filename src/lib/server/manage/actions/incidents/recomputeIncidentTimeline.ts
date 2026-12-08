@@ -1,7 +1,7 @@
 import db from "$lib/server/db/db.js";
 import { GetIncidentByIDDashboard } from "$lib/server/controllers/controller.js";
 import { ActionError } from "../../types.js";
-import type { ActionDefinition, ActionContext } from "../../types.js";
+import type { ActionDefinition } from "../../types.js";
 
 interface Payload {
   id?: number | string;
@@ -27,11 +27,12 @@ interface Payload {
  */
 export default {
   action: "recomputeIncidentTimeline",
+  api: true,
   audit: {
     targetType: "incident",
     snapshot: async (data) => (data.id ? await GetIncidentByIDDashboard({ incident_id: Number(data.id) }) : undefined),
   },
-  handler: async (data: Payload, _ctx: ActionContext) => {
+  handler: async (data: Payload) => {
     const incidentId = Number(data.id);
     if (!Number.isInteger(incidentId) || incidentId <= 0) {
       throw new ActionError(400, "An incident id is required");

@@ -20,6 +20,7 @@ import type { ActionDefinition, LegacyPayload } from "../../types.js";
  */
 export default {
   action: "updateMonitoringData",
+  api: true,
   schema: (data: Record<string, unknown>): LegacyPayload => {
     try {
       // Type is fixed here, not taken from the caller: letting a payload choose

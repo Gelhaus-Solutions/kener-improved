@@ -18,6 +18,7 @@ interface Payload {
  */
 export default {
   action: "getIncidentMetrics",
+  api: true,
   permission: "incidents.read",
   handler: async (data: Payload) => {
     const incidentId = Number(data.incident_id ?? data.id);

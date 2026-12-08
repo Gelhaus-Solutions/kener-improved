@@ -9,6 +9,7 @@ interface Payload {
 /** KENER-159: a draft incident goes public. */
 export default {
   action: "publishIncident",
+  api: true,
   audit: {
     targetType: "incident",
     snapshot: async (data) => (data.id ? await GetIncidentByIDDashboard({ incident_id: Number(data.id) }) : undefined),
