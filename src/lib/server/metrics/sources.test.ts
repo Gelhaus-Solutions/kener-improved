@@ -49,15 +49,15 @@ beforeAll(async () => {
     latency: 12,
     type: "REALTIME",
   });
+  const agent = { region_id: 0, status: "ACTIVE", connection_state: "DISCONNECTED", created_at: 1, updated_at: 1 };
+  await knex("probe_agents").insert({ name: "fra-1", token_hash: "x", last_seen_at: 1_799_999_000, ...agent });
   await knex("probe_agents").insert({
-    name: "fra-1",
-    region_id: 0,
-    token_hash: "x",
-    status: "ACTIVE",
-    connection_state: "DISCONNECTED",
-    last_seen_at: 1_799_999_000,
-    created_at: 1,
-    updated_at: 1,
+    name: "weur",
+    token_hash: "y",
+    transport: "FLEET",
+    fleet_hint: "weur",
+    last_seen_at: 1_799_990_000,
+    ...agent,
   });
 });
 
@@ -74,9 +74,10 @@ describe("defaultMetricsSources", () => {
     ]);
   });
 
-  it("reads the probe agents", async () => {
+  it("reads the probe agents, a fleet region apart from a daemon", async () => {
     expect(await sources.probeAgents()).toEqual([
       { org_id: 1, name: "fra-1", region_id: 0, transport: "WS", status: "ACTIVE", last_seen_at: 1_799_999_000 },
+      { org_id: 1, name: "weur", region_id: 0, transport: "FLEET", status: "ACTIVE", last_seen_at: 1_799_990_000 },
     ]);
   });
 
