@@ -32,6 +32,8 @@ export interface PersonalDataExport {
     legacy_subscriptions: Row[];
     deliveries: Row[];
   }>;
+  /** KENER-63: as a reader of private status pages, in each org. */
+  page_viewers: Array<{ viewer: Row; pages: Row[]; sessions: Row[] }>;
   withheld: string[];
 }
 
@@ -41,6 +43,7 @@ export const WITHHELD = [
   "API key hashes",
   "session and invitation tokens",
   "subscription verification codes",
+  "page viewer sign-in codes and session ids",
 ];
 
 const of = (rows: Row[], column: string, id: unknown): Row[] =>
@@ -97,7 +100,13 @@ export function ShapePersonalData(email: string, rows: PersonalDataRows, now: nu
     });
   }
 
-  return { email: email.trim(), generated_at: now, admin_accounts, subscriptions, withheld: WITHHELD };
+  const page_viewers = (rows.viewers ?? []).map((viewer) => ({
+    viewer,
+    pages: of(rows.viewerPages ?? [], "viewer_id", viewer.id),
+    sessions: of(rows.viewerSessions ?? [], "viewer_id", viewer.id),
+  }));
+
+  return { email: email.trim(), generated_at: now, admin_accounts, subscriptions, page_viewers, withheld: WITHHELD };
 }
 
 export async function GetPersonalData(email: string): Promise<PersonalDataExport> {

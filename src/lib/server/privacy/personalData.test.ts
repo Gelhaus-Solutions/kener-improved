@@ -49,6 +49,8 @@ const SECRETS = [
   "session-token",
   "invite-token",
   "654321",
+  "viewer-code-hash",
+  "viewer-session-id",
 ];
 
 beforeAll(async () => {
@@ -151,6 +153,26 @@ beforeAll(async () => {
     method_value: "OPS@example.com",
   });
 
+  // KENER-63: the same address as a reader of a private page.
+  const page = await fill("pages", { org_id: 1, page_path: "private-ops", page_title: "Ops", page_header: "Ops" });
+  const viewer = await fill("page_viewers", {
+    org_id: 1,
+    email: "ops@example.com",
+    name: "Ops reader",
+    login_code_hash: "viewer-code-hash",
+  });
+  await fill("page_viewers", { org_id: 1, email: "other@example.com", name: "Not them" });
+  await fill("page_viewer_pages", { org_id: 1, viewer_id: viewer, page_id: page });
+  await fill("viewer_sessions", {
+    id: "viewer-session-id",
+    org_id: 1,
+    viewer_id: viewer,
+    issued_at: 1,
+    last_seen_at: 2,
+    expires_at: 3,
+    ip: "198.51.100.9",
+  });
+
   exported = await GetPersonalData("  OPS@example.com ");
 });
 
@@ -195,6 +217,16 @@ describe("GetPersonalData", () => {
       legacy_subscriptions: [],
       deliveries: [],
     });
+  });
+
+  it("finds the page viewer by its address, with its pages and sessions", () => {
+    expect(exported.page_viewers).toHaveLength(1);
+    const [entry] = exported.page_viewers;
+    expect(entry.viewer).toMatchObject({ email: "ops@example.com", name: "Ops reader", status: "ACTIVE" });
+    expect(entry.viewer).not.toHaveProperty("login_code_hash");
+    expect(entry.pages).toHaveLength(1);
+    expect(entry.sessions).toEqual([expect.objectContaining({ ip: "198.51.100.9", issued_at: 1 })]);
+    expect(entry.sessions[0]).not.toHaveProperty("id");
   });
 
   it("hands out no secret, names what it withholds, and nothing about anyone else", () => {

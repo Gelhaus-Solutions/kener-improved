@@ -20,6 +20,10 @@ export interface PersonalDataRows {
   subscriptions: Row[];
   legacySubscriptions: Row[];
   deliveries: Row[];
+  /** KENER-63: private-page viewers with this address, their pages and sessions. */
+  viewers: Row[];
+  viewerPages: Row[];
+  viewerSessions: Row[];
 }
 
 const ID_CHUNK = 500;
@@ -234,6 +238,26 @@ export class PrivacyRepository extends BaseRepository {
     const invitations = new Map<number, Row>();
     for (const row of [...invitedUser, ...invitedBy]) invitations.set(Number(row.id), row);
 
+    // KENER-63. The sign-in code hash and the session ids are never selected.
+    const viewers = (await knex("page_viewers")
+      .whereRaw("lower(email) = ?", [address])
+      .select("id", "org_id", "email", "name", "status", "last_seen_at", "created_at", "updated_at")
+      .orderBy("id", "asc")) as Row[];
+    const viewerIds = viewers.map((v) => Number(v.id));
+    const [viewerPages, viewerSessions] = await Promise.all([
+      this.byIds("page_viewer_pages", "viewer_id", viewerIds, ["viewer_id", "org_id", "page_id", "created_at"]),
+      this.byIds("viewer_sessions", "viewer_id", viewerIds, [
+        "viewer_id",
+        "org_id",
+        "issued_at",
+        "last_seen_at",
+        "expires_at",
+        "revoked_at",
+        "ip",
+        "user_agent",
+      ]),
+    ]);
+
     return {
       users,
       orgMemberships,
@@ -251,6 +275,9 @@ export class PrivacyRepository extends BaseRepository {
       subscriptions,
       legacySubscriptions,
       deliveries,
+      viewers,
+      viewerPages,
+      viewerSessions,
     };
   }
 }
