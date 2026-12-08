@@ -82,7 +82,7 @@ Uptime bars are served from the rollups, not from raw samples, so `retentionDays
 
 A viewer's day boundaries are offset by their timezone, and only a bucket size that divides that offset can be used. That makes the answer differ per viewer:
 
-- **Every timezone** is bounded by `rollup5mRetentionDays` — India (+05:30) and Nepal (+05:45) need 5-minute buckets.
+- **Every timezone** is bounded by `rollup5mRetentionDays`: India (+05:30) and Nepal (+05:45) need 5-minute buckets.
 - **Whole-hour offsets** are bounded by `rollup1hRetentionDays`.
 - **UTC** is bounded by `rollup1dRetentionDays`.
 
@@ -127,7 +127,7 @@ If `eventListPlacement` is not set, Kener uses `aside` when `showInlineEvents` i
 
 `reminder_lead_times_minutes` is a list of up to 8 values, each 1 minute to 90 days. A `reminder` notification goes out once at each lead time before the event starts. The smallest lead time also moves the event from SCHEDULED to READY. When several lead times are due at once, one reminder goes out for the smallest.
 
-An event created or moved inside a lead time is not reminded at it; the creation notice covers it. A maintenance can set its own list, which replaces this one.
+An event created or moved inside a lead time is not reminded at it; the creation notice covers it. A recurring maintenance with a lead time of 7 days or more creates its events that far ahead. A maintenance can set its own list, which replaces this one, and can turn its own `started` and `ended` notifications on or off.
 
 Without the list, `reminder_buffer_hours` (default `1`, minimum `1`) is the single lead time.
 
@@ -143,7 +143,7 @@ The **Social Preview & SEO** card sets site-wide defaults for meta tags used in 
 | `Meta Description`     | `metaSiteDescription` | `<meta name="description">`, `og:description` |
 | `Social Preview Image` | `socialPreviewImage`  | `og:image`, `twitter:image`                   |
 
-These values are used as defaults for every page. Individual pages can override them — see [Pages → Social Preview & SEO](/docs/v4/pages#social-preview-and-seo).
+These values are used as defaults for every page. Individual pages can override them, see [Pages → Social Preview & SEO](/docs/v4/pages#social-preview-and-seo).
 
 > [!TIP]
 > Upload a 1200×630 image for best results across social platforms.

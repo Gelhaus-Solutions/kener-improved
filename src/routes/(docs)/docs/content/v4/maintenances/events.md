@@ -70,7 +70,7 @@ Generated Events (assuming today is May 10):
 ```
 
 **Rolling Window:**
-The scheduler runs every hour and ensures there are always events for the next 7 days:
+The scheduler runs every hour and ensures there are always events for the next 7 days, or further when a [reminder lead time](/docs/v4/setup/site-configuration#reminder-lead-times) is longer:
 
 - Today is May 15 → Events through May 22 exist
 - Tomorrow (May 16) → Scheduler creates event for May 23

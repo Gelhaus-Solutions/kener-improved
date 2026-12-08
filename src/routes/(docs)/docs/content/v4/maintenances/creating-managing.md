@@ -94,8 +94,9 @@ Use **Manage → Maintenances** to create and manage planned work windows.
     - Duration
 4. For a recurring maintenance, check **Timezone**. A new maintenance uses your browser timezone, and the start time is local time in that zone. Choose **None (repeat in UTC)** to repeat at one UTC time. See [Time Zones and Daylight Saving](/docs/v4/maintenances/rrule-patterns#timezone-considerations).
 5. Optionally set **Reminder lead times**: minutes before the start at which subscribers are reminded, such as `1440, 60`. Empty follows the site setting. See [Reminder lead times](/docs/v4/setup/site-configuration#reminder-lead-times).
-6. Select affected monitors and set impact.
-7. Click **Create Maintenance**.
+6. Optionally set **Start notice** and **End notice** to **On** or **Off** for this maintenance. **Site default** follows the [maintenance notification settings](/docs/v4/setup/site-configuration#maintenance-notification-settings). The end notice covers completed and cancelled events.
+7. Select affected monitors and set impact.
+8. Click **Create Maintenance**.
    **First Occurrence Date/Time** (Required)
 
 ## Impact settings {#impact-settings}
@@ -228,7 +229,7 @@ Click **Create Maintenance** to save.
 1. Maintenance is created with status ACTIVE
 2. Events are generated:
     - One-Time: 1 event created immediately
-    - Recurring: Events for next 7 days created
+    - Recurring: Events for next 7 days created, further ahead when a reminder lead time is longer
 3. Events appear on the status page according to their timing
 
 ## Editing a Maintenance {#editing-maintenance}
@@ -256,7 +257,7 @@ From the maintenances list:
 - Timezone
 - Duration
 
-**Reminder lead times** can be edited at any time and do not move events.
+**Reminder lead times**, **Start notice** and **End notice** can be edited at any time and do not move events. A lead time added to an event that is already inside it sends no reminder.
 
 **Warning:** Changing schedule settings affects event generation:
 
@@ -274,7 +275,7 @@ When you edit start time, RRULE, timezone, or duration:
 
 **For Recurring Maintenances:**
 
-1. SCHEDULED and READY events that have not started move to the new occurrences in the next 7 days, under the same links
+1. SCHEDULED and READY events that have not started move to the new occurrences in the generation window, under the same links
 2. Events the new schedule has no room for are deleted; missing ones are generated
 3. ONGOING and COMPLETED events are preserved
 
