@@ -30,13 +30,15 @@ describe("UsersRepository.getUserByEmail", () => {
     });
     await db.schema.createTable("roles", (table) => {
       table.string("id").primary();
+      table.integer("org_id").notNullable();
       table.string("status").notNullable();
     });
     await db.schema.createTable("users_roles", (table) => {
       table.string("roles_id").notNullable();
       table.integer("users_id").notNullable();
+      table.integer("org_id").notNullable();
     });
-    await db("roles").insert({ id: "admin", status: "ACTIVE" });
+    await db("roles").insert({ id: "admin", org_id: 1, status: "ACTIVE" });
 
     repo = unscoped(new UsersRepository(db));
 
@@ -46,7 +48,7 @@ describe("UsersRepository.getUserByEmail", () => {
       name: "Timothy Pace",
       password_hash: "hash",
     });
-    await db("users_roles").insert({ roles_id: "admin", users_id: inserted[0] });
+    await db("users_roles").insert({ roles_id: "admin", users_id: inserted[0], org_id: 1 });
   });
 
   afterAll(async () => {

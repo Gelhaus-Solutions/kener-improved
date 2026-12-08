@@ -91,7 +91,9 @@ export class UsersRepository extends BaseRepository {
     if (users.length === 0) return [];
     const userIds = users.map((u) => u.id as number);
     const roleRows = await this.table("users_roles")
-      .join("roles", "users_roles.roles_id", "roles.id")
+      .join("roles", function () {
+        this.on("users_roles.roles_id", "roles.id").andOn("roles.org_id", "users_roles.org_id");
+      })
       .whereIn("users_roles.users_id", userIds)
       .where("roles.status", "ACTIVE")
       .select("users_roles.users_id as users_id", "roles.id as role_id");
@@ -500,10 +502,24 @@ export class UsersRepository extends BaseRepository {
     return await this.table("users_roles").where({ roles_id: roleId, users_id: userId }).delete();
   }
 
+  /** Every `users_roles` row the user has in the current org, a foreign role's included. */
+  async removeUserRoles(userId: number): Promise<number> {
+    return await this.table("users_roles").where("users_id", userId).delete();
+  }
+
+  /**
+   * The user's active roles in the current org.
+   *
+   * Role ids are global (`admin` is org 1's, `o3_admin` org 3's), so a
+   * `users_roles` row in this org can still name another org's role: the OIDC
+   * fallback wrote such rows. The join requires the role to be in the same org
+   * as the row, so a foreign role is never honoured, here or in
+   * `getUserPermissionIds`.
+   */
   async getUserRoleIds(userId: number): Promise<string[]> {
     const rows = await this.table("users_roles")
       .join("roles", function () {
-        this.on("users_roles.roles_id", "roles.id");
+        this.on("users_roles.roles_id", "roles.id").andOn("roles.org_id", "users_roles.org_id");
       })
       .where("users_roles.users_id", userId)
       .where("roles.status", "ACTIVE")
@@ -518,10 +534,14 @@ export class UsersRepository extends BaseRepository {
     const knex = this.knexUnscoped;
     const rows = await this.table("users_roles")
       .join("roles", function () {
-        this.on("users_roles.roles_id", "roles.id").andOn("roles.status", knex.raw("?", ["ACTIVE"]));
+        this.on("users_roles.roles_id", "roles.id")
+          .andOn("roles.org_id", "users_roles.org_id")
+          .andOn("roles.status", knex.raw("?", ["ACTIVE"]));
       })
       .join("roles_permissions", function () {
-        this.on("roles_permissions.roles_id", "roles.id").andOn("roles_permissions.status", knex.raw("?", ["ACTIVE"]));
+        this.on("roles_permissions.roles_id", "roles.id")
+          .andOn("roles_permissions.org_id", "roles.org_id")
+          .andOn("roles_permissions.status", knex.raw("?", ["ACTIVE"]));
       })
       .where("users_roles.users_id", userId)
       .distinct("roles_permissions.permissions_id as id")

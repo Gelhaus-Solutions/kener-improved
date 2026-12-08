@@ -268,6 +268,7 @@ class DbImpl {
   getUsersByRoleId!: UsersRepository["getUsersByRoleId"];
   addUserToRole!: UsersRepository["addUserToRole"];
   removeUserFromRole!: UsersRepository["removeUserFromRole"];
+  removeUserRoles!: UsersRepository["removeUserRoles"];
   getUserPermissionIds!: UsersRepository["getUserPermissionIds"];
   getUserRoleIds!: UsersRepository["getUserRoleIds"];
 
@@ -976,6 +977,7 @@ class DbImpl {
     this.getUsersByRoleId = this.users.getUsersByRoleId.bind(this.users);
     this.addUserToRole = this.users.addUserToRole.bind(this.users);
     this.removeUserFromRole = this.users.removeUserFromRole.bind(this.users);
+    this.removeUserRoles = this.users.removeUserRoles.bind(this.users);
     this.getUserPermissionIds = this.users.getUserPermissionIds.bind(this.users);
     this.getUserRoleIds = this.users.getUserRoleIds.bind(this.users);
 
