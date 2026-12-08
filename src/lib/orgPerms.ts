@@ -181,6 +181,7 @@ export const ORG_ACTION_PERMISSION_MAP: Record<string, string | null> = {
   // so it takes the permission that changing its grants takes.
   getRolePageScope: "roles.read",
   setRolePageScope: "roles.assign_permissions",
+  getMyPageLimit: "pages.read",
 
   // Incidents (C2c). A fork-invented action on an upstream resource, so it maps
   // to the upstream permission rather than inventing one: acknowledging is
