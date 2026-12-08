@@ -86,6 +86,9 @@
   // Available roles
   let roles = $state<RoleRecord[]>([]);
 
+  // null: the server has no ORIGIN to build them from
+  let callbackUrls = $state<string[] | null>([]);
+
   // ============ API Helpers ============
 
   async function apiCall(action: string, data: Record<string, unknown> = {}): Promise<unknown> {
@@ -194,6 +197,14 @@
     }
   }
 
+  async function loadCallbackUrls() {
+    try {
+      callbackUrls = (await apiCall("getOidcCallbackUrls")) as string[] | null;
+    } catch {
+      toast.error("Failed to load the callback URL");
+    }
+  }
+
   async function addMapping() {
     if (!newMappingGroup.trim()) {
       toast.error("Please enter an OIDC group name");
@@ -262,7 +273,7 @@
   // ============ Lifecycle ============
 
   onMount(async () => {
-    await Promise.all([loadSettings(), loadMappings(), loadRoles()]);
+    await Promise.all([loadSettings(), loadMappings(), loadRoles(), loadCallbackUrls()]);
   });
 </script>
 
@@ -603,14 +614,19 @@
             <p>
               <strong>If no groups match</strong>, the default role (configured above) is assigned.
             </p>
-            <p>
-              <strong>Callback URL</strong> to configure in your OIDC provider:<br />
-              <code class="bg-muted rounded px-2 py-1 text-xs">
-                {typeof window !== "undefined" ? window.location.origin : "https://your-kener-domain"}{resolve(
-                  "/account/oidc/callback"
-                )}
-              </code>
-            </p>
+            {#if callbackUrls === null}
+              <p>Set the <code>ORIGIN</code> environment variable to see the callback URL.</p>
+            {:else if callbackUrls.length}
+              <div>
+                <strong>{callbackUrls.length === 1 ? "Callback URL" : "Callback URLs"}</strong> to configure in your
+                OIDC provider:
+                {#each callbackUrls as callbackUrl (callbackUrl)}
+                  <div class="mt-1">
+                    <code class="bg-muted rounded px-2 py-1 text-xs break-all">{callbackUrl}</code>
+                  </div>
+                {/each}
+              </div>
+            {/if}
           </div>
         </Card.Content>
       </Card.Root>

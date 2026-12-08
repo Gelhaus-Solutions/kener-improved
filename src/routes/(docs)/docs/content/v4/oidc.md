@@ -33,6 +33,8 @@ Create an OIDC client (also called an "application" in some providers) with thes
 
 If Kener is deployed under a subpath via [`KENER_BASE_PATH`](/docs/v4/setup/environment-variables#kener-base-path), include it in the redirect URI, e.g. with `KENER_BASE_PATH=/status` register `https://your-kener-domain/status/account/oidc/callback`.
 
+**Manage → OpenID Connect** lists the exact redirect URIs once **Enable OpenID Connect** is switched on. Register each of them.
+
 Copy the **Client ID** and **Client Secret** from your provider.
 
 ### 2. Enable the groups claim {#enable-groups-claim}
@@ -97,6 +99,8 @@ If none of a user's groups match any mapping, the configured **Default Role** is
 ## Organisations {#organisations}
 
 Each organisation has its own provider. The settings and group mappings on this page belong to the organisation you are managing, and its sign-in page (on its own hostname) offers only its own provider. An organisation without settings of its own has no single sign-on; nothing is inherited from the instance.
+
+The redirect URI is on the hostname the sign-in started at, one of the organisation's own or its pages' domains. A sign-in started at `https://your-kener-domain/o/<slug>` uses `https://your-kener-domain/o/<slug>/account/oidc/callback`.
 
 An account is identified by the provider's issuer and subject together, so one organisation's provider can never sign in as an account another provider created. The same person signing in through the same provider at a second organisation is the same account: they join that organisation if its **Auto-create users** is on, and are refused otherwise. After signing in, the session starts in the organisation whose page they signed in at.
 

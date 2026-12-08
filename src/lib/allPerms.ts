@@ -97,7 +97,7 @@ export const permissions: Array<{ id: string; permission_name: string }> = [
 ];
 
 export const ACTION_PERMISSION_MAP: Record<string, string | null> = {
-  // Self-actions — no permission needed beyond being logged in
+  // Self-actions: no permission needed beyond being logged in
   updateUser: null,
   updatePassword: null,
   sendVerificationEmail: null, // controller has its own self-vs-other check
@@ -229,6 +229,7 @@ export const ACTION_PERMISSION_MAP: Record<string, string | null> = {
   deleteOidcGroupRoleMapping: "settings.write",
   testOidcConnection: "settings.write",
   getOidcSettingsMasked: "settings.read",
+  getOidcCallbackUrls: "settings.read",
 };
 
 export const ROUTE_PERMISSION_MAP: Record<string, string | null> = {
