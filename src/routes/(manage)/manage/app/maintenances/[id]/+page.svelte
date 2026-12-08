@@ -98,6 +98,15 @@
   let timezone = $state("");
   let timezonePickerOpen = $state(false);
   let leadTimesText = $state("");
+  type NoticeChoice = "SITE" | "YES" | "NO";
+  const noticeChoices = [
+    ["SITE", "Site default"],
+    ["YES", "On"],
+    ["NO", "Off"]
+  ];
+  let startNotice = $state<NoticeChoice>("SITE");
+  let endNotice = $state<NoticeChoice>("SITE");
+  const noticeValue = (choice: NoticeChoice) => (choice === "SITE" ? null : choice === "YES");
   const scheduleTimezone = $derived(scheduleType === "RECURRING" ? timezone : "");
 
   // Sample RRULE patterns
@@ -308,6 +317,8 @@
         parseRrule(result.rrule);
         timezone = result.timezone ?? "";
         leadTimesText = (leadTimesToMinutes(result.reminder_lead_times) ?? []).join(", ");
+        startNotice = result.notify_started ?? "SITE";
+        endNotice = result.notify_ended ?? "SITE";
 
         // Set UI values
         startDateTimeLocal = scheduleTimezone
@@ -397,6 +408,8 @@
           rrule,
           timezone: scheduleTimezone || null,
           reminder_lead_times: reminderLeadTimes,
+          notify_started: noticeValue(startNotice),
+          notify_ended: noticeValue(endNotice),
           duration_seconds: calculatedDurationSeconds,
           monitors: selectedMonitors.map((m) => ({ monitor_tag: m.tag, monitor_impact: m.status })),
           is_global: maintenance.is_global,
@@ -424,6 +437,8 @@
           rrule,
           timezone: scheduleTimezone || null,
           reminder_lead_times: reminderLeadTimes,
+          notify_started: noticeValue(startNotice),
+          notify_ended: noticeValue(endNotice),
           duration_seconds: calculatedDurationSeconds,
           status: maintenance.status,
           monitors: selectedMonitors.map((m) => ({ monitor_tag: m.tag, monitor_impact: m.status })),
@@ -532,7 +547,7 @@
   }
 
   function getEventDisplayStatus(event: MaintenanceEvent): EventDisplayStatus {
-    // Terminal statuses no longer follow time — the stored status wins
+    // Terminal statuses no longer follow time: the stored status wins
     if (event.status === "CANCELLED") {
       return {
         label: "Cancelled",
@@ -829,6 +844,27 @@
             Comma separated, for example 1440, 60. Empty follows the site setting.
           </p>
         </div>
+
+        {#snippet noticeField(id: string, label: string, value: NoticeChoice, onValueChange: (value: string) => void)}
+          <div class="flex flex-col gap-2">
+            <Label id="{id}-label">{label}</Label>
+            <RadioGroup.Root {value} {onValueChange} class="flex gap-6" aria-labelledby="{id}-label">
+              {#each noticeChoices as [choice, text] (choice)}
+                <div class="flex items-center gap-2">
+                  <RadioGroup.Item value={choice} id="{id}-{choice}" />
+                  <Label for="{id}-{choice}" class="cursor-pointer font-normal">{text}</Label>
+                </div>
+              {/each}
+            </RadioGroup.Root>
+          </div>
+        {/snippet}
+        {@render noticeField(
+          "start-notice",
+          "Start notice",
+          startNotice,
+          (value) => (startNotice = value as NoticeChoice)
+        )}
+        {@render noticeField("end-notice", "End notice", endNotice, (value) => (endNotice = value as NoticeChoice))}
 
         <!-- RRULE Configuration -->
         <Card.Root class="bg-muted/50">
