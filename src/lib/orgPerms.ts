@@ -176,6 +176,13 @@ export const ORG_ACTION_PERMISSION_MAP: Record<string, string | null> = {
   savePageDomain: "pages.write",
   deletePageDomain: "pages.write",
   setPrimaryPageDomain: "pages.write",
+  // KENER-63. Who may open a page, and its viewers, are properties of pages
+  // like their domains, so the page permissions cover them.
+  getPageAccess: "pages.read",
+  setPageAccess: "pages.write",
+  getPageViewers: "pages.read",
+  savePageViewer: "pages.write",
+  deletePageViewer: "pages.write",
 
   // Incidents (C2c). A fork-invented action on an upstream resource, so it maps
   // to the upstream permission rather than inventing one: acknowledging is
@@ -333,6 +340,8 @@ export const ORG_ACTION_PERMISSION_MAP: Record<string, string | null> = {
  */
 export const ORG_ROUTE_PERMISSION_MAP: Record<string, string | null> = {
   "/(manage)/manage/app/audit": "audit.read",
+  // KENER-63. The Viewers tab under Pages; its buttons need pages.write.
+  "/(manage)/manage/app/pages/viewers": "pages.read",
   // Reading the list is enough to reach the screen; every button on it is
   // separately gated on webhooks.write by its action.
   "/(manage)/manage/app/webhooks": "webhooks.read",
