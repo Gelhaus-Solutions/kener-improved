@@ -25,6 +25,24 @@
   let loading = $state(true);
   let error = $state<string | null>(null);
 
+  /** The pages a role's page limit lets this user edit; null: no limit. Undefined until known. */
+  let editable = $state<number[] | null | undefined>(undefined);
+
+  async function fetchPageLimit() {
+    try {
+      const response = await fetch(clientResolver(resolve, "/manage/api"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "getMyPageLimit" })
+      });
+      const result = await response.json();
+      // A failure hides nothing: the server refuses a write beyond the limit.
+      editable = result.page_ids ?? null;
+    } catch {
+      editable = null;
+    }
+  }
+
   async function fetchPages() {
     loading = true;
     error = null;
@@ -81,17 +99,20 @@
   }
 
   onMount(() => {
+    fetchPageLimit();
     fetchPages();
   });
 </script>
 
 <div class="flex w-full flex-col gap-4 p-4">
   <!-- Header -->
-  <div class="mb-4 flex justify-end">
-    <Button class="cursor-pointer" onclick={() => goto(clientResolver(resolve, "/manage/app/pages/new"))}>
-      <Plus class="size-4" />
-      New Page
-    </Button>
+  <div class="mb-4 flex min-h-9 justify-end">
+    {#if editable === null}
+      <Button class="cursor-pointer" onclick={() => goto(clientResolver(resolve, "/manage/app/pages/new"))}>
+        <Plus class="size-4" />
+        New Page
+      </Button>
+    {/if}
   </div>
 
   {#if loading}
@@ -168,13 +189,15 @@
                 <Button variant="ghost" target="_blank" size="sm" href={clientResolver(resolve, `/${page.page_path}`)}>
                   View
                 </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onclick={() => goto(clientResolver(resolve, `/manage/app/pages/${page.id}`))}
-                >
-                  Edit
-                </Button>
+                {#if editable === null || editable?.includes(page.id)}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onclick={() => goto(clientResolver(resolve, `/manage/app/pages/${page.id}`))}
+                  >
+                    Edit
+                  </Button>
+                {/if}
               </Table.Cell>
             </Table.Row>
           {/each}
