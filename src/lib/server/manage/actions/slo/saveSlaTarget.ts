@@ -12,7 +12,7 @@ import {
   type SloScopeType,
 } from "$lib/server/services/slo.js";
 import { ActionError } from "../../types.js";
-import { pageRef, pagesOfSlaTarget } from "../../pageTargets.js";
+import { mergeTargets, pagesOfSlaScope, pagesOfSlaTarget } from "../../pageTargets.js";
 import type { ActionDefinition } from "../../types.js";
 
 interface Payload {
@@ -55,11 +55,11 @@ export default {
   action: "saveSlaTarget",
   audit: { targetType: "sla_target" },
   // Where the target is now, and where this save would put it.
-  pageTargets: async (data) => {
-    const current = await pagesOfSlaTarget(data.id);
-    const next = String(data.scope_type ?? "MONITOR") === "PAGE" ? pageRef(String(data.scope_ref ?? "").trim()) : [];
-    return current === "ALL" || next === "ALL" ? "ALL" : [...current, ...next];
-  },
+  pageTargets: async (data) =>
+    mergeTargets(
+      await pagesOfSlaTarget(data.id),
+      await pagesOfSlaScope(String(data.scope_type ?? "MONITOR"), String(data.scope_ref ?? "").trim()),
+    ),
   handler: async (data: Payload) => {
     const name = String(data.name ?? "").trim();
     if (!name) throw new ActionError(400, "A name is required");

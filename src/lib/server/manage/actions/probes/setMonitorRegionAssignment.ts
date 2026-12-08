@@ -5,6 +5,7 @@ import { reconcileProbeAssignments } from "$lib/server/probes/reconcile.js";
 import { MERGED_REGION_ID } from "$lib/server/db/regions.js";
 import { ActionError } from "../../types.js";
 import type { ActionDefinition } from "../../types.js";
+import { pagesOfMonitors } from "../../pageTargets.js";
 
 interface Payload {
   monitor_tag?: string;
@@ -34,6 +35,7 @@ interface Payload {
  */
 export default {
   action: "setMonitorRegionAssignment",
+  pageTargets: (data) => pagesOfMonitors([String(data.monitor_tag ?? "").trim()]),
   audit: { targetType: "probe_region" },
   handler: async (data: Payload) => {
     const monitorTag = String(data.monitor_tag ?? "").trim();

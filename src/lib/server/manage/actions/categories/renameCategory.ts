@@ -1,6 +1,7 @@
 import db from "$lib/server/db/db.js";
 import { ActionError } from "../../types.js";
 import type { ActionDefinition } from "../../types.js";
+import { pagesOfCategory } from "../../pageTargets.js";
 
 interface Payload {
   from?: string;
@@ -17,6 +18,7 @@ interface Payload {
  */
 export default {
   action: "renameCategory",
+  pageTargets: (data) => pagesOfCategory(data.from),
   audit: { targetType: "monitor" },
   handler: async (data: Payload) => {
     const from = String(data.from ?? "").trim();

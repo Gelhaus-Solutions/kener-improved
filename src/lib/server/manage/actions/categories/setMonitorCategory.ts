@@ -1,6 +1,7 @@
 import db from "$lib/server/db/db.js";
 import { ActionError } from "../../types.js";
 import type { ActionDefinition } from "../../types.js";
+import { pagesOfMonitors } from "../../pageTargets.js";
 
 interface Payload {
   tag?: string;
@@ -16,6 +17,7 @@ interface Payload {
  */
 export default {
   action: "setMonitorCategory",
+  pageTargets: (data) => pagesOfMonitors([String(data.tag ?? "").trim()]),
   audit: { targetType: "monitor" },
   handler: async (data: Payload) => {
     const tag = String(data.tag ?? "").trim();

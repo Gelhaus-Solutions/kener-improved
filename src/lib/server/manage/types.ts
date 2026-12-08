@@ -118,8 +118,8 @@ export interface ActionDefinition<T = Record<string, unknown>> {
    * The status pages this call writes to (KENER-69), checked against the page
    * limit of the caller's roles by `requirePageScope`.
    *
-   * Required in effect for every `pages.write` action: without it a limited
-   * caller is refused.
+   * Required in effect for every action under a permission in
+   * `requirePageScope`'s list: without it a limited caller is refused.
    */
   pageTargets?: (data: T) => PageTargets | Promise<PageTargets>;
 

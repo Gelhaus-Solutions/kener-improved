@@ -2,6 +2,7 @@ import GC from "$lib/global-constants.js";
 import { normaliseMonitoringDataUpdate, UpdateMonitoringData } from "$lib/server/controllers/controller.js";
 import { ActionError } from "../../types.js";
 import type { ActionDefinition, LegacyPayload } from "../../types.js";
+import { pagesOfMonitors } from "../../pageTargets.js";
 
 /**
  * Rewrites a monitor's history over a window.
@@ -20,6 +21,7 @@ import type { ActionDefinition, LegacyPayload } from "../../types.js";
  */
 export default {
   action: "updateMonitoringData",
+  pageTargets: (data) => pagesOfMonitors([data.monitor_tag]),
   schema: (data: Record<string, unknown>): LegacyPayload => {
     try {
       // Type is fixed here, not taken from the caller: letting a payload choose

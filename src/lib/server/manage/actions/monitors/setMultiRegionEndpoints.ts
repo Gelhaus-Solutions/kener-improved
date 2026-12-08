@@ -3,6 +3,7 @@ import GC from "$lib/global-constants.js";
 import { CreateMonitor, UpdateMonitor, GetMonitorsParsed } from "$lib/server/controllers/monitorsController.js";
 import { ActionError } from "../../types.js";
 import type { ActionDefinition } from "../../types.js";
+import { pagesOfMonitors } from "../../pageTargets.js";
 
 /**
  * B12c. The regional endpoints of one multi-region service.
@@ -64,6 +65,7 @@ function endpointTag(parentTag: string, regionCode: string): string {
 
 export default {
   action: "setMultiRegionEndpoints",
+  pageTargets: (data) => pagesOfMonitors([String(data.monitor_tag ?? "").trim()]),
   audit: { targetType: "monitor" },
   handler: async (data: Payload) => {
     const parentTag = String(data.monitor_tag ?? "").trim();

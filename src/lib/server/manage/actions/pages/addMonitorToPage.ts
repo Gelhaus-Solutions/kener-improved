@@ -1,5 +1,5 @@
 import { AddMonitorToPage } from "$lib/server/controllers/pagesController.js";
-import { pageRef } from "../../pageTargets.js";
+import { mergeTargets, pageRef, pagesOfMonitors } from "../../pageTargets.js";
 import type { ActionDefinition, LegacyPayload } from "../../types.js";
 
 /**
@@ -7,7 +7,8 @@ import type { ActionDefinition, LegacyPayload } from "../../types.js";
  */
 export default {
   action: "addMonitorToPage",
-  pageTargets: (data) => pageRef(data.page_id),
+  // The monitor too: putting one on a page is how a limit would gain it, or take it from another.
+  pageTargets: async (data) => mergeTargets(pageRef(data.page_id), await pagesOfMonitors([data.monitor_tag])),
   handler: async (data: LegacyPayload) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let resp: any;

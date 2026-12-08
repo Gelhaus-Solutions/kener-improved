@@ -3,12 +3,14 @@ import db from "$lib/server/db/db";
 import { type MonitoringStatus } from "$lib/types/status.js";
 import { json } from "@sveltejs/kit";
 import type { ActionDefinition, LegacyPayload } from "../../types.js";
+import { pagesOfMonitors } from "../../pageTargets.js";
 
 /**
  * Transcribed from the inherited action chain; behaviour unchanged.
  */
 export default {
   action: "deleteMonitorData",
+  pageTargets: (data) => pagesOfMonitors([data.tag]),
   audit: { targetType: "monitor" },
   handler: async (data: LegacyPayload) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

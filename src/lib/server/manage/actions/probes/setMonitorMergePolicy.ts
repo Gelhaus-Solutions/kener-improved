@@ -3,6 +3,7 @@ import { MERGED_REGION_ID } from "$lib/server/db/regions.js";
 import { MERGE_POLICIES, SOURCE_MODES } from "$lib/server/probes/merge.js";
 import { ActionError } from "../../types.js";
 import type { ActionDefinition } from "../../types.js";
+import { pagesOfMonitors } from "../../pageTargets.js";
 
 interface SourcePatch {
   region_id?: number;
@@ -45,6 +46,7 @@ function optionalNonNegative(raw: unknown, field: string): number | null | undef
  */
 export default {
   action: "setMonitorMergePolicy",
+  pageTargets: (data) => pagesOfMonitors([String(data.monitor_tag ?? "").trim()]),
   audit: { targetType: "monitor" },
   handler: async (data: Payload) => {
     const monitorTag = String(data.monitor_tag ?? "").trim();

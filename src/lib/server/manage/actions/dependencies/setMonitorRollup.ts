@@ -3,6 +3,7 @@ import { isComponentImpact } from "$lib/server/incidents/impact.js";
 import GC from "$lib/global-constants.js";
 import { ActionError } from "../../types.js";
 import type { ActionDefinition } from "../../types.js";
+import { pagesOfMonitors } from "../../pageTargets.js";
 
 interface Payload {
   monitor_tag: string;
@@ -34,6 +35,7 @@ const MODES = ["NONE", "WORST", "WEIGHTED"];
 export default {
   action: "setMonitorRollup",
   permission: "monitors.write",
+  pageTargets: (data) => pagesOfMonitors([data.monitor_tag]),
   audit: { targetType: "monitor_rollup" },
   handler: async (data: Payload) => {
     const tag = String(data.monitor_tag ?? "");

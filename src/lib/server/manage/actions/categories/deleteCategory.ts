@@ -1,6 +1,7 @@
 import db from "$lib/server/db/db.js";
 import { ActionError } from "../../types.js";
 import type { ActionDefinition } from "../../types.js";
+import { pagesOfCategory } from "../../pageTargets.js";
 
 interface Payload {
   name?: string;
@@ -16,6 +17,7 @@ interface Payload {
  */
 export default {
   action: "deleteCategory",
+  pageTargets: (data) => pagesOfCategory(data.name),
   audit: { targetType: "monitor" },
   handler: async (data: Payload) => {
     const name = String(data.name ?? "").trim();

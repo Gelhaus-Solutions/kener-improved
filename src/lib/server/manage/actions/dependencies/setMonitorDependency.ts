@@ -2,6 +2,7 @@ import db from "$lib/server/db/db.js";
 import { wouldCreateCycle } from "$lib/server/incidents/rollup.js";
 import { ActionError } from "../../types.js";
 import type { ActionDefinition } from "../../types.js";
+import { pagesOfMonitors } from "../../pageTargets.js";
 
 interface Payload {
   parent_monitor_tag: string;
@@ -26,6 +27,7 @@ const PROPAGATIONS = ["WORST", "WEIGHTED", "NONE"];
 export default {
   action: "setMonitorDependency",
   permission: "monitors.write",
+  pageTargets: (data) => pagesOfMonitors([data.parent_monitor_tag, data.child_monitor_tag]),
   audit: { targetType: "component_dependency" },
   handler: async (data: Payload) => {
     const parent = String(data.parent_monitor_tag ?? "");
