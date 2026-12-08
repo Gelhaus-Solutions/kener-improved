@@ -114,6 +114,8 @@ export interface MonitorWithStatusInput {
 }
 
 export interface CreateMaintenanceInput {
+  /** D4. YES silences alerting for the window, NO keeps paging through it. */
+  suppress_alerts?: string;
   title: string;
   description?: string | null;
   start_date_time: number; // Unix timestamp - when the first occurrence starts
@@ -348,6 +350,7 @@ export const CreateMaintenance = async (data: CreateMaintenanceInput): Promise<{
 
   // Create the maintenance record
   const maintenance = await db.createMaintenance({
+    suppress_alerts: data.suppress_alerts,
     title: data.title,
     description: data.description || null,
     start_date_time: data.start_date_time,
