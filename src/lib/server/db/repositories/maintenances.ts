@@ -40,6 +40,8 @@ export class MaintenancesRepository extends BaseRepository {
       // silently dropped and the row takes the column default instead.
       suppress_alerts: data.suppress_alerts || "YES",
       reminder_lead_times: data.reminder_lead_times ?? null,
+      notify_started: data.notify_started ?? null,
+      notify_ended: data.notify_ended ?? null,
       created_at: this.knexUnscoped.fn.now(),
       updated_at: this.knexUnscoped.fn.now(),
     };
@@ -478,7 +480,7 @@ export class MaintenancesRepository extends BaseRepository {
       .andWhere("maintenances.status", GC.ACTIVE)
       .andWhere("maintenances_events.start_date_time", "<=", currentTimestamp)
       .andWhere("maintenances_events.end_date_time", ">=", currentTimestamp)
-      .select("maintenances_events.*", "maintenances.title", "maintenances.description");
+      .select("maintenances_events.*", "maintenances.title", "maintenances.description", "maintenances.notify_started");
   }
 
   /**
@@ -492,7 +494,7 @@ export class MaintenancesRepository extends BaseRepository {
       .andWhere("maintenances.status", GC.ACTIVE)
       .andWhere("maintenances_events.start_date_time", "<=", currentTimestamp)
       .andWhere("maintenances_events.end_date_time", ">=", currentTimestamp)
-      .select("maintenances_events.*", "maintenances.title", "maintenances.description");
+      .select("maintenances_events.*", "maintenances.title", "maintenances.description", "maintenances.notify_started");
   }
 
   /**
@@ -504,7 +506,7 @@ export class MaintenancesRepository extends BaseRepository {
       .join("maintenances", "maintenances_events.maintenance_id", "maintenances.id")
       .where("maintenances_events.status", GC.ONGOING)
       .andWhere("maintenances_events.end_date_time", "<", currentTimestamp)
-      .select("maintenances_events.*", "maintenances.title", "maintenances.description");
+      .select("maintenances_events.*", "maintenances.title", "maintenances.description", "maintenances.notify_ended");
   }
 
   async deleteMaintenanceEvent(id: number): Promise<number> {

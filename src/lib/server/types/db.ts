@@ -836,6 +836,9 @@ export interface MaintenanceRecord {
   is_global: string;
   /** KENER-82. JSON list of reminder lead times in minutes; null follows the site setting. */
   reminder_lead_times?: string | null;
+  /** KENER-82. YES or NO for this window's start and end notices; null follows the site setting. */
+  notify_started?: string | null;
+  notify_ended?: string | null;
 }
 
 export interface MaintenanceRecordInsert {
@@ -850,6 +853,8 @@ export interface MaintenanceRecordInsert {
   status?: "ACTIVE" | "INACTIVE";
   is_global?: string;
   reminder_lead_times?: string | null;
+  notify_started?: string | null;
+  notify_ended?: string | null;
 }
 
 // ============ maintenance_monitors table ============
@@ -926,6 +931,9 @@ export interface MaintenanceEventRecordDetailed {
   transition_seq?: number;
   /** The parent maintenance's own lead times, when the query joined them. */
   reminder_lead_times?: string | null;
+  /** The parent maintenance's own notice choices, when the query joined them. */
+  notify_started?: string | null;
+  notify_ended?: string | null;
 }
 
 export interface MaintenanceEventRecordInsert {
