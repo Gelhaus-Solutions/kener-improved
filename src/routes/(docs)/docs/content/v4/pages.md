@@ -90,7 +90,7 @@ Set the categories themselves under **Status page → Categories**, where you ca
 Controls whether this page is listed in the switcher shown on public pages. On by default.
 
 > [!IMPORTANT]
-> This affects navigation only. Turning it off does not make the page private: it stays reachable at its own address and anyone with the link can open it.
+> This affects navigation only. Turning it off does not make the page private: it stays reachable at its own address and anyone with the link can open it. To restrict who can open it, see [Private pages](#private-pages).
 
 Enable the switcher itself site-wide with `showSwitcher` in [Site Configuration](/docs/v4/setup/site-configuration), and order its entries with `pageOrderingSettings`.
 
@@ -112,6 +112,45 @@ When a field is left empty, the site-level value is used. When the site-level va
 
 > [!TIP]
 > Upload a 1200×630 image for best results across social platforms.
+
+## Private pages {#private-pages}
+
+Set who may open a page on its **Access** card:
+
+| Mode       | Who can open it                                                |
+| ---------- | -------------------------------------------------------------- |
+| `Public`   | Anyone. The default.                                           |
+| `Password` | Anyone with the page password.                                 |
+| `Viewers`  | People you add under **Pages → Viewers**, signing in by email. |
+
+Click **Save access** after changes. On a page that is not public, these can always open it:
+
+- dashboard users who can see hidden monitors;
+- viewers granted the page, on a password page too;
+- addresses in **Open without signing in from**: one address or CIDR range per line. Behind a reverse proxy, set `ADDRESS_HEADER` and `XFF_DEPTH` as described in [Environment Variables](/docs/v4/setup/environment-variables#kener-admin-allowlist).
+
+### Password {#private-pages-password}
+
+- At least 8 characters. Leave **New password** empty to keep the current one.
+- An unlocked browser stays unlocked for 30 days, or until the expiry. Setting a new password ends every unlock made with the old one.
+- After **Expires**, the password opens nothing until you set a new expiry or password.
+- More than 10 tries on one page from one address within 15 minutes are refused.
+
+### Viewers {#private-pages-viewers}
+
+[Email Setup](/docs/v4/setup/email-setup) is required.
+
+1. Go to **Pages → Viewers** and click **Add viewer**.
+2. Enter the email address and tick the pages this person may read.
+3. The viewer opens the page, enters the address and signs in with the 6-digit code sent to it. The code is valid for 10 minutes and 5 tries.
+
+A sign-in lasts 30 days. Disabling a viewer, removing them, taking a page away from them or changing their address signs them out.
+
+### What else becomes private {#private-pages-monitors}
+
+- A monitor that appears only on pages closed to the visitor is private too: its badge, embed, monitor page and RSS feed answer `401`. A monitor that also appears on an open page, or on no page, stays public.
+- Incidents, maintenances, feeds and the live updates leave out what the visitor may not read.
+- Pages a visitor cannot open are left out of the page switcher and the sitemap. Pages that are not public are never indexed or stored by shared caches.
 
 ## Delete a page {#delete-a-page}
 
