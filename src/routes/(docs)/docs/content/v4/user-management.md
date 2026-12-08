@@ -65,6 +65,21 @@ Permissions are enforced at both the **route level** (page access) and the **act
 
 From the roles table, click **Permissions** on any role to view or edit its permissions. Permissions are grouped by domain and can be toggled individually. Readonly (built-in) roles show permissions in read-only mode.
 
+### Limit a role to status pages {#limit-a-role-to-status-pages}
+
+In a custom role's **Permissions** panel, set **Status pages** to **Only these pages**, tick the pages and click **Save**. Built-in roles always cover all pages.
+
+The limit applies to changes, not to viewing. A limited role can change:
+
+- the ticked pages, their custom domains and page SLOs
+- a monitor only if every page that shows it, directly or through a group or dependency, is ticked. A monitor on no page is out of reach
+- incidents, maintenances and alerts only if every affected monitor passes
+
+It cannot create pages or monitors, or create global incidents and maintenances. A user with the same permission from an unlimited role is not limited.
+
+> [!WARNING]
+> The limit does not cover trigger definitions, inbound endpoints, region rules or site settings. A role with `roles.assign_permissions` can lift it, and API keys are not limited. Leave those permissions off a limited role.
+
 ### Managing role users {#managing-role-users}
 
 Click **Users** on any role to see assigned users. Users with `roles.assign_users` permission can add or remove users from roles.
