@@ -130,7 +130,7 @@ const maintainPartitions = async (): Promise<string[]> => {
   } catch (error) {
     // Same reasoning as the audit and session prunes: housekeeping riding along
     // must never fail the retention delete people actually notice. A missing
-    // partition is also not urgent — writes land in the DEFAULT partition until
+    // partition is also not urgent: writes land in the DEFAULT partition until
     // the next pass, which is exactly what it is there for.
     console.error("Partition maintenance failed:", error);
     return [];
@@ -180,18 +180,15 @@ const addWorker = () => {
 
     // I3d: one of exactly three genuinely cross-tenant jobs.
     //
-    // Retention is per-org configuration - `dataRetentionPolicy` and
-    // `auditRetentionDays` are `site_data` rows, and `site_data` is per-org as of
-    // I3b - so this cannot be one sweep over every row. It is a loop over orgs,
-    // each iteration inside that org's context, which is also what makes the
-    // pruning queries scoped without any of them changing.
+    // Monitoring data retention is a loop over orgs, each iteration inside that
+    // org's context, which is also what makes the pruning queries scoped
+    // without any of them changing.
     //
     // The job payload carries no `org_id`, so `createWorker` runs it under
     // `runAcrossOrgs`; reading the org list is exactly what that is for.
     const orgIds = await db.getActiveOrgIds();
 
     let deletedRows = 0;
-    let prunedAuditRows = 0;
     let skipped = true;
     let retentionDays = defaultPolicy.retentionDays;
 
@@ -199,19 +196,18 @@ const addWorker = () => {
       // One org failing must not stop the others: a bad retention value in one
       // tenant is not a reason to stop pruning every other tenant's data.
       try {
-        const perOrg = await runWithOrg(orgId, async () => {
-          const result = await runDailyCleanup();
-          const audit = await pruneAuditLog();
-          return { result, audit };
-        });
-        deletedRows += perOrg.result.deletedRows;
-        prunedAuditRows += perOrg.audit;
-        if (!perOrg.result.skipped) skipped = false;
-        retentionDays = perOrg.result.retentionDays;
+        const result = await runWithOrg(orgId, () => runDailyCleanup());
+        deletedRows += result.deletedRows;
+        if (!result.skipped) skipped = false;
+        retentionDays = result.retentionDays;
       } catch (error) {
         console.error(`Daily cleanup failed for org ${orgId}:`, error);
       }
     }
+
+    // Once, across orgs: `auditRetentionDays` is the instance's, and the loop
+    // above skips suspended orgs, whose audit rows must age out all the same.
+    const prunedAuditRows = await pruneAuditLog();
 
     // Sessions belong to users, not to orgs, so this one stays a single sweep.
     const prunedSessions = await pruneSessions();

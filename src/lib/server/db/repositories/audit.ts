@@ -1,4 +1,5 @@
 import { BaseRepository, type CountResult } from "./base.js";
+import { runAcrossOrgs } from "../orgContext.js";
 import { hasDeclarativePartitioning } from "../capabilities.js";
 import type { AuditLogRecord, AuditLogInsert, AuditLogFilter } from "../../types/db.js";
 
@@ -20,7 +21,12 @@ export class AuditRepository extends BaseRepository {
     if (rows.length === 0) return;
     // Chunked because SQLite caps bound variables per statement and a burst of
     // admin activity can flush a large batch.
-    await this.knexUnscoped.batchInsert("audit_log", rows, 100);
+    //
+    // Across orgs, deliberately: each row carries the org captured when it was
+    // recorded, and one flush holds rows from several. Under row-level security
+    // the flush would otherwise run in whichever request's org scheduled the
+    // timer, and the database would refuse every other org's rows.
+    await runAcrossOrgs(() => this.knexUnscoped.batchInsert("audit_log", rows, 100));
   }
 
   async getAuditLogPaginated(filter: AuditLogFilter, page: number, limit: number): Promise<AuditLogRecord[]> {
@@ -41,20 +47,25 @@ export class AuditRepository extends BaseRepository {
   }
 
   /**
-   * Deletes rows older than `cutoffTs`. The only deletion this repository can
-   * express, and the only one retention needs.
+   * Deletes every org's rows older than `cutoffTs`. The only deletion this
+   * repository can express, and the only one retention needs.
+   *
+   * Every org's, because retention is the instance's (`auditRetentionDays` is an
+   * instance-scoped key), and a suspended org's rows age out like anyone's.
    *
    * On Postgres the app role has no DELETE privilege, so this goes through the
-   * SECURITY DEFINER function the append-only migration created. Elsewhere it is
-   * a plain delete, because there is no privilege to route around.
+   * owner's SECURITY DEFINER `audit_log_prune`. Elsewhere it is a plain delete,
+   * because there is no privilege to route around.
    */
   async prune(cutoffTs: number): Promise<number> {
-    if (hasDeclarativePartitioning(this.knexUnscoped)) {
-      // Same capability, same dialect: Postgres. Others delete directly below.
-      const result = await this.knexUnscoped.raw("SELECT audit_log_prune(?) AS removed", [cutoffTs]);
-      return Number(result?.rows?.[0]?.removed ?? 0);
-    }
-    return await this.table("audit_log").where("ts", "<", cutoffTs).del();
+    return await runAcrossOrgs(async () => {
+      if (hasDeclarativePartitioning(this.knexUnscoped)) {
+        // Same capability, same dialect: Postgres. Others delete directly below.
+        const result = await this.knexUnscoped.raw("SELECT audit_log_prune(?::integer) AS removed", [cutoffTs]);
+        return Number(result?.rows?.[0]?.removed ?? 0);
+      }
+      return await this.knexUnscoped("audit_log").where("ts", "<", cutoffTs).del();
+    });
   }
 
   private applyFilter<T extends { where: (...args: never[]) => T }>(query: T, filter: AuditLogFilter): T {
