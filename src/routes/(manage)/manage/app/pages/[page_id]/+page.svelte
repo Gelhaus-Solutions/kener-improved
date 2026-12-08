@@ -29,6 +29,7 @@
   import { resolve } from "$app/paths";
   import clientResolver from "$lib/client/resolver.js";
   import GC from "$lib/global-constants.js";
+  import PageAccessCard from "./components/PageAccessCard.svelte";
 
   // Default page settings
   const defaultPageSettings: PageSettingsType = {
@@ -976,6 +977,8 @@
           {/if}
         </Card.Content>
       </Card.Root>
+
+      <PageAccessCard pageId={Number(pageId)} {isNew} />
 
       <!-- Display Settings Card -->
       <Card.Root>

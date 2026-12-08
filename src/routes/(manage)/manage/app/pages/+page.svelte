@@ -16,6 +16,12 @@
   import type { PageRecord } from "$lib/server/types/db.js";
   import { resolve } from "$app/paths";
   import clientResolver from "$lib/client/resolver.js";
+  import SectionTabs from "../../section-tabs.svelte";
+  import { PAGES_TABS } from "./tabs.js";
+  import { canReachRoute, routeIdForManageUrl } from "$lib/routePermissions.js";
+
+  let { data } = $props();
+  const tabs = PAGES_TABS.filter((tab) => canReachRoute(data.userPermissions, routeIdForManageUrl(tab.url)));
 
   interface PageWithMonitors extends PageRecord {
     monitors?: { monitor_tag: string }[];
@@ -85,6 +91,7 @@
   });
 </script>
 
+<SectionTabs {tabs} />
 <div class="flex w-full flex-col gap-4 p-4">
   <!-- Header -->
   <div class="mb-4 flex justify-end">
