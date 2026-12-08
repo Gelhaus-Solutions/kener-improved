@@ -19,7 +19,7 @@ import { GetSiteURL } from "$lib/server/controllers/siteDataController";
 import serverResolver from "$lib/server/resolver";
 import { readRequestBody } from "$lib/server/requestBody";
 import { isValidRrule, isValidTimezone } from "$lib/maintenanceOccurrences";
-import { leadTimesBodyError, leadTimesToMinutes } from "$lib/maintenanceLeadTimes";
+import { leadTimesBodyError, leadTimesToMinutes, noticeBodyError, readNotice } from "$lib/maintenanceLeadTimes";
 
 async function buildMaintenanceResponse(maintenanceId: number): Promise<MaintenanceResponse | null> {
   const maintenance = await db.getMaintenanceById(maintenanceId);
@@ -35,6 +35,8 @@ async function buildMaintenanceResponse(maintenanceId: number): Promise<Maintena
     rrule: maintenance.rrule,
     timezone: maintenance.timezone,
     reminder_lead_times: leadTimesToMinutes(maintenance.reminder_lead_times),
+    notify_started: readNotice(maintenance.notify_started),
+    notify_ended: readNotice(maintenance.notify_ended),
     duration_seconds: maintenance.duration_seconds,
     status: maintenance.status as "ACTIVE" | "INACTIVE",
     monitors: monitors.map((m) => ({
@@ -108,9 +110,12 @@ export const PATCH: RequestHandler = async ({ locals, request }) => {
     return json(errorResponse, { status: 400 });
   }
 
-  const leadTimesError = leadTimesBodyError(body.reminder_lead_times);
-  if (leadTimesError) {
-    const errorResponse: BadRequestResponse = { error: { code: "BAD_REQUEST", message: leadTimesError } };
+  const notificationError =
+    leadTimesBodyError(body.reminder_lead_times) ??
+    noticeBodyError("notify_started", body.notify_started) ??
+    noticeBodyError("notify_ended", body.notify_ended);
+  if (notificationError) {
+    const errorResponse: BadRequestResponse = { error: { code: "BAD_REQUEST", message: notificationError } };
     return json(errorResponse, { status: 400 });
   }
 
@@ -172,6 +177,12 @@ export const PATCH: RequestHandler = async ({ locals, request }) => {
   }
   if (body.reminder_lead_times !== undefined) {
     updateData.reminder_lead_times = body.reminder_lead_times;
+  }
+  if (body.notify_started !== undefined) {
+    updateData.notify_started = body.notify_started;
+  }
+  if (body.notify_ended !== undefined) {
+    updateData.notify_ended = body.notify_ended;
   }
   if (body.duration_seconds !== undefined) {
     updateData.duration_seconds = body.duration_seconds;

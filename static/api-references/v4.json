@@ -2439,7 +2439,7 @@
         "properties": {
           "page_path": {
             "type": "string",
-            "description": "New path for the page, sanitized to a lowercase single segment. For the home page (addressed as `~home`), sending back `~home` is a no-op and any other value returns `400` — its path is fixed."
+            "description": "New path for the page, sanitized to a lowercase single segment. For the home page (addressed as `~home`), sending back `~home` is a no-op and any other value returns `400`: its path is fixed."
           },
           "page_title": {
             "type": "string"
@@ -2539,6 +2539,28 @@
             "description": "Minutes before the start at which a reminder goes out, each once. The smallest also marks the occurrence ready. Null follows the site setting. An out of range value returns 400.",
             "examples": [[1440, 60]]
           },
+          "notify_started": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether subscribers get this maintenance's start notice. Null follows the site setting."
+          },
+          "notify_ended": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether subscribers get this maintenance's end notice. Completed and cancelled both count. Null follows the site setting."
+          },
           "duration_seconds": {
             "type": "integer",
             "minimum": 1
@@ -2614,6 +2636,28 @@
             "description": "Minutes before the start at which a reminder goes out, each once. The smallest also marks the occurrence ready. Null follows the site setting. An out of range value returns 400.",
             "examples": [[1440, 60]]
           },
+          "notify_started": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether subscribers get this maintenance's start notice. Null follows the site setting."
+          },
+          "notify_ended": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether subscribers get this maintenance's end notice. Completed and cancelled both count. Null follows the site setting."
+          },
           "duration_seconds": {
             "type": "integer",
             "minimum": 1
@@ -2673,6 +2717,28 @@
             ],
             "description": "Minutes before the start at which a reminder goes out, each once. The smallest also marks the occurrence ready. Null follows the site setting. An out of range value returns 400.",
             "examples": [[1440, 60]]
+          },
+          "notify_started": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether subscribers get this maintenance's start notice. Null follows the site setting."
+          },
+          "notify_ended": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether subscribers get this maintenance's end notice. Completed and cancelled both count. Null follows the site setting."
           },
           "duration_seconds": {
             "type": "integer",

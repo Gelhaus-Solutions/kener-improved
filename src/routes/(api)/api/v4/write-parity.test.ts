@@ -880,6 +880,27 @@ describe("v4 writes the dashboard cannot make keep working through the dashboard
     }
   });
 
+  it("returns notify_started and notify_ended from POST, GET and PATCH /maintenances", async () => {
+    await seed();
+    const body = { title: "Patch", start_date_time: FUTURE, rrule: "FREQ=DAILY", duration_seconds: 60 };
+    const created = await send(maintenances.POST, { ...body, notify_started: false });
+    const { maintenance: row } = await created.json();
+    const locals = await maintenanceLocals(row.id);
+    expect(row).toMatchObject({ notify_started: false, notify_ended: null });
+
+    await send(maintenance.PATCH, { notify_ended: true }, locals);
+    const fetched = await maintenance.GET({ locals } as unknown as RequestEvent as never);
+    expect((await fetched.json()).maintenance).toMatchObject({ notify_started: false, notify_ended: true });
+    const listed = await maintenances.GET({ url: new URL("http://x/") } as unknown as RequestEvent as never);
+    const rows: { id: number; notify_ended: boolean | null }[] = (await listed.json()).maintenances;
+    expect(rows.find((item) => item.id === row.id)?.notify_ended).toBe(true);
+
+    const cleared = await send(maintenance.PATCH, { notify_started: null }, locals);
+    expect((await cleared.json()).maintenance.notify_started).toBeNull();
+    expect((await send(maintenance.PATCH, { notify_ended: "NO" }, locals)).status).toBe(400);
+    expect((await send(maintenances.POST, { ...body, notify_started: 1 })).status).toBe(400);
+  });
+
   it("PATCH …/events/{event_id} returns 400 for a window shorter than one minute, and saves nothing", async () => {
     const f = await seed();
     const before = await signals();
