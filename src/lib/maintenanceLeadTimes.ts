@@ -11,6 +11,11 @@ export const MIN_LEAD_SECONDS = 60;
 export const MAX_LEAD_SECONDS = 90 * 24 * 3600;
 export const MAX_LEAD_COUNT = 8;
 
+/** How far ahead a recurring maintenance gets its occurrences when no lead time needs more. */
+export const EVENT_WINDOW_SECONDS = 7 * 24 * 3600;
+// Two runs of the hourly scheduler, so an occurrence exists before its largest lead even if one run is missed.
+const EVENT_WINDOW_SLACK_SECONDS = 2 * 3600;
+
 export interface LeadTimeSettings {
   reminder_buffer_hours?: number;
   reminder_lead_times_minutes?: number[];
@@ -91,6 +96,14 @@ export function readyBufferSeconds(leads: number[]): number {
 }
 
 /**
+ * How far ahead to create occurrences. An occurrence created inside a lead time
+ * is not reminded at it, so each one has to exist before its largest lead.
+ */
+export function eventWindowSeconds(leads: number[]): number {
+  return Math.max(EVENT_WINDOW_SECONDS, leads[0] + EVENT_WINDOW_SLACK_SECONDS);
+}
+
+/**
  * The reminders an occurrence has already passed when it is created or moved.
  * The creation notice stands in for those, so the smallest passed lead is where
  * reminding resumes. Null when no lead has been reached yet.
@@ -140,4 +153,29 @@ export function leadTimesBodyError(value: unknown): string | null {
   if (value === undefined || value === null) return null;
   const parsed = parseLeadTimeMinutes(value);
   return parsed.ok ? null : `reminder_lead_times: ${parsed.error}`;
+}
+
+/** A window's start or end notice: its own YES or NO, else the site's switch. */
+export function sendsNotice(own: string | null | undefined, site: boolean | undefined): boolean {
+  if (own === "YES") return true;
+  if (own === "NO") return false;
+  return !!site;
+}
+
+/** The error to answer a request with, or null when the value is absent, null or a boolean. */
+export function noticeBodyError(field: string, value: unknown): string | null {
+  if (value === undefined || value === null || typeof value === "boolean") return null;
+  return `${field} must be true, false or null`;
+}
+
+/** What a maintenance stores for a start or end notice; null follows the site setting. */
+export function serializeNotice(value: boolean | null | undefined): "YES" | "NO" | null {
+  if (value === undefined || value === null) return null;
+  return value ? "YES" : "NO";
+}
+
+/** The stored column as an API client reads it. */
+export function readNotice(stored: string | null | undefined): boolean | null {
+  if (stored === "YES") return true;
+  return stored === "NO" ? false : null;
 }

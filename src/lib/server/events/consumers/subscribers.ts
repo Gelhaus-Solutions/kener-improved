@@ -16,6 +16,7 @@ import type { MaintenanceEventRecordDetailed } from "../../types/db.js";
 import type { EventType } from "$lib/event-taxonomy.js";
 import type { EventConsumer, OutboxEvent, DeliveryTarget, DeliveryResult, DeliveryOptions } from "../types.js";
 import GC from "../../../global-constants.js";
+import { sendsNotice } from "../../../maintenanceLeadTimes.js";
 
 // Subscriber email as a consumer of the bus.
 //
@@ -185,8 +186,20 @@ async function isNotifiable(event: OutboxEvent): Promise<boolean> {
 
   const notification = MAINTENANCE_NOTIFICATIONS[event.type as EventType];
   if (!notification) return false;
-  if ((await maintenanceGates())[notification.gate] !== true) return false;
+  const own = await windowChoice(event, notification.gate);
+  if (!sendsNotice(own, (await maintenanceGates())[notification.gate])) return false;
   return await isShownOnStatusPage(event);
+}
+
+/** The maintenance's own YES or NO for its start or end notice, as the controller reads it (KENER-82). */
+async function windowChoice(event: OutboxEvent, gate: MaintenanceNotification["gate"]): Promise<string | null> {
+  if (gate !== "started" && gate !== "ended") return null;
+  const maintenanceEventId = Number(payloadOf(event).maintenance_event_id ?? event.aggregate_id);
+  if (!Number.isFinite(maintenanceEventId)) return null;
+  const maintenanceEvent = await db.getMaintenanceEventById(maintenanceEventId);
+  if (!maintenanceEvent) return null;
+  const maintenance = await db.getMaintenanceById(maintenanceEvent.maintenance_id);
+  return maintenance?.[gate === "started" ? "notify_started" : "notify_ended"] ?? null;
 }
 
 /**

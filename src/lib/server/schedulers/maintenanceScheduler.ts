@@ -5,12 +5,14 @@ import db from "../db/db.js";
 import type { MaintenanceRecord } from "../types/db.js";
 import { CreateMaintenanceEventWithNotification } from "../controllers/maintenanceController.js";
 import { getOccurrences } from "../../maintenanceOccurrences.js";
+import { eventWindowSeconds, resolveLeadTimes, type LeadTimeSettings } from "../../maintenanceLeadTimes.js";
+import { GetAllSiteData } from "../controllers/controller.js";
+import seedSiteData from "../db/seedSiteData.js";
 
 let maintenanceSchedulerQueue: Queue | null = null;
 let worker: Worker | null = null;
 const queueName = "maintenanceSchedulerQueue";
 const jobNamePrefix = "maintenanceSchedulerJob";
-const EVENT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 const getQueue = () => {
   if (!maintenanceSchedulerQueue) {
@@ -20,10 +22,13 @@ const getQueue = () => {
 };
 
 /**
- * Generate maintenance events for the next 7 days based on the RRULE
+ * Generate maintenance events from the RRULE for the next 7 days, or further when a reminder lead time is longer
  * All dates are stored in UTC
  */
-const generateEventsForMaintenance = async (maintenance: MaintenanceRecord): Promise<number> => {
+const generateEventsForMaintenance = async (
+  maintenance: MaintenanceRecord,
+  settings: LeadTimeSettings,
+): Promise<number> => {
   let eventsCreated = 0;
 
   // Skip one-time maintenances (COUNT=1) - they're handled at creation time
@@ -31,9 +36,10 @@ const generateEventsForMaintenance = async (maintenance: MaintenanceRecord): Pro
     return eventsCreated;
   }
 
-  // Define the window to generate events (now to 7 days ahead)
+  // Define the window to generate events
   const now = new Date();
-  const windowEnd = new Date(now.getTime() + EVENT_WINDOW_MS);
+  const leads = resolveLeadTimes(maintenance.reminder_lead_times, settings);
+  const windowEnd = new Date(now.getTime() + eventWindowSeconds(leads) * 1000);
 
   try {
     // Get all occurrences in the window
@@ -71,7 +77,7 @@ const generateEventsForMaintenance = async (maintenance: MaintenanceRecord): Pro
 };
 
 /**
- * Process all active recurring maintenances and generate events for the next 7 days
+ * Process all active recurring maintenances and generate their upcoming events
  */
 const processAllMaintenances = async (): Promise<{ total: number; eventsCreated: number }> => {
   let totalProcessed = 0;
@@ -81,6 +87,9 @@ const processAllMaintenances = async (): Promise<{ total: number; eventsCreated:
     // Get all active maintenances. Unscoped on purpose: the caller has already
     // entered one org's context, so this returns that org's maintenances.
     const maintenances = await db.getMaintenancesPaginated(1, 1000, { status: "ACTIVE" });
+    const settings =
+      (await GetAllSiteData()).globalMaintenanceNotificationSettings ||
+      seedSiteData.globalMaintenanceNotificationSettings;
 
     for (const maintenance of maintenances) {
       // Skip one-time maintenances
@@ -88,7 +97,7 @@ const processAllMaintenances = async (): Promise<{ total: number; eventsCreated:
         continue;
       }
 
-      const eventsCreated = await generateEventsForMaintenance(maintenance);
+      const eventsCreated = await generateEventsForMaintenance(maintenance, settings);
       totalEventsCreated += eventsCreated;
       totalProcessed++;
     }
@@ -146,7 +155,7 @@ const addWorker = () => {
 
 /**
  * Start the maintenance scheduler
- * Runs every hour to generate events for the next 7 days
+ * Runs every hour to generate upcoming events
  */
 export const start = async (options?: JobSchedulerTemplateOptions) => {
   if (!options) {

@@ -29,11 +29,15 @@ import type { EventType } from "$lib/event-taxonomy.js";
 import {
   MAX_LEAD_SECONDS,
   dueReminder,
+  eventWindowSeconds,
+  noticeBodyError,
   parseLeadTimeMinutes,
   passedLead,
   readyBufferSeconds,
   resolveLeadTimes,
+  sendsNotice,
   serializeLeadTimes,
+  serializeNotice,
 } from "../../maintenanceLeadTimes.js";
 
 // ============ Event emission ============
@@ -136,6 +140,9 @@ export interface CreateMaintenanceInput {
   is_global?: string;
   /** KENER-82. Minutes before the start at which a reminder goes out; empty or null follows the site setting. */
   reminder_lead_times?: number[] | null;
+  /** KENER-82. This window's start and end notices; null follows the site setting. */
+  notify_started?: boolean | null;
+  notify_ended?: boolean | null;
 }
 
 export interface UpdateMaintenanceInput {
@@ -152,6 +159,9 @@ export interface UpdateMaintenanceInput {
   is_global?: string;
   /** KENER-82. Minutes before the start at which a reminder goes out; empty or null follows the site setting. */
   reminder_lead_times?: number[] | null;
+  /** KENER-82. This window's start and end notices; null follows the site setting. */
+  notify_started?: boolean | null;
+  notify_ended?: boolean | null;
 }
 
 export interface CreateMaintenanceEventInput {
@@ -354,6 +364,12 @@ const storedLeadTimes = (minutes: number[] | null | undefined): string | null =>
   return serializeLeadTimes(parsed.seconds);
 };
 
+const storedNotice = (field: string, value: boolean | null | undefined): "YES" | "NO" | null => {
+  const error = noticeBodyError(field, value);
+  if (error) throw new Error(error);
+  return serializeNotice(value);
+};
+
 const assertMaintenanceFields = (data: CreateMaintenanceInput): void => {
   if (!data.title) {
     throw new Error("Title is required");
@@ -373,6 +389,8 @@ export const CreateMaintenance = async (data: CreateMaintenanceInput): Promise<{
   assertMaintenanceFields(data);
   const timezone = parseTimezone(data.timezone);
   const reminder_lead_times = storedLeadTimes(data.reminder_lead_times);
+  const notify_started = storedNotice("notify_started", data.notify_started);
+  const notify_ended = storedNotice("notify_ended", data.notify_ended);
 
   // Create the maintenance record
   const maintenance = await db.createMaintenance({
@@ -385,6 +403,8 @@ export const CreateMaintenance = async (data: CreateMaintenanceInput): Promise<{
     status: "ACTIVE",
     is_global: data.is_global || "YES",
     reminder_lead_times,
+    notify_started,
+    notify_ended,
   });
 
   // Add monitors with their status to the maintenance if provided
@@ -581,7 +601,12 @@ const replaceUpcomingEvents = async (maintenance: MaintenanceRecord, isOneTime: 
       starts = pending.length > 0 ? [maintenance.start_date_time] : [];
     } else {
       // The maintenance scheduler's window, so no moved event lands where the scheduler would not have put one
-      const windowEnd = new Date(nowDate.getTime() + 7 * 24 * 3600 * 1000);
+      const siteData = await GetAllSiteData();
+      const leads = resolveLeadTimes(
+        maintenance.reminder_lead_times,
+        siteData.globalMaintenanceNotificationSettings || seedSiteData.globalMaintenanceNotificationSettings,
+      );
+      const windowEnd = new Date(nowDate.getTime() + eventWindowSeconds(leads) * 1000);
       const inWindow = getOccurrences(maintenance, nowDate, { to: windowEnd });
       const occurrences = inWindow.length > 0 ? inWindow : getOccurrences(maintenance, nowDate, { limit: 1 });
       starts = occurrences.map((date) => Math.floor(date.getTime() / 1000));
@@ -613,6 +638,24 @@ const replaceUpcomingEvents = async (maintenance: MaintenanceRecord, isOneTime: 
   await GenerateMaintenanceEvents(maintenance);
 };
 
+/** A lead added to an event already inside it must not remind at once, so it counts as passed. */
+const markPassedLeads = async (maintenance: MaintenanceRecord): Promise<void> => {
+  const siteData = await GetAllSiteData();
+  const leads = resolveLeadTimes(
+    maintenance.reminder_lead_times,
+    siteData.globalMaintenanceNotificationSettings || seedSiteData.globalMaintenanceNotificationSettings,
+  );
+  const now = GetNowTimestampUTC();
+
+  for (const event of await db.getMaintenanceEventsByMaintenanceId(maintenance.id)) {
+    if (event.status !== "SCHEDULED") continue;
+    const passed = passedLead(leads, event.start_date_time, now);
+    if (passed !== null && passed < (event.last_reminder_lead ?? Infinity)) {
+      await db.updateMaintenanceEvent(event.id, { last_reminder_lead: passed });
+    }
+  }
+};
+
 export const UpdateMaintenance = async (id: number, data: UpdateMaintenanceInput): Promise<number> => {
   const existing = await db.getMaintenanceById(id);
   if (!existing) {
@@ -620,13 +663,25 @@ export const UpdateMaintenance = async (id: number, data: UpdateMaintenanceInput
   }
 
   // Extract monitors separately as it's not part of the record
-  const { monitors, reminder_lead_times: leadTimesInput, ...updateData } = data;
+  const {
+    monitors,
+    reminder_lead_times: leadTimesInput,
+    notify_started: notifyStarted,
+    notify_ended: notifyEnded,
+    ...updateData
+  } = data;
   if (data.timezone !== undefined) {
     updateData.timezone = parseTimezone(data.timezone);
   }
   const record: Partial<MaintenanceRecordInsert> = { ...updateData };
   if (leadTimesInput !== undefined) {
     record.reminder_lead_times = storedLeadTimes(leadTimesInput);
+  }
+  if (notifyStarted !== undefined) {
+    record.notify_started = storedNotice("notify_started", notifyStarted);
+  }
+  if (notifyEnded !== undefined) {
+    record.notify_ended = storedNotice("notify_ended", notifyEnded);
   }
 
   const isOneTime = isOneTimeRrule(data.rrule ?? existing.rrule);
@@ -656,6 +711,9 @@ export const UpdateMaintenance = async (id: number, data: UpdateMaintenanceInput
   }
 
   const updated = await db.getMaintenanceById(id);
+  if (updated && differs(record.reminder_lead_times, existing.reminder_lead_times)) {
+    await markPassedLeads(updated);
+  }
   if (scheduleChanged && updated) {
     await replaceUpcomingEvents(updated, isOneTime);
   }
@@ -813,10 +871,10 @@ export const UpdateMaintenanceEventStatus = async (id: number, status: string): 
     const siteData = await GetAllSiteData();
     const notificationSettings =
       siteData.globalMaintenanceNotificationSettings || seedSiteData.globalMaintenanceNotificationSettings;
-    if (notificationSettings.event_types.ended) {
+    const maintenance = await db.getMaintenanceById(updated.maintenance_id);
+    if (sendsNotice(maintenance?.notify_ended, notificationSettings.event_types.ended)) {
       const siteVars = siteDataToVariables(siteData);
       const siteUrl = siteVars.site_url;
-      const maintenance = await db.getMaintenanceById(updated.maintenance_id);
       const eventDetailed: MaintenanceEventRecordDetailed = {
         ...updated,
         title: maintenance?.title || "",
@@ -1158,7 +1216,7 @@ export const UpdateMaintenanceEventStatuses = async (): Promise<void> => {
         });
       });
       console.log(`Maintenance event ${event.id} marked as ONGOING (catch-up from SCHEDULED)`);
-      if (notificationSettings.event_types.started) {
+      if (sendsNotice(event.notify_started, notificationSettings.event_types.started)) {
         await pushMaintenanceUpdate(
           event,
           "**is now in progress**",
@@ -1181,7 +1239,7 @@ export const UpdateMaintenanceEventStatuses = async (): Promise<void> => {
         });
       });
       console.log(`Maintenance event ${event.id} marked as ONGOING`);
-      if (notificationSettings.event_types.started) {
+      if (sendsNotice(event.notify_started, notificationSettings.event_types.started)) {
         await pushMaintenanceUpdate(
           event,
           "**is now in progress**",
@@ -1203,7 +1261,7 @@ export const UpdateMaintenanceEventStatuses = async (): Promise<void> => {
         });
       });
       console.log(`Maintenance event ${event.id} marked as COMPLETED`);
-      if (notificationSettings.event_types.ended) {
+      if (sendsNotice(event.notify_ended, notificationSettings.event_types.ended)) {
         await pushMaintenanceUpdate(
           event,
           "**has been completed**",

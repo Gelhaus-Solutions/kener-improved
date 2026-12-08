@@ -2,15 +2,20 @@ import { describe, expect, it } from "vitest";
 import { IsValidMaintenanceNotificationSettings } from "./server/controllers/validators.js";
 import {
   dueReminder,
+  eventWindowSeconds,
   leadTimesBodyError,
   leadTimesToMinutes,
   parseLeadTimeMinutes,
   parseLeadTimeText,
+  noticeBodyError,
   passedLead,
+  readNotice,
   readStoredLeadTimes,
   readyBufferSeconds,
   resolveLeadTimes,
+  sendsNotice,
   serializeLeadTimes,
+  serializeNotice,
 } from "./maintenanceLeadTimes.js";
 
 const H = 3600;
@@ -169,5 +174,28 @@ describe("the API shape", () => {
     expect(leadTimesBodyError([60])).toBeNull();
     expect(leadTimesBodyError([0])).toMatch(/^reminder_lead_times:/);
     expect(leadTimesBodyError("60")).toMatch(/^reminder_lead_times:/);
+  });
+});
+
+describe("eventWindowSeconds", () => {
+  it("is 7 days unless the largest lead needs the occurrence earlier", () => {
+    expect(eventWindowSeconds([D, H])).toBe(7 * D);
+    expect(eventWindowSeconds([7 * D, H])).toBe(7 * D + 2 * H);
+    expect(eventWindowSeconds([90 * D])).toBe(90 * D + 2 * H);
+  });
+});
+
+describe("a window's own start and end notice", () => {
+  it("wins over the site switch, which decides when it says nothing", () => {
+    expect(sendsNotice("YES", false)).toBe(true);
+    expect(sendsNotice("NO", true)).toBe(false);
+    expect(sendsNotice(null, true)).toBe(true);
+    expect(sendsNotice(undefined, undefined)).toBe(false);
+  });
+
+  it("round-trips through the column and refuses anything but a boolean or null", () => {
+    for (const value of [true, false, null]) expect(readNotice(serializeNotice(value))).toBe(value);
+    expect(noticeBodyError("notify_ended", undefined)).toBeNull();
+    expect(noticeBodyError("notify_ended", "NO")).toMatch(/notify_ended/);
   });
 });

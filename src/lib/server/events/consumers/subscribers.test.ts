@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import type { OutboxEvent } from "../types.js";
 
+const { maintenanceRow } = vi.hoisted(() => ({
+  maintenanceRow: { notify_started: null as string | null, notify_ended: null as string | null },
+}));
+
 vi.mock("../../db/db.js", () => ({
   default: {
     getMaintenanceEventById: async (id: number) => ({
@@ -10,7 +14,13 @@ vi.mock("../../db/db.js", () => ({
       start_date_time: 1767225600,
       end_date_time: 1767229200,
     }),
-    getMaintenanceById: async () => ({ id: 5, title: "Database upgrade", description: null, is_global: "YES" }),
+    getMaintenanceById: async () => ({
+      id: 5,
+      title: "Database upgrade",
+      description: null,
+      is_global: "YES",
+      ...maintenanceRow,
+    }),
     getMonitorsByMaintenanceId: async () => [],
     getSubscriberMethodById: async (id: number) => ({ id, method_value: "reader@example.com" }),
   },
@@ -26,7 +36,9 @@ vi.mock("../../controllers/siteDataController.js", () => ({
 vi.mock("../../controllers/generalTemplateController.js", () => ({
   GetGeneralEmailTemplateById: async () => ({ template_html_body: "", template_subject: "", template_text_body: "" }),
 }));
-vi.mock("../../controllers/userSubscriptionsController.js", () => ({ ResolveRecipients: async () => [] }));
+vi.mock("../../controllers/userSubscriptionsController.js", () => ({
+  ResolveRecipients: async () => [{ subscriber_method_id: 1 }],
+}));
 vi.mock("../../queues/emailQueue.js", () => ({ default: { push: vi.fn() } }));
 
 const { subscribersConsumer } = await import("./subscribers.js");
@@ -55,5 +67,22 @@ describe("subscribers consumer, maintenance.scheduled", () => {
 
   it("renders a new occurrence as created", async () => {
     expect(await subjectOf(scheduled({}))).toBe("Maintenance Created: Database upgrade");
+  });
+});
+
+describe("subscribers consumer, the window's own start and end choice (KENER-82)", () => {
+  const targetsOf = async (type: string, row: Partial<typeof maintenanceRow>) => {
+    Object.assign(maintenanceRow, { notify_started: null, notify_ended: null }, row);
+    return await subscribersConsumer.targets({ ...scheduled({}), type } as OutboxEvent);
+  };
+
+  it.each([
+    ["maintenance.started", { notify_started: "NO" }, 0],
+    ["maintenance.started", { notify_ended: "NO" }, 1],
+    ["maintenance.completed", { notify_ended: "NO" }, 0],
+    ["maintenance.cancelled", { notify_ended: "NO" }, 0],
+    ["maintenance.completed", {}, 1],
+  ])("%s with %j reaches %i", async (type, row, count) => {
+    expect(await targetsOf(type, row)).toHaveLength(count);
   });
 });

@@ -43,6 +43,7 @@ import { InvalidateSiteDataCache } from "$lib/server/cache/siteDataCache";
 import {
   CreateMaintenance,
   UpdateMaintenance,
+  UpdateMaintenanceEventStatus,
   UpdateMaintenanceEventStatuses,
 } from "$lib/server/controllers/maintenanceController";
 import subscriberQueue from "$lib/server/queues/subscriberQueue";
@@ -625,5 +626,207 @@ describe("reminder lead times (KENER-82)", () => {
   it("refuses a lead time outside the bounds", async () => {
     await expect(create([0])).rejects.toThrow(/reminder_lead_times/);
     await expect(create([90 * 1440 + 1])).rejects.toThrow(/reminder_lead_times/);
+  });
+});
+
+describe("reminder lead times on a recurring maintenance (KENER-82)", () => {
+  const weekly = "FREQ=WEEKLY";
+  const sent = (text: string) =>
+    vi
+      .mocked(subscriberQueue.push)
+      .mock.calls.map((call) => JSON.stringify(call))
+      .filter((call) => call.includes(text));
+  const tick = async (iso: string) => {
+    setClock(iso);
+    await UpdateMaintenanceEventStatuses();
+  };
+  const create = async (reminder_lead_times: number[], rrule = weekly) =>
+    (
+      await CreateMaintenance({
+        title: "Patch window",
+        start_date_time: seconds("2026-07-08T14:00:00Z"),
+        rrule,
+        duration_seconds: 1800,
+        reminder_lead_times,
+      })
+    ).maintenance_id;
+  const eventAt = async (id: number, iso: string) =>
+    (await eventRows(id)).find((event) => event.start_date_time === seconds(iso));
+
+  beforeEach(() => {
+    setClock("2026-07-06T12:00:00Z");
+    vi.mocked(subscriberQueue.push).mockClear();
+  });
+
+  it("reminds 7 days before the next occurrence of a weekly window", async () => {
+    const id = await create([7 * 1440]);
+
+    for (const hour of ["12", "13", "14", "15"]) {
+      await hourlyRun(`2026-07-08T${hour}:30:00Z`);
+      await tick(`2026-07-08T${hour}:30:00Z`);
+    }
+
+    expect(sent("starting in 7 days")).toHaveLength(1);
+    expect(await eventAt(id, "2026-07-15T14:00:00Z")).toMatchObject({ last_reminder_lead: 7 * DAY });
+  });
+
+  it("reminds at a lead longer than 7 days", async () => {
+    const id = await create([30 * 1440]);
+
+    await hourlyRun("2026-07-06T12:00:00Z");
+    await tick("2026-07-06T14:00:00Z");
+
+    expect(sent("starting in 1 month")).toHaveLength(1);
+    expect(await eventAt(id, "2026-08-05T14:00:00Z")).toMatchObject({ last_reminder_lead: 30 * DAY });
+  });
+
+  it("looks as far ahead as the site's lead time list needs", async () => {
+    const key = "globalMaintenanceNotificationSettings";
+    const row = await knex("site_data").where({ key }).first();
+    const value = JSON.stringify({ ...JSON.parse(row.value), reminder_lead_times_minutes: [14 * 1440] });
+    await knex("site_data").where({ key }).update({ value });
+    await InvalidateSiteDataCache();
+    try {
+      const id = await create([]);
+
+      await hourlyRun("2026-07-06T12:00:00Z");
+
+      expect(await eventAt(id, "2026-07-15T14:00:00Z")).toBeDefined();
+    } finally {
+      await knex("site_data").where({ key }).update({ value: row.value });
+      await InvalidateSiteDataCache();
+    }
+  });
+
+  it("keeps the events beyond 7 days when the schedule changes", async () => {
+    const id = await create([30 * 1440]);
+    await hourlyRun("2026-07-06T12:00:00Z");
+    const before = await eventRows(id);
+
+    await UpdateMaintenance(id, { duration_seconds: 3600 });
+
+    expect((await eventRows(id)).map((event) => event.id)).toEqual(before.map((event) => event.id));
+  });
+
+  it("sends no reminder for a lead already passed when it is added later", async () => {
+    const id = await create([60], "FREQ=DAILY");
+    await hourlyRun("2026-07-06T12:00:00Z");
+
+    await UpdateMaintenance(id, { reminder_lead_times: [7 * 1440, 60] });
+    await tick("2026-07-06T12:05:00Z");
+    expect(sent("starting in")).toHaveLength(0);
+
+    await tick("2026-07-08T13:00:00Z");
+    expect(sent("starting in 1 hour")).toHaveLength(1);
+  });
+});
+
+describe("start and end notices per window (KENER-82)", () => {
+  const subjects = () =>
+    vi.mocked(subscriberQueue.push).mock.calls.map((call) => (call[0] as { update_subject: string }).update_subject);
+  const tick = async (iso: string) => {
+    setClock(iso);
+    await UpdateMaintenanceEventStatuses();
+  };
+  const create = async (notices: { notify_started?: boolean | null; notify_ended?: boolean | null }) =>
+    (
+      await CreateMaintenance({
+        title: "Patch window",
+        start_date_time: seconds("2026-07-06T14:00:00Z"),
+        rrule: "FREQ=MINUTELY;COUNT=1",
+        duration_seconds: 1800,
+        ...notices,
+      })
+    ).maintenance_id;
+  const run = async () => {
+    await tick("2026-07-06T13:00:00Z");
+    await tick("2026-07-06T14:00:00Z");
+    await tick("2026-07-06T14:31:00Z");
+  };
+  const withSiteGates = async (gates: Record<string, boolean>, work: () => Promise<void>) => {
+    const key = "globalMaintenanceNotificationSettings";
+    const row = await knex("site_data").where({ key }).first();
+    const settings = JSON.parse(row.value);
+    const value = JSON.stringify({ ...settings, event_types: { ...settings.event_types, ...gates } });
+    await knex("site_data").where({ key }).update({ value });
+    await InvalidateSiteDataCache();
+    try {
+      await work();
+    } finally {
+      await knex("site_data").where({ key }).update({ value: row.value });
+      await InvalidateSiteDataCache();
+    }
+  };
+  const started = "Maintenance In Progress: Patch window";
+  const completed = "Maintenance Completed: Patch window";
+
+  beforeEach(() => {
+    setClock("2026-07-06T12:00:00Z");
+    vi.mocked(subscriberQueue.push).mockClear();
+  });
+
+  it("follows the site when the window says nothing", async () => {
+    await create({});
+
+    await run();
+
+    expect(subjects()).toContain(started);
+    expect(subjects()).toContain(completed);
+  });
+
+  it("leaves out the start notice only", async () => {
+    await create({ notify_started: false });
+
+    await run();
+
+    expect(subjects()).not.toContain(started);
+    expect(subjects()).toContain(completed);
+  });
+
+  it("leaves out the start notice when the READY step was missed", async () => {
+    await create({ notify_started: false });
+
+    await tick("2026-07-06T14:05:00Z");
+
+    expect(subjects()).not.toContain(started);
+  });
+
+  it("leaves out the end notice only, completed or cancelled", async () => {
+    await create({ notify_ended: false });
+    await run();
+    expect(subjects()).toContain(started);
+    expect(subjects()).not.toContain(completed);
+
+    setClock("2026-07-06T12:00:00Z");
+    const cancelled = await create({ notify_ended: false });
+    const [event] = await eventRows(cancelled);
+    await UpdateMaintenanceEventStatus(event.id, "CANCELLED");
+
+    expect(subjects()).not.toContain("Maintenance Cancelled: Patch window");
+  });
+
+  it("sends them when the window turns on what the site has off", async () => {
+    await withSiteGates({ started: false, ended: false }, async () => {
+      await create({ notify_started: true, notify_ended: true });
+
+      await run();
+    });
+
+    expect(subjects()).toContain(started);
+    expect(subjects()).toContain(completed);
+  });
+
+  it("keeps a choice across an unrelated edit and clears it with null", async () => {
+    const id = await create({ notify_started: false, notify_ended: true });
+
+    await UpdateMaintenance(id, { title: "Renamed" });
+    expect(await db.getMaintenanceById(id)).toMatchObject({ notify_started: "NO", notify_ended: "YES" });
+
+    await UpdateMaintenance(id, { notify_started: null, notify_ended: null });
+    expect(await db.getMaintenanceById(id)).toMatchObject({ notify_started: null, notify_ended: null });
+  });
+
+  it("refuses a value that is not a boolean", async () => {
+    await expect(create({ notify_started: "NO" as unknown as boolean })).rejects.toThrow(/notify_started/);
   });
 });
