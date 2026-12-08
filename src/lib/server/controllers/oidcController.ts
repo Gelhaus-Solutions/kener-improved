@@ -8,7 +8,8 @@
 import * as client from "openid-client";
 import { GenerateRandomHexString } from "../tool.js";
 import db from "$lib/server/db/db";
-import { getOrgContext, runAcrossOrgs } from "$lib/server/db/orgContext";
+import { currentOrgIdOrDefault, getOrgContext, runAcrossOrgs } from "$lib/server/db/orgContext";
+import { roleIdFor } from "../db/provisionOrg.js";
 import { CookieConfig } from "./commonController.js";
 import { CreateSession } from "./sessionController.js";
 import type { OidcSettings } from "$lib/types/site.js";
@@ -273,6 +274,18 @@ function parseGroups(raw: unknown): string[] {
 }
 
 /**
+ * The role a sign-in gets in this org when no group mapping matches: the
+ * configured default if it is one of this org's roles, else this org's member.
+ *
+ * Role ids are per org (`o3_member`), and the shipped default is the bare
+ * `member`, which is the default org's role.
+ */
+export async function OidcDefaultRoleId(configured?: string): Promise<string> {
+  if (configured && (await db.getRoleById(configured))) return configured;
+  return roleIdFor(currentOrgIdOrDefault(), "member");
+}
+
+/**
  * Find or create a user based on OIDC authentication, then synchronize
  * their roles based on group mappings.
  */
@@ -305,8 +318,7 @@ export async function FindOrCreateOidcUser(
     }
 
     const mappedRoleIds = await db.getOidcRoleIdsForGroups(oidcData.groups);
-    const roleIds =
-      mappedRoleIds.length > 0 ? mappedRoleIds : settings.default_role_id ? [settings.default_role_id] : ["member"];
+    const roleIds = mappedRoleIds.length > 0 ? mappedRoleIds : [await OidcDefaultRoleId(settings.default_role_id)];
 
     await db.insertUser({
       email: oidcData.email,
@@ -372,27 +384,35 @@ async function JoinThisOrg(userId: number, settings: OidcSettings): Promise<void
 
 /**
  * Synchronize a user's roles based on their current OIDC groups.
- * Manually assigned roles (not from any OIDC mapping) are preserved.
+ * Manually assigned roles (not from any OIDC mapping) are preserved. Another
+ * org's role held here is not one of them: it is dropped.
  */
 async function SyncOidcUserRoles(userId: number, oidcGroups: string[], settings: OidcSettings): Promise<void> {
   const allMappings = await db.getAllOidcGroupRoleMappings();
   const allMappedRoleIds = new Set(allMappings.map((m) => m.role_id));
 
   // The default role is also OIDC-managed (used as fallback)
-  if (settings.default_role_id) {
-    allMappedRoleIds.add(settings.default_role_id);
+  const defaultRoleId = settings.default_role_id ? await OidcDefaultRoleId(settings.default_role_id) : null;
+  if (defaultRoleId) {
+    allMappedRoleIds.add(defaultRoleId);
   }
 
   const currentRoleIds = await db.getUserRoleIds(userId);
+  const orgRoleIds = new Set((await db.getAllRoles()).map((r) => r.id));
+  const ownRoleIds = currentRoleIds.filter((rid) => orgRoleIds.has(rid));
 
   // Keep roles that were NOT assigned via OIDC (mapping or default)
-  const manualRoles = currentRoleIds.filter((rid) => !allMappedRoleIds.has(rid));
+  const manualRoles = ownRoleIds.filter((rid) => !allMappedRoleIds.has(rid));
 
   const newOidcRoleIds = await db.getOidcRoleIdsForGroups(oidcGroups);
 
   let effectiveOidcRoles = newOidcRoleIds;
-  if (effectiveOidcRoles.length === 0 && settings.default_role_id) {
-    effectiveOidcRoles = [settings.default_role_id];
+  if (effectiveOidcRoles.length === 0) {
+    if (defaultRoleId) {
+      effectiveOidcRoles = [defaultRoleId];
+    } else if (ownRoleIds.length < currentRoleIds.length) {
+      effectiveOidcRoles = [await OidcDefaultRoleId()];
+    }
   }
 
   const finalRoleIds = [...new Set([...manualRoles, ...effectiveOidcRoles])];
