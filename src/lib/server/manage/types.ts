@@ -2,32 +2,39 @@ import type { Cookies } from "@sveltejs/kit";
 import type { SessionRecord, UserRecordPublic } from "$lib/server/types/db";
 
 /**
- * Everything a handler is allowed to know about the caller.
+ * Who is acting: a signed-in person, or an API key (KENER-72).
  *
- * Resolved once by the pipeline and passed to every handler, so no handler
- * re-reads cookies or re-queries permissions. Adding a field here is the way to
- * give handlers new request-scoped information; reaching around it is not.
+ * The audit log and the event bus record this rather than `user`, so a change an
+ * integration made through `/api/v5` is attributed to the key that made it.
  */
-export interface ActionContext {
-  /** The authenticated admin user. Never null: authenticate() 401s first. */
-  user: UserRecordPublic;
-  /** The user's permission ids, fetched once per request. */
-  permissions: Set<string>;
+export interface ActionActor {
+  type: "user" | "api_key";
+  id: number;
+  /** Denormalised now, while the user or key still exists. */
+  label: string;
+}
+
+/** The actor for a signed-in user. */
+export function userActor(user: UserRecordPublic): ActionActor {
+  return { type: "user", id: user.id, label: user.email ?? String(user.id) };
+}
+
+/**
+ * What a handler may know about any caller, a person or an API key.
+ *
+ * An action marked `api: true` sees only this, and the compiler holds it to that:
+ * a key has no user, no session and no cookies, so a handler that reads them
+ * cannot be offered to one.
+ */
+export interface ApiActionContext {
+  actor: ActionActor;
   /**
-   * The session row the caller presented, resolved once by `authenticate`.
-   *
-   * Carries `mfa_level` (which A2b's enrolment guard reads) and the id, which is
-   * how an action spares the caller's own session when revoking the others.
+   * Permission ids, fetched once per request: the user's role permissions in the
+   * acting org, or the key's scopes. Both are checked by the same `authorize`.
    */
-  session: SessionRecord;
+  permissions: Set<string>;
   /** Correlates this call with logs and, from P1's audit log, with audit rows. */
   requestId: string;
-  /**
-   * Raw cookies. Present because a handful of inherited handlers still read
-   * them directly; prefer `user` and `permissions`. Will not survive P4's org
-   * scoping unchanged.
-   */
-  cookies: Cookies;
   /** Client IP as SvelteKit resolved it, for audit rows. */
   ip: string | null;
   /** Inbound user agent, for audit rows. */
@@ -35,17 +42,45 @@ export interface ActionContext {
   /**
    * The organisation this request acts in (I3f).
    *
-   * Written by `requireOrg`, which is the middleware that validates it, so a
-   * handler reading this is reading a membership-checked answer rather than
-   * whatever the session claimed. It is the same number the ambient org context
-   * carries; it lives here as well so that a handler acting *on* an org - rather
-   * than merely querying inside one - says which org it means explicitly.
+   * For a session, written by `requireOrg`, which validates it. For an API key,
+   * the org the key belongs to.
    */
   orgId: number;
 }
 
+/**
+ * Everything a handler is allowed to know about a signed-in caller.
+ *
+ * Resolved once by the pipeline and passed to every handler, so no handler
+ * re-reads cookies or re-queries permissions. Adding a field here is the way to
+ * give handlers new request-scoped information; reaching around it is not.
+ */
+export interface ActionContext extends ApiActionContext {
+  /** The authenticated admin user. Never null: authenticate() 401s first. */
+  user: UserRecordPublic;
+  /**
+   * The session row the caller presented, resolved once by `authenticate`.
+   *
+   * Carries `mfa_level` (which A2b's enrolment guard reads) and the id, which is
+   * how an action spares the caller's own session when revoking the others.
+   */
+  session: SessionRecord;
+  /**
+   * Raw cookies. Present because a handful of inherited handlers still read
+   * them directly; prefer `user` and `permissions`. Will not survive P4's org
+   * scoping unchanged.
+   */
+  cookies: Cookies;
+}
+
 /** The shape every action handler has. Returning a Response bypasses serialisation. */
 export type ActionHandler<T = Record<string, unknown>> = (data: T, ctx: ActionContext) => Promise<unknown> | unknown;
+
+/** A handler that also serves API keys: it sees no user, session or cookies. */
+export type ApiActionHandler<T = Record<string, unknown>> = (
+  data: T,
+  ctx: ApiActionContext,
+) => Promise<unknown> | unknown;
 
 /**
  * Validates and narrows an action's payload, throwing (ideally an ActionError
@@ -57,7 +92,7 @@ export type ActionHandler<T = Record<string, unknown>> = (data: T, ctx: ActionCo
  */
 export type ActionValidator<T = Record<string, unknown>> = (data: Record<string, unknown>) => T;
 
-export interface ActionDefinition<T = Record<string, unknown>> {
+interface ActionDefinitionBase<T> {
   /** The action string clients send. Must match the file's own name. */
   action: string;
 
@@ -123,9 +158,20 @@ export interface ActionDefinition<T = Record<string, unknown>> {
    * middleware can store a diff of what actually changed. Not enforced yet.
    */
   audit?: false | { targetType?: string; snapshot?: (data: T) => Promise<unknown> };
-
-  handler: ActionHandler<T>;
 }
+
+/**
+ * One admin action.
+ *
+ * `api: true` also offers it to API keys at `POST /api/v5/actions/{action}`
+ * (KENER-72): the same handler, the same `authorize`, the key's scopes in place
+ * of a role's permissions. Its handler then receives `ApiActionContext`, so
+ * reading `ctx.user` in it does not compile. Off by default: an action reaches
+ * keys only once somebody has decided it should.
+ */
+export type ActionDefinition<T = Record<string, unknown>> =
+  | (ActionDefinitionBase<T> & { api?: false; handler: ActionHandler<T> })
+  | (ActionDefinitionBase<T> & { api: true; handler: ApiActionHandler<T> });
 
 /**
  * A definition with its payload type erased.

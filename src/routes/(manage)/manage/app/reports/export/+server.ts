@@ -3,7 +3,7 @@ import { authenticate } from "$lib/server/manage/middleware/authenticate";
 import { requireOrg } from "$lib/server/manage/middleware/requireOrg";
 import { requireMfaEnrolment } from "$lib/server/manage/middleware/requireMfa";
 import { ActionError } from "$lib/server/manage/types";
-import type { ActionContext } from "$lib/server/manage/types";
+import { userActor, type ActionContext } from "$lib/server/manage/types";
 import { MERGED_REGION_ID } from "$lib/server/db/regions";
 import { GetMinuteStartNowTimestampUTC } from "$lib/server/tool";
 import { REPORT_SCOPE_TYPES, type MonitorScopeType } from "$lib/server/services/monitorScope";
@@ -55,6 +55,7 @@ export const GET: RequestHandler = async (event) => {
 
     context = {
       user,
+      actor: userActor(user),
       permissions,
       session,
       requestId: event.locals.requestId ?? crypto.randomUUID(),

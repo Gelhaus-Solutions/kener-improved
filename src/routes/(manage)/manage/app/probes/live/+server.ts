@@ -3,7 +3,7 @@ import { authenticate } from "$lib/server/manage/middleware/authenticate";
 import { requireOrg } from "$lib/server/manage/middleware/requireOrg";
 import { requireMfaEnrolment } from "$lib/server/manage/middleware/requireMfa";
 import { ActionError } from "$lib/server/manage/types";
-import type { ActionContext } from "$lib/server/manage/types";
+import { userActor, type ActionContext } from "$lib/server/manage/types";
 import { addListener, type LiveMessage } from "$lib/server/live/hub";
 
 /**
@@ -88,6 +88,7 @@ export const GET: RequestHandler = async (event) => {
 
     const context = {
       user,
+      actor: userActor(user),
       permissions,
       session,
       requestId: event.locals.requestId ?? crypto.randomUUID(),

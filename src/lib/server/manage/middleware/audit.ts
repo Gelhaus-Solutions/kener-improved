@@ -1,4 +1,4 @@
-import type { ActionContext, AnyActionDefinition } from "../types.js";
+import type { ApiActionContext, AnyActionDefinition } from "../types.js";
 import { resolvedPermission } from "./authorize.js";
 import { record } from "$lib/server/audit/writer.js";
 import { diffSnapshots, redact, toJsonColumn } from "$lib/server/audit/redact.js";
@@ -41,6 +41,7 @@ export interface AuditRecord {
    * request still exists.
    */
   orgId: number;
+  actorType: "user" | "api_key";
   actorId: number;
   actorLabel: string;
   ip: string | null;
@@ -64,7 +65,7 @@ export async function auditBefore(
   action: string,
   def: AnyActionDefinition | undefined,
   data: Record<string, unknown>,
-  ctx: ActionContext,
+  ctx: ApiActionContext,
 ): Promise<AuditRecord | null> {
   const permission = resolvedPermission(action, def);
   if (!shouldAudit(permission, def)) return null;
@@ -88,9 +89,10 @@ export async function auditBefore(
     permission,
     requestId: ctx.requestId,
     orgId: ctx.orgId,
-    actorId: ctx.user.id,
-    // Denormalised now, while the user still exists.
-    actorLabel: ctx.user.email ?? String(ctx.user.id),
+    actorType: ctx.actor.type,
+    actorId: ctx.actor.id,
+    // Denormalised now, while the user or key still exists.
+    actorLabel: ctx.actor.label,
     ip: ctx.ip,
     userAgent: ctx.userAgent,
     targetType: audit?.targetType ?? null,
@@ -182,7 +184,7 @@ export function auditWrite(
       org_id: auditRecord.orgId,
       ts: GetNowTimestampUTC(),
       request_id: auditRecord.requestId,
-      actor_type: "user",
+      actor_type: auditRecord.actorType,
       actor_id: String(auditRecord.actorId),
       actor_label: auditRecord.actorLabel,
       action: auditRecord.action,
@@ -234,7 +236,7 @@ export function auditOutcomeOnly(
   action: string,
   def: AnyActionDefinition | undefined,
   data: Record<string, unknown>,
-  ctx: ActionContext,
+  ctx: ApiActionContext,
   outcome: AuditOutcome,
   statusCode: number,
 ): void {
@@ -255,9 +257,9 @@ export function auditOutcomeOnly(
       org_id: ctx.orgId,
       ts: GetNowTimestampUTC(),
       request_id: ctx.requestId,
-      actor_type: "user",
-      actor_id: String(ctx.user.id),
-      actor_label: ctx.user.email ?? String(ctx.user.id),
+      actor_type: ctx.actor.type,
+      actor_id: String(ctx.actor.id),
+      actor_label: ctx.actor.label,
       action,
       permission: permission ?? null,
       target_type: def?.audit ? (def.audit.targetType ?? null) : null,

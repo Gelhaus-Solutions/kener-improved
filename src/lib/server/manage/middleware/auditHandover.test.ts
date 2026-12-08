@@ -25,6 +25,7 @@ function auditRecord(over: Partial<AuditRecord> = {}): AuditRecord {
     permission: "incidents.write",
     requestId: "req-1",
     orgId: 1,
+    actorType: "user",
     actorId: 9,
     actorLabel: "someone@example.com",
     ip: "10.0.0.1",

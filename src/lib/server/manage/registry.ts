@@ -61,3 +61,19 @@ export function getActionDefinition(action: string): AnyActionDefinition | undef
 export function registeredActions(): string[] {
   return [...registry.keys()].sort();
 }
+
+/**
+ * Every definition once, aliases folded in, sorted by action. The OpenAPI
+ * document (KENER-72) is built from this.
+ */
+export function registeredDefinitions(): AnyActionDefinition[] {
+  return [...new Set(registry.values())].sort((a, b) => a.action.localeCompare(b.action));
+}
+
+/**
+ * Whether an API key may call this action (KENER-72). Superadmin actions never:
+ * a key belongs to one org, and they act on the instance.
+ */
+export function isApiAction(def: AnyActionDefinition): boolean {
+  return def.api === true && !def.superadmin;
+}

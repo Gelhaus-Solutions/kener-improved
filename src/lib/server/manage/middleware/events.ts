@@ -2,7 +2,7 @@ import { emit } from "$lib/server/events/emit.js";
 import { currentOrgId } from "$lib/server/events/eventContext.js";
 import { redact } from "$lib/server/audit/redact.js";
 import type { EventType } from "$lib/event-taxonomy.js";
-import type { ActionContext } from "../types.js";
+import type { ApiActionContext } from "../types.js";
 
 /**
  * Administrative events, emitted from the pipeline rather than from handlers.
@@ -100,7 +100,7 @@ function targetId(data: Record<string, unknown>): string | null {
 export async function emitActionEvent(
   action: string,
   data: Record<string, unknown>,
-  ctx: ActionContext,
+  ctx: ApiActionContext,
   diff: ActionDiff | null,
 ): Promise<void> {
   const type = resolveActionEventType(action, data, diff);
@@ -111,9 +111,9 @@ export async function emitActionEvent(
       org_id: currentOrgId(),
       type,
       aggregate_id: targetId(data),
-      actor_type: "user",
-      actor_id: ctx.user.id,
-      actor_label: ctx.user.email ?? String(ctx.user.id),
+      actor_type: ctx.actor.type,
+      actor_id: ctx.actor.id,
+      actor_label: ctx.actor.label,
       correlation_id: ctx.requestId,
       // Redacted with the same function the audit log uses, which is
       // deliberately over-eager: an event payload is delivered to third-party
