@@ -12,6 +12,8 @@
   let { data } = page;
   const navItems: { name: string; url: string; iconURL: string }[] = data.navItems || [];
   const { siteName, logo, globalPageVisibilitySettings } = data;
+  // KENER-63. A viewer signed in to private pages.
+  const viewerEmail = $derived<string | null>(page.data.viewerEmail ?? null);
 
   const brandPath = $derived.by(() => {
     if (globalPageVisibilitySettings?.forceExclusivity) {
@@ -79,6 +81,13 @@
           {/each}
         </NavigationMenu.List>
       </NavigationMenu.Root>
+
+      {#if viewerEmail}
+        <form method="POST" action={clientResolver(resolve, "/viewer/signout")} class="ml-auto flex items-center gap-2">
+          <span class="text-muted-foreground hidden max-w-[14rem] truncate text-xs sm:inline">{viewerEmail}</span>
+          <Button type="submit" variant="ghost" size="sm" class="rounded-full text-xs">Sign out</Button>
+        </form>
+      {/if}
 
       <!-- Mobile Nav -->
       {#if navItems.length > 0}

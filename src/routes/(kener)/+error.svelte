@@ -7,40 +7,46 @@
   import AlertCircle from "@lucide/svelte/icons/alert-circle";
   import { resolve } from "$app/paths";
   import clientResolver from "$lib/client/resolver.js";
+  import PageGate from "$lib/components/PageGate.svelte";
 </script>
 
-<div class="flex min-h-[60vh] items-center justify-center p-4">
-  <Card.Root class="w-full max-w-md rounded-3xl border bg-transparent shadow-none">
-    <Card.Content class="flex flex-col items-center gap-6 pt-10 pb-8 text-center">
-      <div class="bg-muted flex size-16 items-center justify-center rounded-full">
-        <AlertCircle class="text-muted-foreground size-8" />
-      </div>
+<!-- KENER-63. A closed private page offers the way in. -->
+{#if $page.status === 401 && $page.error?.gate}
+  <PageGate gate={$page.error.gate} />
+{:else}
+  <div class="flex min-h-[60vh] items-center justify-center p-4">
+    <Card.Root class="w-full max-w-md rounded-3xl border bg-transparent shadow-none">
+      <Card.Content class="flex flex-col items-center gap-6 pt-10 pb-8 text-center">
+        <div class="bg-muted flex size-16 items-center justify-center rounded-full">
+          <AlertCircle class="text-muted-foreground size-8" />
+        </div>
 
-      <div class="space-y-2">
-        <h1 class="text-4xl font-bold">{$page.status}</h1>
-        <p class="text-muted-foreground text-lg">
-          {#if $page.error?.message}
-            {$page.error.message}
-          {:else if $page.status === 404}
-            The page you're looking for doesn't exist or has been moved.
-          {:else if $page.status === 500}
-            Something went wrong on our end. Please try again later.
-          {:else}
-            An unexpected error occurred.
-          {/if}
-        </p>
-      </div>
+        <div class="space-y-2">
+          <h1 class="text-4xl font-bold">{$page.status}</h1>
+          <p class="text-muted-foreground text-lg">
+            {#if $page.error?.message}
+              {$page.error.message}
+            {:else if $page.status === 404}
+              The page you're looking for doesn't exist or has been moved.
+            {:else if $page.status === 500}
+              Something went wrong on our end. Please try again later.
+            {:else}
+              An unexpected error occurred.
+            {/if}
+          </p>
+        </div>
 
-      <div class="flex gap-3">
-        <Button variant="outline" onclick={() => history.back()} class="rounded-full">
-          <ArrowLeft class="mr-2 size-4" />
-          Go Back
-        </Button>
-        <Button href={clientResolver(resolve, "/")} class="rounded-full">
-          <Home class="mr-2 size-4" />
-          Home
-        </Button>
-      </div>
-    </Card.Content>
-  </Card.Root>
-</div>
+        <div class="flex gap-3">
+          <Button variant="outline" onclick={() => history.back()} class="rounded-full">
+            <ArrowLeft class="mr-2 size-4" />
+            Go Back
+          </Button>
+          <Button href={clientResolver(resolve, "/")} class="rounded-full">
+            <Home class="mr-2 size-4" />
+            Home
+          </Button>
+        </div>
+      </Card.Content>
+    </Card.Root>
+  </div>
+{/if}

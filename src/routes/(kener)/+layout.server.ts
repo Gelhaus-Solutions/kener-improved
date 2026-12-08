@@ -4,9 +4,10 @@ import { resolve } from "$app/paths";
 import { GetLayoutServerData } from "$lib/server/controllers/layoutController";
 import serverResolve from "$lib/server/resolver.js";
 import { GetStandbyNotice } from "$lib/server/standby/status";
+import { CurrentReaderAccess } from "$lib/server/access/readerAccess";
 
 export const load: LayoutServerLoad = async ({ cookies, request, locals }) => {
-  const data = await GetLayoutServerData(cookies, request);
+  const [data, reader] = await Promise.all([GetLayoutServerData(cookies, request), CurrentReaderAccess()]);
   if (!data.isSetupComplete) {
     throw redirect(302, serverResolve(`/account/signin`));
   }
@@ -23,5 +24,7 @@ export const load: LayoutServerLoad = async ({ cookies, request, locals }) => {
     boundPagePath: locals.pagePath ?? null,
     // A standby's banner once its data is stale; null everywhere else.
     standbyNotice: await GetStandbyNotice(),
+    // KENER-63. The signed-in viewer, for the header's sign-out.
+    viewerEmail: reader.viewer?.email ?? null,
   };
 };
