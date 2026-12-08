@@ -3,6 +3,17 @@ import { GetDbType } from "../../tool.js";
 import type { PageRecord, PageRecordInsert, PageMonitorRecord, PageMonitorRecordInsert } from "../../types/db.js";
 
 /**
+ * KENER-63. The page password hash never leaves this repository on a page row:
+ * page rows travel into public page data, admin screens and audit snapshots.
+ * `has_access_password` says whether there is one.
+ */
+function withoutSecret(row: PageRecord | undefined): PageRecord | undefined {
+  if (!row) return row;
+  const { access_password_hash, ...rest } = row;
+  return { ...rest, has_access_password: !!access_password_hash };
+}
+
+/**
  * Repository for pages and page monitors operations
  */
 export class PagesRepository extends BaseRepository {
@@ -34,15 +45,59 @@ export class PagesRepository extends BaseRepository {
   }
 
   async getPageById(id: number): Promise<PageRecord | undefined> {
-    return await this.table("pages").where("id", id).first();
+    return withoutSecret(await this.table("pages").where("id", id).first());
   }
 
   async getPageByPath(page_path: string): Promise<PageRecord | undefined> {
-    return await this.table("pages").where("page_path", page_path).first();
+    return withoutSecret(await this.table("pages").where("page_path", page_path).first());
   }
 
   async getAllPages(): Promise<PageRecord[]> {
-    return await this.table("pages").orderBy("id", "asc");
+    return ((await this.table("pages").orderBy("id", "asc")) as PageRecord[]).map((row) => withoutSecret(row)!);
+  }
+
+  /** KENER-63: the page password hash, which no other getter returns. */
+  async getPageAccessSecret(id: number): Promise<string | null> {
+    const row = (await this.table("pages").select("access_password_hash").where("id", id).first()) as
+      | { access_password_hash: string | null }
+      | undefined;
+    return row?.access_password_hash ?? null;
+  }
+
+  /** KENER-63: the access columns, written only through `SetPageAccess`. */
+  async updatePageAccess(
+    id: number,
+    data: {
+      visibility: string;
+      access_password_hash?: string | null;
+      access_password_expires_at: number | null;
+      access_cidrs: string | null;
+      bumpEpoch: boolean;
+    },
+  ): Promise<void> {
+    const { bumpEpoch, ...columns } = data;
+    await this.table("pages")
+      .where("id", id)
+      .update({ ...columns, updated_at: this.knexUnscoped.fn.now() });
+    if (bumpEpoch) await this.table("pages").where("id", id).increment("access_epoch", 1);
+  }
+
+  /**
+   * KENER-63: the pages that are not public, for the per-request access
+   * decision. The hash itself stays behind; only whether there is one comes out.
+   */
+  async getGatedPages(): Promise<PageRecord[]> {
+    const rows = (await this.table("pages").whereNot("visibility", "PUBLIC").orderBy("id", "asc")) as PageRecord[];
+    return rows.map((row) => withoutSecret(row)!);
+  }
+
+  /** Every page's monitors, as (page, tag) pairs, for the private-monitor rule. */
+  async getPageMonitorMemberships(): Promise<{ page_id: number; monitor_tag: string }[]> {
+    const rows = (await this.table("pages_monitors").select("page_id", "monitor_tag")) as {
+      page_id: unknown;
+      monitor_tag: string;
+    }[];
+    return rows.map((r) => ({ page_id: Number(r.page_id), monitor_tag: r.monitor_tag }));
   }
 
   async updatePage(id: number, data: Partial<PageRecordInsert>): Promise<number> {

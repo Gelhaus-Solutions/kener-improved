@@ -64,6 +64,10 @@ export const TENANT_TABLES: ReadonlySet<string> = new Set([
   // The public resolution path reads it under `runAcrossOrgs`, deliberately and
   // in one place - see `http/orgResolve.ts`.
   "page_domains",
+  // KENER-63: private pages' viewers, their page grants and their sessions.
+  "page_viewers",
+  "page_viewer_pages",
+  "viewer_sessions",
   "monitor_rollup_settings",
   "monitor_rollup_5m",
   "monitor_rollup_15m",

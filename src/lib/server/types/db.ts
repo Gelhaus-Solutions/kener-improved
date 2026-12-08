@@ -700,6 +700,15 @@ export interface PageRecord {
   page_subheader: string | null;
   page_logo: string | null;
   page_settings_json: string | null;
+  /** KENER-63: PUBLIC, PASSWORD or VIEWERS. See `access/pageAccess.ts`. */
+  visibility?: string | null;
+  /** Only on the raw row: every page getter strips it. */
+  access_password_hash?: string | null;
+  /** Set by the page getters in its place. */
+  has_access_password?: boolean;
+  access_password_expires_at?: number | null;
+  access_epoch?: number | null;
+  access_cidrs?: string | null;
   created_at: DbTimestamp;
   updated_at: DbTimestamp;
 }
@@ -711,6 +720,37 @@ export interface PageRecordInsert {
   page_subheader?: string | null;
   page_logo?: string | null;
   page_settings_json?: string | null;
+}
+
+// ============ private pages (KENER-63) ============
+
+/** Someone who may read private status pages. Never a `users` row. */
+export interface PageViewerRecord {
+  id: number;
+  org_id: number;
+  email: string;
+  name: string | null;
+  /** ACTIVE or DISABLED. */
+  status: string;
+  session_epoch: number;
+  login_code_hash: string | null;
+  login_code_expires_at: number | null;
+  login_code_attempts: number;
+  last_seen_at: number | null;
+  created_at: DbTimestamp;
+}
+
+export interface ViewerSessionRecord {
+  id: string;
+  org_id: number;
+  viewer_id: number;
+  issued_at: number;
+  last_seen_at: number;
+  expires_at: number;
+  revoked_at: number | null;
+  epoch: number;
+  ip: string | null;
+  user_agent: string | null;
 }
 
 /**

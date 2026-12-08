@@ -61,6 +61,8 @@ export const BACKUP_TABLES: readonly BackupTable[] = [
   config("pages"),
   config("pages_monitors", ["page_id", "monitor_tag"]),
   config("page_domains"),
+  config("page_viewers"),
+  config("page_viewer_pages", ["viewer_id", "page_id"]),
   config("component_dependencies"),
   config("monitor_rollup_settings"),
   config("monitor_region_targets"),
@@ -120,6 +122,7 @@ export const SKIPPED_TABLES: Readonly<Record<string, string>> = {
   knex_migrations: "the target records its own migrations",
   knex_migrations_lock: "the target records its own migrations",
   sessions: "everyone signs in again on the restored instance",
+  viewer_sessions: "viewers sign in again on the restored instance",
   standby_state: "this instance's own mirror state",
   sqlite_sequence: "SQLite bookkeeping",
 };
