@@ -20,6 +20,7 @@ const STATES = ["INVESTIGATING", "IDENTIFIED", "MONITORING", "RESOLVED"];
  */
 export default {
   action: "saveIncidentTemplate",
+  pageTargets: () => [],
   audit: {
     targetType: "incident_template",
     snapshot: async (data) => (data.id ? await GetTemplate(Number(data.id)) : undefined),

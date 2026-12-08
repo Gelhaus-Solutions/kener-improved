@@ -1,5 +1,6 @@
 import { AddIncidentMonitor } from "$lib/server/controllers/controller.js";
 import type { ActionDefinition, LegacyPayload } from "../../types.js";
+import { mergeTargets, pagesOfIncident, pagesOfMonitors } from "../../pageTargets.js";
 
 /**
  * Attaches a monitor to an incident with an impact.
@@ -12,6 +13,11 @@ import type { ActionDefinition, LegacyPayload } from "../../types.js";
  */
 export default {
   action: "addMonitor",
+  pageTargets: async (data) =>
+    mergeTargets(
+      await pagesOfIncident(data.incident_id, { mayBeEmpty: true }),
+      await pagesOfMonitors([data.monitor_tag]),
+    ),
   handler: async (data: LegacyPayload) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let resp: any;

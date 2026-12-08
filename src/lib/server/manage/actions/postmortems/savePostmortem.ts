@@ -2,6 +2,7 @@ import { SavePostmortem, GetPostmortemByIncident } from "$lib/server/incidents/p
 import { ActionError } from "../../types.js";
 import type { ActionDefinition, ActionContext } from "../../types.js";
 import type { PostmortemInput } from "$lib/server/types/postmortem.js";
+import { pagesOfIncident } from "../../pageTargets.js";
 
 interface Payload extends PostmortemInput {
   incident_id?: number | string;
@@ -16,6 +17,7 @@ interface Payload extends PostmortemInput {
  */
 export default {
   action: "savePostmortem",
+  pageTargets: (data) => pagesOfIncident(data.incident_id),
   audit: {
     targetType: "postmortem",
     snapshot: async (data) => (data.incident_id ? await GetPostmortemByIncident(Number(data.incident_id)) : undefined),

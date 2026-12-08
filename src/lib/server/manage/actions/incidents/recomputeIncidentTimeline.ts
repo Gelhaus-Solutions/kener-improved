@@ -2,6 +2,7 @@ import db from "$lib/server/db/db.js";
 import { GetIncidentByIDDashboard } from "$lib/server/controllers/controller.js";
 import { ActionError } from "../../types.js";
 import type { ActionDefinition, ActionContext } from "../../types.js";
+import { pagesOfIncident } from "../../pageTargets.js";
 
 interface Payload {
   id?: number | string;
@@ -27,6 +28,7 @@ interface Payload {
  */
 export default {
   action: "recomputeIncidentTimeline",
+  pageTargets: (data) => pagesOfIncident(data.id),
   audit: {
     targetType: "incident",
     snapshot: async (data) => (data.id ? await GetIncidentByIDDashboard({ incident_id: Number(data.id) }) : undefined),

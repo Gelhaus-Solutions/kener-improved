@@ -1,6 +1,7 @@
 import { BackfillIncident, ValidateBackfill, type BackfillInput } from "$lib/server/incidents/backfill.js";
 import { ActionError } from "../../types.js";
 import type { ActionDefinition } from "../../types.js";
+import { pagesOfMonitorEntries } from "../../pageTargets.js";
 
 interface Payload {
   incidents?: BackfillInput[];
@@ -22,6 +23,12 @@ interface Payload {
  */
 export default {
   action: "backfillIncidents",
+  pageTargets: async (data) => {
+    const rows = data.incidents ?? [];
+    // A row without components is recorded as a global incident.
+    if (!Array.isArray(rows) || rows.some((row) => !row?.components?.length)) return "ALL";
+    return await pagesOfMonitorEntries(rows.flatMap((row) => row.components));
+  },
   audit: { targetType: "incident" },
   handler: async (data: Payload) => {
     const rows = data.incidents ?? [];

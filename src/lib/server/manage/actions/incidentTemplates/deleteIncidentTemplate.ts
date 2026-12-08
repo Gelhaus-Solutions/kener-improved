@@ -16,6 +16,7 @@ interface Payload {
  */
 export default {
   action: "deleteIncidentTemplate",
+  pageTargets: () => [],
   audit: {
     targetType: "incident_template",
     snapshot: async (data) => (data.id ? await GetTemplate(Number(data.id)) : undefined),

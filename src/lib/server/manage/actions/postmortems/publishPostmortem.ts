@@ -1,6 +1,7 @@
 import { PublishPostmortem, GetPostmortemByIncident } from "$lib/server/incidents/postmortem.js";
 import { ActionError } from "../../types.js";
 import type { ActionDefinition, ActionContext } from "../../types.js";
+import { pagesOfIncident } from "../../pageTargets.js";
 
 interface Payload {
   incident_id?: number | string;
@@ -9,6 +10,7 @@ interface Payload {
 /** Makes the postmortem public, and mails subscribers if it says to. */
 export default {
   action: "publishPostmortem",
+  pageTargets: (data) => pagesOfIncident(data.incident_id),
   audit: {
     targetType: "postmortem",
     snapshot: async (data) => (data.incident_id ? await GetPostmortemByIncident(Number(data.incident_id)) : undefined),

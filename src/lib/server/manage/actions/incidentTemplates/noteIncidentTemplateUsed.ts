@@ -16,6 +16,7 @@ interface Payload {
  */
 export default {
   action: "noteIncidentTemplateUsed",
+  pageTargets: () => [],
   audit: false,
   handler: async (data: Payload) => {
     const id = Number(data.id);

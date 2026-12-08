@@ -4,7 +4,13 @@ import type { ActionContext, AnyActionDefinition } from "../types.js";
 import { resolvedPermission } from "./authorize.js";
 
 /** An action under one of these is refused to a limited caller unless it says which pages it writes. */
-const MUST_DECLARE: ReadonlySet<string> = new Set(["pages.write"]);
+const MUST_DECLARE: ReadonlySet<string> = new Set([
+  "pages.write",
+  "monitors.write",
+  "incidents.write",
+  "maintenances.write",
+  "alerts.write",
+]);
 
 /**
  * KENER-69. `authorize` has said the caller holds the permission; this says
@@ -28,6 +34,6 @@ export async function requirePageScope(
 
   const targets = def.pageTargets ? await def.pageTargets(data) : "ALL";
   if (targets === "ALL" || targets.some((id) => !scope.has(id))) {
-    throw new ActionError(403, "Your role is limited to other status pages");
+    throw new ActionError(403, "This reaches beyond the status pages your role is limited to");
   }
 }

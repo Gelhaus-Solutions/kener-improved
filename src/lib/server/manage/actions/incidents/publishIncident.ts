@@ -1,6 +1,7 @@
 import { GetIncidentByIDDashboard, PublishIncident } from "$lib/server/controllers/controller.js";
 import { ActionError } from "../../types.js";
 import type { ActionDefinition } from "../../types.js";
+import { pagesOfIncident } from "../../pageTargets.js";
 
 interface Payload {
   id?: number | string;
@@ -9,6 +10,7 @@ interface Payload {
 /** KENER-159: a draft incident goes public. */
 export default {
   action: "publishIncident",
+  pageTargets: (data) => pagesOfIncident(data.id),
   audit: {
     targetType: "incident",
     snapshot: async (data) => (data.id ? await GetIncidentByIDDashboard({ incident_id: Number(data.id) }) : undefined),
