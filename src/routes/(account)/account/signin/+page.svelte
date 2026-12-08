@@ -13,6 +13,7 @@
   import * as Alert from "$lib/components/ui/alert/index.js";
   import type { PageProps } from "./$types";
   import { resolve } from "$app/paths";
+  import clientResolver from "$lib/client/resolver.js";
 
   let { data, form }: PageProps = $props();
   const isAdminAccountCreated: boolean = $derived(data.isAdminAccountCreated);
@@ -79,7 +80,7 @@
 
         {#if oidcEnabled && isAdminAccountCreated}
           <div class="mb-4">
-            <Button variant="outline" class="w-full" href={resolve("/account/oidc/login")}>
+            <Button variant="outline" class="w-full" href={clientResolver(resolve, "/account/oidc/login")}>
               <LogInIcon class="mr-2 h-4 w-4" />
               Sign in with {oidcProviderName}
             </Button>

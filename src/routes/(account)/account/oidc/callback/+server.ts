@@ -18,6 +18,7 @@ import {
   OidcLoginError,
 } from "$lib/server/controllers/oidcController";
 import serverResolve from "$lib/server/resolver.js";
+import { OidcCallbackUrlForRequest } from "$lib/server/http/oidcCallbackUrl";
 import { auditOidcCallback } from "$lib/server/audit/events";
 
 export const GET: RequestHandler = async (event) => {
@@ -28,7 +29,7 @@ export const GET: RequestHandler = async (event) => {
   }
 
   // Check for error response from the provider first, before
-  // checking cookies — this way expired cookies don't hide the
+  // checking cookies, so that expired cookies don't hide the
   // actual IdP error message.
   const errorParam = url.searchParams.get("error");
   if (errorParam) {
@@ -52,7 +53,11 @@ export const GET: RequestHandler = async (event) => {
   }
 
   try {
-    const oidcData = await HandleCallback(settings, url, expectedState, expectedNonce, codeVerifier);
+    // The token request repeats the redirect URI, which openid-client reads off
+    // this URL: it has to be the one the sign-in sent, not `url.origin`.
+    const currentUrl = new URL(await OidcCallbackUrlForRequest(url, event.request.headers.get("host")));
+    currentUrl.search = url.search;
+    const oidcData = await HandleCallback(settings, currentUrl, expectedState, expectedNonce, codeVerifier);
 
     const user = await FindOrCreateOidcUser(settings, oidcData);
 

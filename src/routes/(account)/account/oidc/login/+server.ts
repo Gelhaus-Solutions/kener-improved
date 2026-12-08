@@ -1,15 +1,15 @@
 import { redirect, error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { GetOidcSettings, BuildAuthorizationUrl } from "$lib/server/controllers/oidcController";
+import { OidcCallbackUrlForRequest } from "$lib/server/http/oidcCallbackUrl";
 
-export const GET: RequestHandler = async ({ url, cookies }) => {
+export const GET: RequestHandler = async ({ url, cookies, request }) => {
   const settings = await GetOidcSettings();
   if (!settings) {
     throw error(404, "OpenID Connect is not configured or not enabled");
   }
 
-  const basePath = process.env.KENER_BASE_PATH || "";
-  const callbackUrl = `${url.origin}${basePath}/account/oidc/callback`;
+  const callbackUrl = await OidcCallbackUrlForRequest(url, request.headers.get("host"));
 
   try {
     const { url: authUrl, state, nonce, codeVerifier } = await BuildAuthorizationUrl(settings, callbackUrl);
