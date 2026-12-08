@@ -10,7 +10,7 @@ import { sessionOrgHandle } from "$lib/server/http/sessionOrg";
 import { eventContextHandle } from "$lib/server/http/eventContext";
 import { auditApiKeyAuthFailure, auditApiKeyScopeDenied } from "$lib/server/audit/events";
 import { AuthenticateAPIKey, ApiKeyHasScope, TouchAPIKey } from "$lib/server/controllers/apiController";
-import { requiredScopeForRoute } from "$lib/server/api/routeScopes";
+import { isHandlerAuthorizedRoute, requiredScopeForRoute } from "$lib/server/api/routeScopes";
 import { ResolvePublicMonitorTag } from "$lib/server/controllers/publicMonitorResolver";
 import db from "$lib/server/db/db";
 import type { UnauthorizedResponse, ForbiddenResponse, NotFoundResponse } from "$lib/types/api";
@@ -169,8 +169,12 @@ const apiAuthHandle: Handle = async ({ event, resolve }) => {
     // unmapped route is one nobody has decided is safe. Keys holding `*` skip
     // the map entirely, which is what keeps every key minted before scoping
     // existed working exactly as it did.
+    //
+    // KENER-72: `/api/v5/actions/*` is checked by its handler instead, against
+    // the named action's permission, with the dashboard's own evaluator.
     const required = requiredScopeForRoute(event.route.id, event.request.method);
-    if (!required || !ApiKeyHasScope(principal, required)) {
+    const handlerAuthorizes = isHandlerAuthorizedRoute(event.route.id, event.request.method);
+    if (!handlerAuthorizes && (!required || !ApiKeyHasScope(principal, required))) {
       const errorResponse: ForbiddenResponse = {
         error: {
           code: "FORBIDDEN",

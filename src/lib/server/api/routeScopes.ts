@@ -133,6 +133,30 @@ export const ROUTE_SCOPE_MAP: Record<string, MethodScopes> = {
 };
 
 /**
+ * Routes whose handler makes the permission check itself (KENER-72).
+ *
+ * `/api/v5/actions/[action]` needs whatever the named action needs, which this
+ * map cannot know; `runApiAction` checks it with the dashboard's own `authorize`.
+ * The OpenAPI document describes the surface and is open to any valid key.
+ *
+ * Still per method, and still fail closed: a method not listed here falls back
+ * to the map above, which does not know these routes.
+ */
+const HANDLER_AUTHORIZED: Record<string, readonly string[]> = {
+  "/(api)/api/v5/actions/[action]": ["POST"],
+  "/(api)/api/v5/openapi.json": ["GET"],
+};
+
+/** Whether the route's handler, not this map, decides what a key may do there. */
+export function isHandlerAuthorizedRoute(routeId: string | null, method: string): boolean {
+  if (!routeId) return false;
+  const methods = HANDLER_AUTHORIZED[routeId];
+  if (!methods) return false;
+  const key = method.toUpperCase() === "HEAD" ? "GET" : method.toUpperCase();
+  return methods.includes(key);
+}
+
+/**
  * The permission `routeId` + `method` requires, or `undefined` when unmapped.
  *
  * `undefined` is the fail-closed answer and callers must treat it as a denial,
