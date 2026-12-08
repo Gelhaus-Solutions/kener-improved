@@ -35,6 +35,7 @@ async function buildMaintenanceResponse(maintenanceId: number): Promise<Maintena
     timezone: maintenance.timezone,
     duration_seconds: maintenance.duration_seconds,
     status: maintenance.status as "ACTIVE" | "INACTIVE",
+    suppress_alerts: maintenance.suppress_alerts as "YES" | "NO",
     monitors: monitors.map((m) => ({
       monitor_tag: m.monitor_tag,
       impact: m.monitor_impact as "UP" | "DOWN" | "DEGRADED" | "MAINTENANCE",
@@ -167,6 +168,9 @@ export const PATCH: RequestHandler = async ({ locals, request }) => {
   }
   if (body.status !== undefined) {
     updateData.status = body.status;
+  }
+  if (body.suppress_alerts !== undefined) {
+    updateData.suppress_alerts = body.suppress_alerts;
   }
   if (body.monitors !== undefined) {
     updateData.monitors = body.monitors.map((m) => ({

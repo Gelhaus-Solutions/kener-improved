@@ -2539,6 +2539,11 @@
               "$ref": "#/components/schemas/MonitorImpact"
             }
           },
+          "suppress_alerts": {
+            "type": "string",
+            "enum": ["YES", "NO"],
+            "description": "YES: the monitors under this maintenance, and anything depending on them, trigger no alerts and open no incidents while it runs. NO: they keep alerting."
+          },
           "url": {
             "type": "string",
             "format": "uri",
@@ -2595,6 +2600,11 @@
             "items": {
               "$ref": "#/components/schemas/MonitorImpact"
             }
+          },
+          "suppress_alerts": {
+            "type": "string",
+            "enum": ["YES", "NO"],
+            "description": "YES: the monitors under this maintenance, and anything depending on them, trigger no alerts and open no incidents while it runs. NO: they keep alerting. Defaults to YES."
           }
         }
       },
@@ -2645,6 +2655,11 @@
             "items": {
               "$ref": "#/components/schemas/MonitorImpact"
             }
+          },
+          "suppress_alerts": {
+            "type": "string",
+            "enum": ["YES", "NO"],
+            "description": "YES: the monitors under this maintenance, and anything depending on them, trigger no alerts and open no incidents while it runs. NO: they keep alerting. Left unchanged when omitted."
           }
         }
       },

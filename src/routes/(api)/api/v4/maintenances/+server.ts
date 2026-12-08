@@ -60,6 +60,7 @@ export const GET: RequestHandler = async ({ url }) => {
       timezone: maintenance.timezone,
       duration_seconds: maintenance.duration_seconds,
       status: maintenance.status as "ACTIVE" | "INACTIVE",
+      suppress_alerts: maintenance.suppress_alerts as "YES" | "NO",
       monitors: monitors.map((m) => ({
         monitor_tag: m.monitor_tag,
         impact: m.monitor_impact as "UP" | "DOWN" | "DEGRADED" | "MAINTENANCE",
@@ -176,6 +177,7 @@ export const POST: RequestHandler = async ({ request }) => {
       monitor_tag: m.monitor_tag,
       monitor_impact: m.impact || "MAINTENANCE",
     })),
+    suppress_alerts: body.suppress_alerts,
   });
 
   // Fetch the created maintenance to return
@@ -195,6 +197,7 @@ export const POST: RequestHandler = async ({ request }) => {
     timezone: maintenance.timezone,
     duration_seconds: maintenance.duration_seconds,
     status: maintenance.status as "ACTIVE" | "INACTIVE",
+    suppress_alerts: maintenance.suppress_alerts as "YES" | "NO",
     monitors: monitors.map((m) => ({
       monitor_tag: m.monitor_tag,
       impact: m.monitor_impact as "UP" | "DOWN" | "DEGRADED" | "MAINTENANCE",

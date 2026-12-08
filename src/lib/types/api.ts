@@ -316,6 +316,7 @@ export interface MaintenanceResponse {
   timezone: string | null;
   duration_seconds: number;
   status: "ACTIVE" | "INACTIVE";
+  suppress_alerts: "YES" | "NO";
   monitors: MaintenanceMonitor[];
   created_at: string;
   updated_at: string;
@@ -344,6 +345,7 @@ export interface CreateMaintenanceRequest {
   timezone?: string | null;
   duration_seconds: number;
   monitors?: MaintenanceMonitor[];
+  suppress_alerts?: "YES" | "NO";
 }
 
 export interface CreateMaintenanceResponse {
@@ -359,6 +361,7 @@ export interface UpdateMaintenanceRequest {
   duration_seconds?: number;
   status?: "ACTIVE" | "INACTIVE";
   monitors?: MaintenanceMonitor[];
+  suppress_alerts?: "YES" | "NO";
 }
 
 export interface UpdateMaintenanceResponse {
