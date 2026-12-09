@@ -82,14 +82,14 @@ Uptime bars are served from the rollups, not from raw samples, so `retentionDays
 
 A viewer's day boundaries are offset by their timezone, and only a bucket size that divides that offset can be used. That makes the answer differ per viewer:
 
-- **Every timezone** is bounded by `rollup5mRetentionDays` — India (+05:30) and Nepal (+05:45) need 5-minute buckets.
+- **Every timezone** is bounded by `rollup5mRetentionDays`: India (+05:30) and Nepal (+05:45) need 5-minute buckets.
 - **Whole-hour offsets** are bounded by `rollup1hRetentionDays`.
 - **UTC** is bounded by `rollup1dRetentionDays`.
 
 **Manage → Site Configurations** shows all three, and warns when a page is configured to display more history than retention keeps.
 
 > [!IMPORTANT]
-> Raw samples are only deleted once the rollups computed from them are complete and have passed the cutoff. If the rollup scheduler is behind, the raw stage is skipped and the reason is logged rather than history being destroyed.
+> Raw samples are only deleted once the rollups computed from them are complete. Each organisation's samples go only as far as its own rollups have reached; the rest are kept, and the reason is logged and shown in **Manage → Site Configurations**.
 
 Run `npm run retention:plan` to print what the next sweep would delete without deleting anything.
 
