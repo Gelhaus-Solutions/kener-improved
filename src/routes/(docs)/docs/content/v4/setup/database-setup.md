@@ -83,13 +83,45 @@ DATABASE_URL=postgresql://user:pass@host:5432/kener?sslmode=require
 
 ### Maintenance {#postgresql-maintenance}
 
-Kener's nightly data-retention job deletes expired `monitoring_data` rows. Migrations lower that table's autovacuum thresholds (vacuum at ~1% dead rows, analyze at ~0.5% changed rows) so Postgres becomes eligible for its asynchronous maintenance soon after enough rows change — typically shortly after a nightly cleanup — instead of letting bloat accumulate for days and slow every page load.
+Kener's nightly data-retention job deletes expired `monitoring_data` rows. Migrations lower that table's autovacuum thresholds (vacuum at ~1% dead rows, analyze at ~0.5% changed rows) so Postgres becomes eligible for its asynchronous maintenance soon after enough rows change (typically shortly after a nightly cleanup) instead of letting bloat accumulate for days and slow every page load.
 
 If you upgrade an existing install whose `monitoring_data` is already large, run once after migrating:
 
 ```sql
 VACUUM (ANALYZE) monitoring_data;
 ```
+
+### App role and row-level security {#postgresql-rls}
+
+Optional. Kener always scopes every query to one organisation. On PostgreSQL the database can enforce that too, and keep the audit log append-only.
+
+1. Create an ordinary role for the app (not a superuser, no `BYPASSRLS`):
+
+    ```sql
+    CREATE ROLE kener_app LOGIN PASSWORD 'change-me';
+    ```
+
+2. Keep `DATABASE_URL` as the owner of Kener's tables. Migrations, seeds and partition maintenance run as it, and on start it grants `kener_app` what it needs: row access to every table, but only `SELECT` and `INSERT` on `audit_log`.
+
+    ```env
+    DATABASE_URL=postgresql://kener:owner-password@db:5432/kener
+    DATABASE_APP_URL=postgresql://kener_app:change-me@db:5432/kener
+    KENER_POSTGRES_RLS=true
+    ```
+
+3. Restart. With `KENER_POSTGRES_RLS=true`, every organisation's table gets a row-level security policy: a query Kener sends for one organisation sees and writes only that organisation's rows, even where Kener's own filter is missing.
+
+Row-level security catches mistakes in Kener, not an attacker who can already run SQL as `kener_app`: such a statement can change which organisation it runs as. The append-only audit log does hold against that, because `kener_app` lacks the privilege.
+
+`DATABASE_APP_URL` works without the flag (the audit log is then append-only, without row-level security). The flag works without `DATABASE_APP_URL` if `DATABASE_URL` is not a superuser. Setting the flag back to `false` turns the policies off on the next start.
+
+**Backups.** With `DATABASE_APP_URL`, `pg_dump` as the owner works unchanged. With the flag but without `DATABASE_APP_URL`, the policies bind the owner too, and `pg_dump` as the owner stops with "query would be affected by row-level security policy". Dump as a superuser, or as the owner with:
+
+```bash
+PGOPTIONS='-c app.current_org=*' pg_dump --enable-row-security --format=custom --file=kener-$(date +%F).dump "$DATABASE_URL"
+```
+
+SQLite and MySQL have no equivalent: there, organisation scoping is enforced by Kener alone and the flag is ignored.
 
 ## MySQL {#mysql}
 
@@ -142,12 +174,15 @@ These variables have no effect on SQLite, which uses a single shared connection.
 - Migration failed: ensure DB exists and user can `CREATE`/`ALTER`.
 - SQLite write error: ensure directory exists and is writable.
 - `KnexTimeoutError: Timeout acquiring a connection`: every connection in the affected pool is busy, or the database is unreachable/too slow to accept new ones. If the database is healthy, raise the limit for the pool that timed out — `DATABASE_POOL_MAX` when page loads/HTTP requests fail, `DATABASE_WORKER_POOL_MAX` when background jobs (monitor checks, alerts) fail — within your `max_connections` budget. See [Connection pool tuning](#connection-pool-tuning). On PostgreSQL, if pool timeouts start after the database has been up for months, also check `monitoring_data` bloat — see [Maintenance](#postgresql-maintenance).
+- Container exits with "Refusing to start without the row-level security KENER_POSTGRES_RLS asks for": the app connects as a superuser or `BYPASSRLS` role, which PostgreSQL exempts from every policy. Set `DATABASE_APP_URL` to an ordinary role. See [App role and row-level security](#postgresql-rls).
 - `Connection terminated unexpectedly` after idle periods: the network dropped an idle connection; keepalive (on by default) prevents this — verify `DATABASE_KEEPALIVE` is not set to `false`.
 
 ## Environment variables {#environment-variables}
 
-| Variable       | Description                | Default                               | Required |
-| -------------- | -------------------------- | ------------------------------------- | -------- |
-| `DATABASE_URL` | Database connection string | `sqlite://./database/kener.sqlite.db` | No       |
+| Variable             | Description                                                                                 | Default                               | Required |
+| -------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------- | -------- |
+| `DATABASE_URL`       | Database connection string                                                                  | `sqlite://./database/kener.sqlite.db` | No       |
+| `DATABASE_APP_URL`   | PostgreSQL only: the app's own role. See [App role and row-level security](#postgresql-rls) | unset                                 | No       |
+| `KENER_POSTGRES_RLS` | PostgreSQL only: enforce organisation scoping with row-level security                       | `false`                               | No       |
 
 Pool tuning variables are listed in [Connection pool tuning](#connection-pool-tuning).

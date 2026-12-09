@@ -413,6 +413,10 @@ SMTP_SECURE=1
 | `DATABASE_CREATE_TIMEOUT_MS`  | Wait for a new connection before failing (PostgreSQL/MySQL)  | `15000`                               |
 | `DATABASE_IDLE_TIMEOUT_MS`    | Idle time before a connection is closed (PostgreSQL/MySQL)   | `30000`                               |
 | `DATABASE_KEEPALIVE`          | TCP keepalive on connections (PostgreSQL/MySQL)              | `true`                                |
+| `DATABASE_APP_URL`            | The app's own, non-owner role (PostgreSQL)                   | unset                                 |
+| `KENER_POSTGRES_RLS`          | Row-level security for org scoping (PostgreSQL)              | `false`                               |
+
+`DATABASE_APP_URL` and `KENER_POSTGRES_RLS`: see [App role and row-level security](/docs/v4/setup/database-setup#postgresql-rls).
 
 **Supported Databases**:
 

@@ -39,6 +39,8 @@ docker cp kener:/app/database/backup.db ./kener-$(date +%F).db
 pg_dump --format=custom --file=kener-$(date +%F).dump "$DATABASE_URL"
 ```
 
+With `KENER_POSTGRES_RLS=true` and no `DATABASE_APP_URL`, use the form in [App role and row-level security](/docs/v4/setup/database-setup#postgresql-rls).
+
 **MySQL / MariaDB**:
 
 ```bash
