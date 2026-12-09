@@ -15,7 +15,12 @@ import type { IncidentForMonitorListWithComments, MaintenanceEventsMonitorList }
 import { GetPublishedPostmortemsFor } from "./incidents/postmortem.js";
 import type { Postmortem } from "./types/postmortem.js";
 import { publicBaseUrl } from "./http/publicUrl.js";
-import { PageClosedToReader, ReadableTagsOrAll, ReaderMayReadMonitorTag } from "./access/readerAccess.js";
+import {
+  PageClosedToReader,
+  ReadableTagsOrAll,
+  ReaderMayReadMonitorTag,
+  WithoutRestrictedMonitors,
+} from "./access/readerAccess.js";
 
 export type RssFeedItemType = "incident" | "maintenance" | "postmortem";
 
@@ -189,10 +194,13 @@ export async function renderRssFeedResponse(args: RenderRssFeedArgs): Promise<Re
   // start_date_time in the future, and we want subscribers to learn about
   // upcoming windows. Incidents are always past, so they keep nowTs as end.
   const futureTs = nowTs + FEED_WINDOW_DAYS * 24 * 60 * 60;
-  const [incidents, maintenances] = await Promise.all([
+  const [allIncidents, allMaintenances] = await Promise.all([
     db.getIncidentsForEventsByDateRange(startTs, nowTs, monitorTags),
     db.getMaintenanceEventsForEventsByDateRange(startTs, futureTs, monitorTags),
   ]);
+  // A global event names every monitor linked to it; the restricted ones are taken off.
+  const incidents = await WithoutRestrictedMonitors(allIncidents);
+  const maintenances = await WithoutRestrictedMonitors(allMaintenances);
 
   const items: RssFeedItem[] = [];
   for (const incident of incidents) {

@@ -5,6 +5,7 @@ import { GetMonitorsParsed } from "./monitorsController.js";
 import { getPageStatus, type LatestStatus, type PageStatus } from "../incidents/pageStatus.js";
 import { publicSloSurfacesFor, type PublicSlo } from "../services/sloPublic.js";
 import { ResolveGroupMemberDisplay } from "../../clientTools";
+import { ReadableTags, WithoutRestrictedMonitors } from "../access/readerAccess.js";
 
 import type {
   IncidentRecord,
@@ -66,6 +67,9 @@ export interface NotificationPayload {
   notifications: NotificationEvent[];
 }
 
+// KENER-63. Every list below is public: it reads only the monitors this reader
+// may read, and a global event in it names only those.
+
 // Type for incident with comments
 export type IncidentWithComments = IncidentRecord & {
   comments: IncidentCommentRecord[];
@@ -76,8 +80,11 @@ const GetOngoingMaintenances = async (
   monitor_tags: string[],
   nowTs: number,
 ): Promise<MaintenanceEventsMonitorList[]> => {
-  const ongoingMaintenances = await db.getOngoingMaintenanceEventsForMonitorList(nowTs, monitor_tags);
-  return ongoingMaintenances;
+  const ongoingMaintenances = await db.getOngoingMaintenanceEventsForMonitorList(
+    nowTs,
+    await ReadableTags(monitor_tags),
+  );
+  return await WithoutRestrictedMonitors(ongoingMaintenances);
 };
 
 //given array of monitor tags, get ongoing incidents for dashboard
@@ -85,8 +92,11 @@ export const GetOngoingIncidentsForMonitorList = async (
   monitor_tags: string[],
 ): Promise<IncidentForMonitorListWithComments[]> => {
   const now = GetMinuteStartNowTimestampUTC();
-  const ongoingIncidents = await db.getOngoingIncidentsForMonitorListWithComments(now, monitor_tags);
-  return ongoingIncidents;
+  const ongoingIncidents = await db.getOngoingIncidentsForMonitorListWithComments(
+    now,
+    await ReadableTags(monitor_tags),
+  );
+  return await WithoutRestrictedMonitors(ongoingIncidents);
 };
 
 //given array of monitor tags, get recently resolved incidents for dashboard
@@ -96,7 +106,9 @@ export const GetResolvedIncidentsForMonitorList = async (
   daysInPast: number = 7,
 ): Promise<IncidentForMonitorListWithComments[]> => {
   const now = GetMinuteStartNowTimestampUTC();
-  return await db.getResolvedIncidentsForMonitorListWithComments(now, monitor_tags, limit, daysInPast);
+  return await WithoutRestrictedMonitors(
+    await db.getResolvedIncidentsForMonitorListWithComments(now, await ReadableTags(monitor_tags), limit, daysInPast),
+  );
 };
 
 // ============ Maintenance Events for Monitor List ============
@@ -109,8 +121,8 @@ export const GetOngoingMaintenanceEventsForMonitorList = async (
   monitor_tags: string[],
 ): Promise<MaintenanceEventsMonitorList[]> => {
   const now = GetMinuteStartNowTimestampUTC();
-  const ongoingMaintenances = await db.getOngoingMaintenanceEventsForMonitorList(now, monitor_tags);
-  return ongoingMaintenances;
+  const ongoingMaintenances = await db.getOngoingMaintenanceEventsForMonitorList(now, await ReadableTags(monitor_tags));
+  return await WithoutRestrictedMonitors(ongoingMaintenances);
 };
 
 /**
@@ -123,8 +135,13 @@ export const GetPastMaintenanceEventsForMonitorList = async (
   daysInPast: number = 7,
 ): Promise<MaintenanceEventsMonitorList[]> => {
   const now = GetMinuteStartNowTimestampUTC();
-  const pastMaintenances = await db.getPastMaintenanceEventsForMonitorList(now, monitor_tags, limit, daysInPast);
-  return pastMaintenances;
+  const pastMaintenances = await db.getPastMaintenanceEventsForMonitorList(
+    now,
+    await ReadableTags(monitor_tags),
+    limit,
+    daysInPast,
+  );
+  return await WithoutRestrictedMonitors(pastMaintenances);
 };
 
 /**
@@ -139,11 +156,11 @@ export const GetUpcomingMaintenanceEventsForMonitorList = async (
   const now = GetMinuteStartNowTimestampUTC();
   const upcomingMaintenances = await db.getUpcomingMaintenanceEventsForMonitorList(
     now,
-    monitor_tags,
+    await ReadableTags(monitor_tags),
     limit,
     daysInFuture,
   );
-  return upcomingMaintenances;
+  return await WithoutRestrictedMonitors(upcomingMaintenances);
 };
 
 // ============ Incident Detail Functions ============
@@ -482,7 +499,8 @@ export const GetPageDashboardData = async (
     const groupData = monitor.type_data as GroupMonitorTypeData;
     if (!groupData?.monitors || !Array.isArray(groupData.monitors)) continue;
 
-    monitorGroupMembersByTag[monitor.tag] = groupData.monitors.map((member) => member.tag);
+    // KENER-63. A member only on pages closed to the reader is not named: its bars are refused anyway.
+    monitorGroupMembersByTag[monitor.tag] = await ReadableTags(groupData.monitors.map((member) => member.tag));
     monitorGroupMemberDisplayByTag[monitor.tag] = ResolveGroupMemberDisplay(groupData.memberDisplay);
   }
 

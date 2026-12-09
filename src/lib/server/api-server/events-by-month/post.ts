@@ -3,7 +3,7 @@ import type { APIServerRequest } from "$lib/server/types/api-server";
 import type { IncidentForMonitorListWithComments, MaintenanceEventsMonitorList } from "$lib/server/types/db";
 import db from "$lib/server/db/db";
 import { GetAllSiteData } from "$lib/server/controllers/siteDataController";
-import { PageClosedToReader, ReadableTagsOrAll } from "$lib/server/access/readerAccess";
+import { PageClosedToReader, ReadableTagsOrAll, WithoutRestrictedMonitors } from "$lib/server/access/readerAccess";
 
 interface EventsByMonthRequest {
   start_ts: number;
@@ -61,9 +61,10 @@ export default async function post(req: APIServerRequest): Promise<Response> {
     db.getMaintenanceEventsForEventsByDateRange(body.start_ts, body.end_ts, pathMonitors),
   ]);
 
+  // A global event names every monitor linked to it; the restricted ones are taken off.
   const response: EventsByMonthResponse = {
-    incidents,
-    maintenances,
+    incidents: await WithoutRestrictedMonitors(incidents),
+    maintenances: await WithoutRestrictedMonitors(maintenances),
   };
 
   return json(response);

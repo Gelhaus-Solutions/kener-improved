@@ -149,6 +149,23 @@ export async function ReadableTags(tags: string[]): Promise<string[]> {
 }
 
 /**
+ * These incidents or maintenances without the monitors this reader may not
+ * read. A global event comes back with every monitor linked to it, whatever
+ * page that monitor sits on, so a list filtered by tags alone still names them.
+ */
+export async function WithoutRestrictedMonitors<T extends { monitors: ReadonlyArray<{ monitor_tag: string }> }>(
+  events: T[],
+): Promise<T[]> {
+  const { restrictedTags } = await CurrentReaderAccess();
+  if (restrictedTags.size === 0) return events;
+  return events.map((event) =>
+    event.monitors.some((m) => restrictedTags.has(m.monitor_tag))
+      ? ({ ...event, monitors: event.monitors.filter((m) => !restrictedTags.has(m.monitor_tag)) } as T)
+      : event,
+  );
+}
+
+/**
  * For a listing whose `undefined` tag list means "every monitor": still
  * `undefined` when nothing is restricted, otherwise every active, unhidden
  * monitor the reader may read, which the listing then scopes to.

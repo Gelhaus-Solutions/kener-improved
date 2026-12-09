@@ -2,7 +2,7 @@ import type { PageServerLoad } from "./$types";
 import db from "$lib/server/db/db";
 
 import { GetNowTimestampUTC } from "$lib/server/tool";
-import { ReadableTags } from "$lib/server/access/readerAccess";
+import { ReadableTags, WithoutRestrictedMonitors } from "$lib/server/access/readerAccess";
 
 export const load: PageServerLoad = async ({ params, parent, url }) => {
   const ts = GetNowTimestampUTC();
@@ -33,8 +33,13 @@ export const load: PageServerLoad = async ({ params, parent, url }) => {
   return {
     ...{
       theme,
-      incidents: showIncident ? await db.getAllGlobalOngoingIncidentsWithComments(ts, tags) : [],
-      maintenance_events: showMaintenance ? await db.getAllGlobalOngoingMaintenanceEvents(ts, tags) : [],
+      // A global event names every monitor linked to it; the restricted ones are taken off.
+      incidents: showIncident
+        ? await WithoutRestrictedMonitors(await db.getAllGlobalOngoingIncidentsWithComments(ts, tags))
+        : [],
+      maintenance_events: showMaintenance
+        ? await WithoutRestrictedMonitors(await db.getAllGlobalOngoingMaintenanceEvents(ts, tags))
+        : [],
     },
   };
 };

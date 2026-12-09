@@ -4,7 +4,7 @@ import type { IncidentForMonitorListWithComments } from "$lib/server/types/db";
 import type { PublicIncidentCursor } from "$lib/server/db/repositories/incidents";
 import db from "$lib/server/db/db";
 import { GetAllSiteData } from "$lib/server/controllers/siteDataController";
-import { PageClosedToReader, ReadableTagsOrAll } from "$lib/server/access/readerAccess";
+import { PageClosedToReader, ReadableTagsOrAll, WithoutRestrictedMonitors } from "$lib/server/access/readerAccess";
 
 // G7. The public, searchable, keyset-paged incident history.
 //
@@ -102,7 +102,7 @@ export default async function get(req: APIServerRequest): Promise<Response> {
   });
 
   const response: IncidentHistoryResponse = {
-    incidents: page.incidents,
+    incidents: await WithoutRestrictedMonitors(page.incidents),
     nextCursor: page.nextCursor ? encodeCursor(page.nextCursor) : null,
   };
   return json(response);

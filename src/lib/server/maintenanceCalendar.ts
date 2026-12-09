@@ -13,7 +13,7 @@ import GC from "$lib/global-constants.js";
 import { GetAllSiteData } from "$lib/server/controllers/siteDataController.js";
 import { parseDbTimestamp } from "$lib/server/tool.js";
 import { publicBaseUrl } from "./http/publicUrl.js";
-import { PageClosedToReader, ReadableTagsOrAll } from "./access/readerAccess.js";
+import { PageClosedToReader, ReadableTagsOrAll, WithoutRestrictedMonitors } from "./access/readerAccess.js";
 
 export interface CalendarEvent {
   uid: string;
@@ -161,10 +161,12 @@ export async function RenderMaintenanceCalendar(args: RenderMaintenanceCalendarA
   monitorTags = await ReadableTagsOrAll(monitorTags);
 
   const now = Math.floor(Date.now() / 1000);
-  const rows = await db.getMaintenanceCalendarEvents(
-    now - CALENDAR_PAST_DAYS * 86400,
-    now + CALENDAR_FUTURE_DAYS * 86400,
-    monitorTags,
+  const rows = await WithoutRestrictedMonitors(
+    await db.getMaintenanceCalendarEvents(
+      now - CALENDAR_PAST_DAYS * 86400,
+      now + CALENDAR_FUTURE_DAYS * 86400,
+      monitorTags,
+    ),
   );
   const host = new URL(siteURL).host;
   const events: CalendarEvent[] = rows
