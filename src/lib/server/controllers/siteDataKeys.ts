@@ -10,6 +10,7 @@ import {
   IsValidNav,
   IsValidURL,
 } from "./validators.js";
+import { AUDIT_RETENTION_FLOOR_DAYS } from "../db/repositories/audit.js";
 
 interface SiteDataKey {
   key: string;
@@ -404,8 +405,9 @@ export const siteDataKeys: SiteDataKey[] = [
   },
   {
     // Fork addition. Days of audit_log history to keep; pruned by dailyCleanup.
+    // Never fewer than the floor the prune itself enforces.
     key: "auditRetentionDays",
-    isValid: (value: string) => Number.isFinite(Number(value)) && Number(value) >= 1,
+    isValid: (value: string) => Number.isFinite(Number(value)) && Number(value) >= AUDIT_RETENTION_FLOOR_DAYS,
     data_type: "string",
   },
   {

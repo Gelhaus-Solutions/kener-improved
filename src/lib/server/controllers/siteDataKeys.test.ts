@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { siteDataKeys } from "./siteDataKeys.js";
 import { SITE_DATA_KEY, DEFAULT_THRESHOLD, LATENCY_METRICS } from "../services/latencyThreshold.js";
 import { SITE_DATA_KEY as DEPENDENCY_RECORDING_KEY, DEFAULT_RECORDING } from "../services/dependencyEscalation.js";
+import { AUDIT_RETENTION_FLOOR_DAYS } from "../db/repositories/audit.js";
 
 function keyFor(key: string) {
   return siteDataKeys.find((k) => k.key === key);
@@ -102,6 +103,18 @@ describe("dependencyRecording is a writable key", () => {
   it("rejects anything the reader would silently read as off", () => {
     for (const payload of ["{}", '{"enabled":"true"}', '{"enabled":1}', "[]", "null", "not json"]) {
       expect(keyFor(DEPENDENCY_RECORDING_KEY)?.isValid(payload), payload).toBe(false);
+    }
+  });
+});
+
+describe("auditRetentionDays", () => {
+  it("refuses fewer days than the prune's floor", () => {
+    expect(AUDIT_RETENTION_FLOOR_DAYS).toBe(30);
+    for (const value of ["0", "1", "29", "29.9", "-5", "abc"]) {
+      expect(keyFor("auditRetentionDays")?.isValid(value), value).toBe(false);
+    }
+    for (const value of ["30", "365"]) {
+      expect(keyFor("auditRetentionDays")?.isValid(value), value).toBe(true);
     }
   });
 });
