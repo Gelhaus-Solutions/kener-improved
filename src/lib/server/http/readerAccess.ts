@@ -13,7 +13,8 @@ import { ResolvePublicMonitor } from "$lib/server/controllers/publicMonitorResol
  *
  * - a page closed to the reader: its feeds answer 401 here; its HTML routes
  *   throw a 401 from their load, and if one ever does not, the response is
- *   replaced with a bare 401 rather than sent;
+ *   replaced with a bare 401 rather than sent. A client-side navigation's data
+ *   request carries that 401 inside a 200, and passes only when it does;
  * - a monitor only on closed pages: 401 for its badge, embed, page and feed;
  * - every non-public page answers with `X-Robots-Tag: noindex` and is never
  *   stored by a shared cache, even for a reader who may open it.
@@ -88,6 +89,36 @@ function unauthorized(): Response {
   });
 }
 
+/**
+ * Whether a data request (`__data.json`) answered with the page load's 401:
+ * SvelteKit sends a load's error as a node of a 200 JSON body, and the client
+ * then shows the error page with its sign-in card. Anything else (data in the
+ * page's node, a stream, a redirect) is not let through.
+ */
+async function isGateErrorData(response: Response): Promise<boolean> {
+  if (response.status !== 200) return false;
+  if (!response.headers.get("content-type")?.startsWith("application/json")) return false;
+  try {
+    const body = JSON.parse(await response.clone().text()) as { type?: string; nodes?: unknown[] };
+    const leaf = body.type === "data" && Array.isArray(body.nodes) ? body.nodes[body.nodes.length - 1] : null;
+    return (
+      !!leaf &&
+      typeof leaf === "object" &&
+      (leaf as { type?: string }).type === "error" &&
+      (leaf as { status?: number }).status === 401
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** The gated route's own answer when it is the 401, otherwise a bare 401. */
+async function gatedResponse(event: RequestEvent, response: Response): Promise<Response> {
+  if (response.status === 401) return markPrivate(response);
+  if (event.isDataRequest && (await isGateErrorData(response))) return markPrivate(response);
+  return unauthorized();
+}
+
 function markPrivate(response: Response): Response {
   try {
     response.headers.set("x-robots-tag", "noindex, nofollow");
@@ -117,8 +148,7 @@ export const readerAccessHandle: Handle = async ({ event, resolve }) => {
       if (monitor && access.restrictedTags.has(monitor.tag)) {
         if (target.feed) return unauthorized();
         event.locals.readerGate = { via: "viewer", pagePath: null, pageTitle: null };
-        const response = await resolve(event);
-        return response.status === 401 ? markPrivate(response) : unauthorized();
+        return gatedResponse(event, await resolve(event));
       }
       return resolve(event);
     }
@@ -133,7 +163,6 @@ export const readerAccessHandle: Handle = async ({ event, resolve }) => {
       pagePath: gate.page.page_path,
       pageTitle: gate.page.page_title,
     };
-    const response = await resolve(event);
-    return response.status === 401 ? markPrivate(response) : unauthorized();
+    return gatedResponse(event, await resolve(event));
   });
 };
