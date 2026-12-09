@@ -25,7 +25,7 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
   });
   if (!result.ok) {
     const url = new URL(back, "http://local");
-    url.searchParams.set("access", "wrong-code");
+    url.searchParams.set("access", result.reason === "throttled" ? "throttled" : "wrong-code");
     throw redirect(303, `${url.pathname}${url.search}`);
   }
   cookies.delete(PENDING_EMAIL_COOKIE, { path: AccessCookieOptions(0).path });

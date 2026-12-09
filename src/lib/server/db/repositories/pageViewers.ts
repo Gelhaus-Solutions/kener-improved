@@ -103,8 +103,27 @@ export class PageViewersRepository extends BaseRepository {
     });
   }
 
-  async countViewerLoginAttempt(id: number): Promise<void> {
-    await this.table("page_viewers").where("id", id).increment("login_code_attempts", 1);
+  /**
+   * Spends one try on the viewer's code, in one statement, and says whether a
+   * try was left. Parallel tries each claim their own, so `max` holds.
+   */
+  async claimViewerLoginAttempt(id: number, max: number): Promise<boolean> {
+    const changed = await this.table("page_viewers")
+      .where("id", id)
+      .andWhere("login_code_attempts", "<", max)
+      .increment("login_code_attempts", 1);
+    return Number(changed) === 1;
+  }
+
+  /** Voids the code if it is still this one. Only one of two parallel sign-ins with it gets true. */
+  async spendViewerLoginCode(id: number, hash: string): Promise<boolean> {
+    const changed = await this.table("page_viewers").where("id", id).andWhere("login_code_hash", hash).update({
+      login_code_hash: null,
+      login_code_expires_at: null,
+      login_code_attempts: 0,
+      updated_at: this.knexUnscoped.fn.now(),
+    });
+    return Number(changed) === 1;
   }
 
   // ------------------------------------------------------------ page grants

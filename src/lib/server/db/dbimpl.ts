@@ -402,7 +402,8 @@ class DbImpl {
   deleteViewer!: PageViewersRepository["deleteViewer"];
   bumpViewerEpoch!: PageViewersRepository["bumpViewerEpoch"];
   setViewerLoginCode!: PageViewersRepository["setViewerLoginCode"];
-  countViewerLoginAttempt!: PageViewersRepository["countViewerLoginAttempt"];
+  claimViewerLoginAttempt!: PageViewersRepository["claimViewerLoginAttempt"];
+  spendViewerLoginCode!: PageViewersRepository["spendViewerLoginCode"];
   getViewerPageIds!: PageViewersRepository["getViewerPageIds"];
   getAllViewerPageGrants!: PageViewersRepository["getAllViewerPageGrants"];
   setViewerPages!: PageViewersRepository["setViewerPages"];
@@ -1128,7 +1129,8 @@ class DbImpl {
     this.deleteViewer = this.pageViewers.deleteViewer.bind(this.pageViewers);
     this.bumpViewerEpoch = this.pageViewers.bumpViewerEpoch.bind(this.pageViewers);
     this.setViewerLoginCode = this.pageViewers.setViewerLoginCode.bind(this.pageViewers);
-    this.countViewerLoginAttempt = this.pageViewers.countViewerLoginAttempt.bind(this.pageViewers);
+    this.claimViewerLoginAttempt = this.pageViewers.claimViewerLoginAttempt.bind(this.pageViewers);
+    this.spendViewerLoginCode = this.pageViewers.spendViewerLoginCode.bind(this.pageViewers);
     this.getViewerPageIds = this.pageViewers.getViewerPageIds.bind(this.pageViewers);
     this.getAllViewerPageGrants = this.pageViewers.getAllViewerPageGrants.bind(this.pageViewers);
     this.setViewerPages = this.pageViewers.setViewerPages.bind(this.pageViewers);

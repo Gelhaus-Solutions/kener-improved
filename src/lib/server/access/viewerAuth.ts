@@ -3,7 +3,15 @@ import { nanoid } from "nanoid";
 import db from "../db/db.js";
 import { currentOrgIdOrDefault } from "../db/orgContext.js";
 import { CookieConfig, VerifyPassword } from "../controllers/commonController.js";
-import { checkInboundRateLimit } from "../inbound/rateLimit.js";
+import {
+  AddressNetwork,
+  CODES_PER_EMAIL,
+  CODES_PER_EMAIL_AND_NETWORK,
+  EmailLimitKey,
+  PAGE_UNLOCKS_PER_WINDOW,
+  SIGNIN_TRIES_PER_NETWORK,
+  WithinSigninLimits,
+} from "./signinLimits.js";
 import { ValidateEmail } from "../tool.js";
 import sendEmail from "../notification/email_notification.js";
 import { IsEmailSetup } from "../controllers/emailController.js";
@@ -26,9 +34,6 @@ export const VIEWER_CODE_TTL_SECONDS = 10 * 60;
 /** Holds the address between the two sign-in steps. Not a credential. */
 export const PENDING_EMAIL_COOKIE = "kener-viewer-pending";
 export const VIEWER_CODE_MAX_ATTEMPTS = 5;
-/** Password tries per page and address, and code requests per address, per window. */
-export const UNLOCK_ATTEMPTS_PER_WINDOW = 10;
-export const UNLOCK_WINDOW_SECONDS = 15 * 60;
 
 function now(): number {
   return Math.floor(Date.now() / 1000);
@@ -62,13 +67,12 @@ const DUMMY_HASH = "$2b$10$" + "0".repeat(53);
 /** Checks the page password and, when it opens the page, the grant cookie to set. */
 export async function UnlockPage(pagePath: string, password: string, address: string | null): Promise<UnlockResult> {
   const page = await db.getPageByPath(pagePath);
-  const verdict = await checkInboundRateLimit(
-    `page-unlock:${page?.id ?? "none"}:${address ?? "unknown"}`,
-    now(),
-    UNLOCK_ATTEMPTS_PER_WINDOW,
-    UNLOCK_WINDOW_SECONDS,
-  );
-  if (!verdict.allowed) return { ok: false, reason: "throttled" };
+  const pageKey = `page-unlock:${page?.id ?? "none"}`;
+  const allowed = await WithinSigninLimits([
+    { key: `${pageKey}:${AddressNetwork(address)}`, limit: SIGNIN_TRIES_PER_NETWORK },
+    { key: pageKey, limit: PAGE_UNLOCKS_PER_WINDOW },
+  ]);
+  if (!allowed) return { ok: false, reason: "throttled" };
 
   const at = now();
   const hash = page ? await db.getPageAccessSecret(page.id) : null;
@@ -111,32 +115,49 @@ export function NormaliseViewerEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+const DELIVERED = Promise.resolve();
+
 /**
  * Emails a one-time code to an active viewer who holds at least one page.
  * Returns nothing a caller could tell apart: the form says the same thing
- * whether or not the address belongs to a viewer.
+ * whether or not the address belongs to a viewer, and answers after the same
+ * one lookup. The code is written and sent after the answer (`delivery`), so
+ * the time an email takes does not tell a viewer from a stranger.
  */
-export async function RequestViewerCode(rawEmail: string, address: string | null): Promise<{ throttled: boolean }> {
+export async function RequestViewerCode(
+  rawEmail: string,
+  address: string | null,
+): Promise<{ throttled: boolean; delivery: Promise<void> }> {
   const email = NormaliseViewerEmail(rawEmail);
-  const verdict = await checkInboundRateLimit(
-    `viewer-code:${address ?? "unknown"}`,
-    now(),
-    UNLOCK_ATTEMPTS_PER_WINDOW,
-    UNLOCK_WINDOW_SECONDS,
-  );
-  if (!verdict.allowed) return { throttled: true };
-  if (!ValidateEmail(email)) return { throttled: false };
+  const network = AddressNetwork(address);
+  const emailKey = EmailLimitKey(email);
+  // The address-wide count is spent only by requests its network count let
+  // through, so one network spends at most its own share of it.
+  const allowed = await WithinSigninLimits([
+    { key: `viewer-code:${network}`, limit: SIGNIN_TRIES_PER_NETWORK },
+    { key: `viewer-code-email:${emailKey}:${network}`, limit: CODES_PER_EMAIL_AND_NETWORK },
+    { key: `viewer-code-email:${emailKey}`, limit: CODES_PER_EMAIL },
+  ]);
+  if (!allowed) return { throttled: true, delivery: DELIVERED };
+  if (!ValidateEmail(email)) return { throttled: false, delivery: DELIVERED };
 
   const viewer = await db.getViewerByEmail(email);
-  if (!viewer || viewer.status !== "ACTIVE") return { throttled: false };
-  if ((await db.getViewerPageIds(viewer.id)).length === 0) return { throttled: false };
+  if (!viewer || viewer.status !== "ACTIVE") return { throttled: false, delivery: DELIVERED };
+  const delivery = deliverViewerCode(viewer.id, email).catch((error) => {
+    console.error("Viewer sign-in: the code was not delivered:", error);
+  });
+  return { throttled: false, delivery };
+}
+
+async function deliverViewerCode(viewerId: number, email: string): Promise<void> {
+  if ((await db.getViewerPageIds(viewerId)).length === 0) return;
 
   const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
-  await db.setViewerLoginCode(viewer.id, HashViewerCode(viewer.id, code), now() + VIEWER_CODE_TTL_SECONDS);
+  await db.setViewerLoginCode(viewerId, HashViewerCode(viewerId, code), now() + VIEWER_CODE_TTL_SECONDS);
 
   if (!IsEmailSetup()) {
     console.error("Viewer sign-in: no email provider is configured, so the code was not sent");
-    return { throttled: false };
+    return;
   }
   try {
     const site = await db.getSiteDataByKey("siteName");
@@ -152,10 +173,9 @@ export async function RequestViewerCode(rawEmail: string, address: string | null
   } catch (error) {
     console.error("Viewer sign-in: the code email failed:", error);
   }
-  return { throttled: false };
 }
 
-export type VerifyCodeResult = { ok: true; cookie: CookieToSet } | { ok: false };
+export type VerifyCodeResult = { ok: true; cookie: CookieToSet } | { ok: false; reason: "wrong" | "throttled" };
 
 /** Checks the code and, when it is right, opens a viewer session. */
 export async function VerifyViewerCode(
@@ -165,6 +185,11 @@ export async function VerifyViewerCode(
 ): Promise<VerifyCodeResult> {
   const email = NormaliseViewerEmail(rawEmail);
   const code = rawCode.replace(/\s+/g, "");
+  const allowed = await WithinSigninLimits([
+    { key: `viewer-signin:${AddressNetwork(meta.ip)}`, limit: SIGNIN_TRIES_PER_NETWORK },
+  ]);
+  if (!allowed) return { ok: false, reason: "throttled" };
+
   const viewer = await db.getViewerByEmail(email);
   const at = now();
   if (
@@ -173,19 +198,16 @@ export async function VerifyViewerCode(
     !viewer.login_code_hash ||
     viewer.login_code_expires_at === null ||
     viewer.login_code_expires_at <= at ||
-    viewer.login_code_attempts >= VIEWER_CODE_MAX_ATTEMPTS ||
     !/^\d{6}$/.test(code)
   ) {
-    if (viewer) await db.countViewerLoginAttempt(viewer.id);
-    return { ok: false };
+    return { ok: false, reason: "wrong" };
   }
-  if (!sameHash(HashViewerCode(viewer.id, code), viewer.login_code_hash)) {
-    await db.countViewerLoginAttempt(viewer.id);
-    return { ok: false };
-  }
-
-  // Spent the moment it works.
-  await db.setViewerLoginCode(viewer.id, null, null);
+  // The try is claimed before the compare, in one statement, so parallel tries
+  // cannot all read a count below the cap.
+  if (!(await db.claimViewerLoginAttempt(viewer.id, VIEWER_CODE_MAX_ATTEMPTS))) return { ok: false, reason: "wrong" };
+  if (!sameHash(HashViewerCode(viewer.id, code), viewer.login_code_hash)) return { ok: false, reason: "wrong" };
+  // Spent the moment it works, and by one sign-in only.
+  if (!(await db.spendViewerLoginCode(viewer.id, viewer.login_code_hash))) return { ok: false, reason: "wrong" };
   const sessionId = nanoid(32);
   await db.createViewerSession({
     id: sessionId,

@@ -61,6 +61,11 @@ export async function checkInboundRateLimit(
   now: number = Math.floor(Date.now() / 1000),
   limit: number = INBOUND_RATE_LIMIT,
   windowSeconds: number = INBOUND_RATE_WINDOW_SECONDS,
+  /**
+   * What an unreachable Redis means. Open for inbound alerts (see above);
+   * closed for a sign-in limit (KENER-63), where no limit is a guessing window.
+   */
+  whenUnavailable: "allow" | "refuse" = "allow",
 ): Promise<RateLimitVerdict> {
   const window = Math.floor(now / windowSeconds);
   const bucket = `inbound:rl:${key}:${window}`;
@@ -77,6 +82,10 @@ export async function checkInboundRateLimit(
     }
     return { allowed: count <= limit, retryAfter };
   } catch (error) {
+    if (whenUnavailable === "refuse") {
+      console.error("Rate limit check failed, refusing the request:", error);
+      return { allowed: false, retryAfter };
+    }
     // Fail open. See the note above: a cache outage must not become a
     // monitoring outage.
     console.error("Inbound rate limit check failed, allowing the request:", error);

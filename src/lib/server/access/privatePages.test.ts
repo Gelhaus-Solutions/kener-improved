@@ -29,6 +29,18 @@ vi.mock("$lib/server/inbound/rateLimit", () => ({
     return { allowed: limiter.allowed, retryAfter: 60 };
   },
 }));
+// Email goes nowhere; `hold` keeps a send from ever finishing.
+const mail = vi.hoisted(() => ({ hold: false, codes: [] as string[] }));
+vi.mock("$lib/server/notification/email_notification", () => ({
+  default: async (_html: string, _subject: string, vars: { email_code: string }) => {
+    mail.codes.push(vars.email_code);
+    if (mail.hold) await new Promise(() => {});
+  },
+}));
+vi.mock("$lib/server/controllers/emailController", async (original) => ({
+  ...(await original<typeof import("$lib/server/controllers/emailController")>()),
+  IsEmailSetup: () => true,
+}));
 // The admin session is decided by a flag rather than a signed-in user.
 const admin = vi.hoisted(() => ({ signedIn: false }));
 vi.mock("$lib/server/controllers/userController", async (original) => ({
@@ -417,9 +429,52 @@ describe("mode two: viewer accounts", () => {
 
   it("stores a code only for an active viewer who holds a page, and says the same either way", async () => {
     await db.setViewerLoginCode(viewerId, null, null);
-    expect(await RequestViewerCode("nobody@example.com", null)).toEqual({ throttled: false });
-    expect(await RequestViewerCode("reader@example.com", null)).toEqual({ throttled: false });
+    const stranger = await RequestViewerCode("nobody@example.com", null);
+    await stranger.delivery;
+    const viewer = await RequestViewerCode("reader@example.com", null);
+    expect(viewer.throttled).toBe(stranger.throttled);
+    await viewer.delivery;
     expect((await db.getViewerById(viewerId))?.login_code_hash).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("answers a viewer's code request before the email is sent", async () => {
+    mail.hold = true;
+    mail.codes = [];
+    try {
+      // With the send held forever, an answer that waited for it would never come.
+      expect((await RequestViewerCode("reader@example.com", null)).throttled).toBe(false);
+      await vi.waitFor(() => expect(mail.codes).toHaveLength(1));
+    } finally {
+      mail.hold = false;
+    }
+    const code = mail.codes[0];
+    expect((await VerifyViewerCode("reader@example.com", code, { ip: null, userAgent: null })).ok).toBe(true);
+  });
+
+  it("holds the try cap when the tries come in parallel", async () => {
+    await codeFor(viewerId);
+    const tries = [...Array(VIEWER_CODE_MAX_ATTEMPTS * 2 - 1).fill("000000"), "123456"].map((code) =>
+      VerifyViewerCode("reader@example.com", code, { ip: null, userAgent: null }),
+    );
+    expect((await Promise.all(tries)).filter((r) => r.ok)).toEqual([]);
+    expect((await db.getViewerById(viewerId))?.login_code_attempts).toBe(VIEWER_CODE_MAX_ATTEMPTS);
+  });
+
+  it("opens one session for one code, however many requests carry it", async () => {
+    await codeFor(viewerId);
+    const results = await Promise.all(
+      [1, 2, 3].map(() => VerifyViewerCode("reader@example.com", "123456", { ip: null, userAgent: null })),
+    );
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+  });
+
+  it("stops code tries when the limiter says so, before reading the viewer", async () => {
+    await codeFor(viewerId);
+    limiter.allowed = false;
+    expect(await VerifyViewerCode("reader@example.com", "123456", { ip: null, userAgent: null })).toEqual({
+      ok: false,
+      reason: "throttled",
+    });
   });
 
   it("ends the viewer's sessions when disabled or when a page is taken away", async () => {
