@@ -5,7 +5,12 @@ const { db } = vi.hoisted(() => ({
 }));
 vi.mock("../db/db.js", () => ({ default: db }));
 
-import { HasRequiredEnv, InsertKeyValue, MaskSiteDataSecret } from "./siteDataController.js";
+import {
+  HasRequiredEnv,
+  InsertKeyValue,
+  InstanceSettingRefusedError,
+  MaskSiteDataSecret,
+} from "./siteDataController.js";
 import { open } from "../crypto/secretBox.js";
 import { OIDC_SECRET_PURPOSE } from "./oidcController.js";
 
@@ -60,6 +65,26 @@ describe("InsertKeyValue", () => {
   beforeEach(() => {
     db.getSiteDataByKey.mockReset();
     db.insertOrUpdateSiteData.mockReset();
+  });
+
+  // KENER-33: an instance-scoped key decides for every org, so the writer itself
+  // refuses one unless the caller says the instance superadmin is behind it.
+  it.each([
+    ["mfaPolicy", "none"],
+    ["auditRetentionDays", "1"],
+    ["dataRetentionPolicy", JSON.stringify({ enabled: true, retentionDays: 7 })],
+    ["eventBusConsumers", JSON.stringify({ subscribers: "off" })],
+  ])("refuses the instance key %s without the instance administrator", async (key, value) => {
+    await expect(InsertKeyValue(key, value)).rejects.toBeInstanceOf(InstanceSettingRefusedError);
+    await expect(InsertKeyValue(key, value, { instanceAdmin: false })).rejects.toBeInstanceOf(
+      InstanceSettingRefusedError,
+    );
+    expect(db.insertOrUpdateSiteData).not.toHaveBeenCalled();
+  });
+
+  it("writes an instance key for the instance administrator", async () => {
+    await InsertKeyValue("mfaPolicy", "none", { instanceAdmin: true });
+    expect(db.insertOrUpdateSiteData).toHaveBeenCalledWith("mfaPolicy", "none", "string");
   });
 
   it("keeps the stored secret when the masked secret comes back", async () => {

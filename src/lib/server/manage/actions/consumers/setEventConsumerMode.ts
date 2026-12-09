@@ -33,6 +33,10 @@ const MODES: ConsumerMode[] = ["off", "legacy", "shadow", "live"];
  */
 export default {
   action: "setEventConsumerMode",
+  // KENER-33. The modes are one instance-scoped row: switching a consumer off
+  // switches it off for every org, so no org's `eventbus.write` may do it.
+  permission: null,
+  superadmin: true,
   audit: { targetType: "event_consumer" },
   handler: async (data: Payload) => {
     registerAllConsumers();
@@ -58,7 +62,7 @@ export default {
     const modes = existing && typeof existing === "object" ? { ...(existing as Record<string, string>) } : {};
     modes[name] = mode;
 
-    await InsertKeyValue(CONSUMER_MODES_KEY, JSON.stringify(modes));
+    await InsertKeyValue(CONSUMER_MODES_KEY, JSON.stringify(modes), { instanceAdmin: true });
 
     // Courtesy only, and worth being honest about: this drops the cache in the
     // process that served the click. The scheduler process, which is the one

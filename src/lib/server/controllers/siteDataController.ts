@@ -125,7 +125,34 @@ function sealOidcClientSecret(value: string): string {
   return JSON.stringify({ ...settings, client_secret: sealIfPlain(secret, OIDC_SECRET_PURPOSE) });
 }
 
-export async function InsertKeyValue(key: string, value: string): Promise<number[]> {
+/**
+ * Thrown when an instance-scoped key reaches the writer without the instance
+ * administrator behind it (KENER-33). Callers check first and answer 403; this
+ * is the backstop for one that forgot.
+ */
+export class InstanceSettingRefusedError extends Error {
+  constructor(key: string) {
+    super(`${key} is an instance setting; only the instance administrator may change it`);
+    this.name = "InstanceSettingRefusedError";
+  }
+}
+
+export interface InsertKeyValueOptions {
+  /**
+   * The caller is the instance superadmin (`IsInstanceSuperadmin`). Required for
+   * an instance-scoped key, which lands at org 0 and so decides for every org.
+   */
+  instanceAdmin?: boolean;
+}
+
+export async function InsertKeyValue(
+  key: string,
+  value: string,
+  options: InsertKeyValueOptions = {},
+): Promise<number[]> {
+  if (isInstanceScoped(key) && options.instanceAdmin !== true) {
+    throw new InstanceSettingRefusedError(key);
+  }
   let f = siteDataKeys.find((k) => k.key === key);
   if (!f) {
     console.trace(`Invalid key: ${key}`);
@@ -143,9 +170,6 @@ export async function InsertKeyValue(key: string, value: string): Promise<number
   // store it in plain text.
   if (key === "oidcSettings") value = sealOidcClientSecret(value);
   const result = await db.insertOrUpdateSiteData(key, value, f.data_type);
-  // Not the only writer: the v4 config API validates differently and calls
-  // db.insertOrUpdateSiteData directly, so it invalidates for itself.
-  //
   // I3g: an instance-scoped key was written into the instance layer, which every
   // org reads through the overlay. Invalidating only this org would leave every
   // other tenant serving the old value until the Redis TTL expired.

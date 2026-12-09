@@ -1,6 +1,8 @@
 import { GetSiteDataByKey, InsertKeyValue } from "$lib/server/controllers/controller.js";
 import { OIDC_SECRET_PURPOSE } from "$lib/server/controllers/oidcController.js";
 import { sealIfPlain } from "$lib/server/crypto/secretBox.js";
+import { IsInstanceSuperadmin } from "$lib/server/controllers/instanceController.js";
+import { isInstanceScoped } from "$lib/server/controllers/siteDataScope.js";
 import { IsMaskedString } from "$lib/server/tool.js";
 import {
   SITE_DATA_KEY as LATENCY_THRESHOLD_KEY,
@@ -10,9 +12,10 @@ import {
   SITE_DATA_KEY as DEPENDENCY_RECORDING_KEY,
   invalidateDependencyRecordingCache,
 } from "$lib/server/services/dependencyEscalation.js";
-import type { ActionDefinition, LegacyPayload } from "../../types.js";
+import { ActionError } from "../../types.js";
+import type { ActionContext, ActionDefinition, LegacyPayload } from "../../types.js";
 
-async function storeSiteData(data: { [x: string]: any }) {
+async function storeSiteData(data: { [x: string]: any }, instanceAdmin: boolean) {
   for (const key in data) {
     if (Object.prototype.hasOwnProperty.call(data, key)) {
       let element = data[key];
@@ -47,7 +50,7 @@ async function storeSiteData(data: { [x: string]: any }) {
         }
       }
       // Clears the OIDC config cache itself for oidcSettings (upstream #889).
-      await InsertKeyValue(key, element);
+      await InsertKeyValue(key, element, { instanceAdmin });
 
       // B5's threshold has its own 10-second per-process memo, because it is
       // read on every check of every monitor. `InvalidateSiteDataCache` inside
@@ -67,15 +70,24 @@ async function storeSiteData(data: { [x: string]: any }) {
 }
 
 /**
- * Transcribed from the inherited action chain; behaviour unchanged.
+ * Transcribed from the inherited action chain; behaviour unchanged apart from
+ * the instance-setting gate (KENER-33).
  */
 export default {
   action: "storeSiteData",
   audit: { targetType: "site_data" },
-  handler: async (data: LegacyPayload) => {
+  handler: async (data: LegacyPayload, ctx: ActionContext) => {
+    // KENER-33. An instance-scoped key lands at org 0 and decides for every org,
+    // so it needs the instance administrator, not this org's `settings.write`.
+    // Checked for the whole payload before anything is written, so a refused
+    // save changes nothing.
+    const instanceAdmin = IsInstanceSuperadmin(ctx.user);
+    if (!instanceAdmin && Object.keys(data ?? {}).some(isInstanceScoped)) {
+      throw new ActionError(403, "Only the instance administrator can change instance settings");
+    }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let resp: any;
-    resp = await storeSiteData(data);
+    resp = await storeSiteData(data, instanceAdmin);
     return resp;
   },
 } satisfies ActionDefinition<LegacyPayload>;

@@ -292,7 +292,9 @@ export const ORG_ACTION_PERMISSION_MAP: Record<string, string | null> = {
   // the mode is the switch that decides whether anything is sent at all.
   getEventConsumers: "eventbus.read",
   getShadowDiff: "eventbus.read",
-  setEventConsumerMode: "eventbus.write",
+  // KENER-33. The modes are instance-wide; the definition carries
+  // `superadmin: true`, so no org permission can be the answer.
+  setEventConsumerMode: null,
 
   // Sessions (A9). `null` means authenticated-is-enough: these two are scoped to
   // the caller's own sessions by construction, taking the user id from the
@@ -319,11 +321,11 @@ export const ORG_ACTION_PERMISSION_MAP: Record<string, string | null> = {
   disableMfa: null,
   regenerateRecoveryCodes: null,
 
-  // A2b. Unlike the five above these are *not* self-scoped: they read and change
-  // what the whole instance requires, so both carry a real permission. Coverage
-  // is a property of the user list, and the policy is a site setting.
+  // A2b. Unlike the five above these are *not* self-scoped. Coverage is a
+  // property of the user list. The policy binds every org, so it is the
+  // instance superadmin's (`superadmin: true` on the definition, KENER-33).
   getMfaCoverage: "users.read",
-  setMfaPolicy: "settings.write",
+  setMfaPolicy: null,
 };
 
 /**
@@ -337,8 +339,8 @@ export const ORG_ROUTE_PERMISSION_MAP: Record<string, string | null> = {
   // separately gated on webhooks.write by its action.
   "/(manage)/manage/app/webhooks": "webhooks.read",
   "/(manage)/manage/app/webhooks/deliveries": "webhooks.read",
-  // Same shape: the screen opens on read, and the mode control on it is gated
-  // on eventbus.write by its own action.
+  // Same shape: the screen opens on read, and the mode control on it is the
+  // instance superadmin's by its own action (KENER-33).
   "/(manage)/manage/app/webhooks/event-consumers": "eventbus.read",
 
   // I3f moved four upstream screens under a parent so they could share one

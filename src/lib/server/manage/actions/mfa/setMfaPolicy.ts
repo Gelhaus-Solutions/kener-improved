@@ -10,7 +10,7 @@ interface Payload {
 const VALID: ReadonlySet<string> = new Set(["none", "local_only", "all"]);
 
 /**
- * Sets the instance MFA policy.
+ * Sets the instance MFA policy. Instance superadmin only (KENER-33).
  *
  * A fork-invented action rather than a use of `storeSiteData`, for one reason:
  * the guard below. `storeSiteData` is upstream's generic site_data writer, and
@@ -28,7 +28,10 @@ const VALID: ReadonlySet<string> = new Set(["none", "local_only", "all"]);
  */
 export default {
   action: "setMfaPolicy",
-  permission: "settings.write",
+  // KENER-33. The policy is instance-scoped: it binds every org, so no org's
+  // `settings.write` may set it.
+  permission: null,
+  superadmin: true,
   audit: { targetType: "site_settings" },
   handler: async (data: Payload, ctx: ActionContext) => {
     const policy = String(data.policy ?? "");
@@ -53,7 +56,7 @@ export default {
       );
     }
 
-    await InsertKeyValue("mfaPolicy", policy);
+    await InsertKeyValue("mfaPolicy", policy, { instanceAdmin: true });
 
     return { success: true, policy, coverage: await GetMfaCoverage(ctx.user.id) };
   },
