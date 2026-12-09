@@ -1,7 +1,7 @@
 /**
  * Prints what tonight's retention sweep would delete, and deletes nothing (F6c).
  *
- * `npm run retention:plan [-- --apply] [--org 1]`
+ * `npm run retention:plan [-- --apply]`
  *
  * The nightly scheduler already does this. This exists because retention is the
  * one operation in the data layer that **cannot be undone** - every other
@@ -10,21 +10,17 @@
  *
  * `--apply` runs it for real, for the case where an operator has just shortened
  * retention and wants the space back now rather than at midnight.
+ *
+ * One pass for the instance, as the nightly job runs it: the policy is the
+ * instance's and the sweep reaches every org's rows (KENER-33).
  */
 
 import knexOb from "../knexfile.js";
 import db from "../src/lib/server/db/db.js";
-import { runWithOrg } from "../src/lib/server/db/orgContext.js";
+import { runAcrossOrgs } from "../src/lib/server/db/orgContext.js";
 import { GetNowTimestampUTC } from "../src/lib/server/tool.js";
 import { describeCoverage, effectivePolicy, runRetention } from "../src/lib/server/services/retention.js";
 import type { DataRetentionPolicy } from "../src/lib/types/site.js";
-
-function intArg(name: string, fallback: number): number {
-  const index = process.argv.indexOf(`--${name}`);
-  if (index === -1) return fallback;
-  const parsed = parseInt(process.argv[index + 1] ?? "", 10);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
-}
 
 const formatDays = (days: number) => (days === 0 ? "forever" : `${days} days`);
 const formatCutoff = (cutoff: number | null) =>
@@ -32,65 +28,62 @@ const formatCutoff = (cutoff: number | null) =>
 
 async function main(): Promise<void> {
   const apply = process.argv.includes("--apply");
-  const onlyOrg = intArg("org", 0);
 
   console.log(`\n=== retention:${apply ? "apply" : "plan"} (${knexOb.databaseType}) ===`);
   if (apply) console.log("  APPLYING. This deletes data.\n");
 
-  const orgIds = (await db.getActiveOrgIds()).filter((id: number) => onlyOrg === 0 || id === onlyOrg);
+  await runAcrossOrgs(async () => {
+    const nowTs = GetNowTimestampUTC();
 
-  for (const orgId of orgIds) {
-    await runWithOrg(orgId, async () => {
-      const nowTs = GetNowTimestampUTC();
-
-      const stored = await db.getSiteDataByKey("dataRetentionPolicy");
-      let policy: DataRetentionPolicy = { enabled: true, retentionDays: 90 };
-      if (stored?.value) {
-        try {
-          policy = { ...policy, ...(JSON.parse(stored.value) as Partial<DataRetentionPolicy>) };
-        } catch {
-          console.warn(`  org ${orgId}: dataRetentionPolicy will not parse; using defaults`);
-        }
+    const stored = await db.getSiteDataByKey("dataRetentionPolicy");
+    let policy: DataRetentionPolicy = { enabled: true, retentionDays: 90 };
+    if (stored?.value) {
+      try {
+        policy = { ...policy, ...(JSON.parse(stored.value) as Partial<DataRetentionPolicy>) };
+      } catch {
+        console.warn("  dataRetentionPolicy will not parse; using defaults");
       }
+    }
 
-      const { effective, clamped } = effectivePolicy(policy);
-      console.log(`\n  org ${orgId}: ${policy.enabled ? "enabled" : "DISABLED"}`);
+    const { effective, clamped } = effectivePolicy(policy);
+    console.log(`\n  ${policy.enabled ? "enabled" : "DISABLED"}`);
+    console.log(
+      `    raw ${formatDays(effective.retentionDays)}, 5m ${formatDays(effective.rollup5mRetentionDays)}, ` +
+        `1h ${formatDays(effective.rollup1hRetentionDays)}, 1d ${formatDays(effective.rollup1dRetentionDays)}`,
+    );
+    for (const note of clamped) console.log(`    adjusted: ${note}`);
+
+    const coverage = describeCoverage(effective, 365);
+    console.log(
+      `    bar coverage: every timezone ${formatDays(coverage.allTimezonesDays)}, ` +
+        `whole-hour ${formatDays(coverage.wholeHourTimezonesDays)}, UTC ${formatDays(coverage.utcDays)}`,
+    );
+
+    if (!policy.enabled) {
+      console.log("    retention is disabled; nothing would be removed");
+      return;
+    }
+
+    const run = await runRetention(policy, nowTs, !apply);
+    for (const stage of run.stages) {
+      if (stage.skipped) {
+        const marker = stage.skipped === "kept forever" ? "     " : "  !! ";
+        console.log(`  ${marker}${stage.label.padEnd(4)} skipped - ${stage.skipped}`);
+        continue;
+      }
+      const partitions =
+        stage.partitionsToDrop.length > 0 ? `, ${stage.partitionsToDrop.length} partition(s) dropped whole` : "";
+      const count = apply ? stage.rowsDeleted : stage.rowsToDelete;
       console.log(
-        `    raw ${formatDays(effective.retentionDays)}, 5m ${formatDays(effective.rollup5mRetentionDays)}, ` +
-          `1h ${formatDays(effective.rollup1hRetentionDays)}, 1d ${formatDays(effective.rollup1dRetentionDays)}`,
+        `       ${stage.label.padEnd(4)} ${String(count).padStart(12)} row(s) before ${formatCutoff(stage.cutoff)}${partitions}`,
       );
-      for (const note of clamped) console.log(`    adjusted: ${note}`);
-
-      const coverage = describeCoverage(effective, 365);
-      console.log(
-        `    bar coverage: every timezone ${formatDays(coverage.allTimezonesDays)}, ` +
-          `whole-hour ${formatDays(coverage.wholeHourTimezonesDays)}, UTC ${formatDays(coverage.utcDays)}`,
-      );
-
-      if (!policy.enabled) {
-        console.log("    retention is disabled; nothing would be removed");
-        return;
+      for (const name of stage.partitionsToDrop) console.log(`              ${name}`);
+      for (const hold of stage.held) {
+        const from = hold.deletedBefore === null ? "all" : `from ${formatCutoff(hold.deletedBefore)}`;
+        console.log(`    !! org ${hold.orgId}: samples ${from} kept - ${hold.reason}`);
       }
-
-      const run = await runRetention(policy, nowTs, !apply);
-      for (const stage of run.stages) {
-        if (stage.skipped) {
-          const marker = stage.skipped === "kept forever" ? "     " : "  !! ";
-          console.log(`  ${marker}${stage.label.padEnd(4)} skipped - ${stage.skipped}`);
-          continue;
-        }
-        const partitions =
-          stage.partitionsToDrop.length > 0 ? `, ${stage.partitionsToDrop.length} partition(s) dropped whole` : "";
-        const count = apply ? stage.rowsDeleted : stage.rowsToDelete;
-        console.log(
-          `       ${stage.label.padEnd(4)} ${String(count).padStart(12)} row(s) before ${formatCutoff(stage.cutoff)}${partitions}`,
-        );
-        if (stage.partitionsToDrop.length > 0) {
-          for (const name of stage.partitionsToDrop) console.log(`              ${name}`);
-        }
-      }
-    });
-  }
+    }
+  });
 
   console.log(apply ? "\nDone.\n" : "\nNothing was deleted. Re-run with --apply to do it for real.\n");
   await db.close();

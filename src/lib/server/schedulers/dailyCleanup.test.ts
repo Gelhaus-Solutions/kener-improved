@@ -1,14 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getOrgContext, runAcrossOrgs } from "../db/orgContext";
 
-// The daily job's audit retention (KENER-33). `auditRetentionDays` is the
-// instance's, and the per-org loop covers active orgs only, so the audit prune
-// runs once, across orgs, whatever the org list holds.
+// The daily job's retention (KENER-33). `dataRetentionPolicy` and
+// `auditRetentionDays` are the instance's, and active orgs are not every org, so
+// both sweeps run once, across orgs, whatever the org list holds.
 
 const state = vi.hoisted(() => ({
   processor: null as null | ((job: unknown) => Promise<unknown>),
   activeOrgs: [] as number[],
   pruneContexts: [] as Array<{ orgId: number | null; system: boolean } | undefined>,
+  retentionContexts: [] as Array<{ orgId: number | null; system: boolean } | undefined>,
+  retentionEnabled: false,
 }));
 
 vi.mock("../queues/q.js", () => ({
@@ -23,7 +25,7 @@ vi.mock("../queues/q.js", () => ({
 vi.mock("../db/db.js", () => ({
   default: {
     getActiveOrgIds: async () => state.activeOrgs,
-    getSiteDataByKey: async () => ({ value: JSON.stringify({ enabled: false }) }),
+    getSiteDataByKey: async () => ({ value: JSON.stringify({ enabled: state.retentionEnabled }) }),
     pruneAuditLog: async () => {
       state.pruneContexts.push(getOrgContext());
       return 3;
@@ -34,7 +36,12 @@ vi.mock("../db/db.js", () => ({
 }));
 vi.mock("../controllers/siteDataController.js", () => ({ GetSiteDataByKey: async () => "30" }));
 vi.mock("../db/partitions.js", () => ({ ensurePartitions: async () => [] }));
-vi.mock("../services/retention.js", () => ({ runRetention: async () => ({ clamped: [], stages: [] }) }));
+vi.mock("../services/retention.js", () => ({
+  runRetention: async () => {
+    state.retentionContexts.push(getOrgContext());
+    return { clamped: [], stages: [{ rowsDeleted: 4, skipped: null, partitionsToDrop: [], held: [] }], effective: {} };
+  },
+}));
 
 const { start } = await import("./dailyCleanup");
 await start();
@@ -42,9 +49,11 @@ await start();
 // As the queue runs a job with no org in its payload.
 const runJob = () => runAcrossOrgs(() => state.processor!({}) as Promise<{ prunedAuditRows: number }>);
 
-describe("the daily cleanup's audit prune", () => {
+describe("the daily cleanup's instance-wide sweeps", () => {
   beforeEach(() => {
     state.pruneContexts = [];
+    state.retentionContexts = [];
+    state.retentionEnabled = false;
     vi.spyOn(console, "log").mockImplementation(() => {});
   });
 
@@ -59,5 +68,14 @@ describe("the daily cleanup's audit prune", () => {
     state.activeOrgs = [];
     await runJob();
     expect(state.pruneContexts).toHaveLength(1);
+  });
+
+  it("sweeps monitoring data once across orgs, so a suspended org's rows still age out", async () => {
+    state.retentionEnabled = true;
+    state.activeOrgs = [1];
+    const result = (await runJob()) as unknown as { deletedRows: number; skipped: boolean };
+    expect(state.retentionContexts).toEqual([{ orgId: null, system: true }]);
+    expect(result.deletedRows).toBe(4);
+    expect(result.skipped).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-import { runWithOrg } from "../db/orgContext.js";
+import { runAcrossOrgs } from "../db/orgContext.js";
 import { Queue, Worker, Job, type JobSchedulerTemplateOptions } from "bullmq";
 import q from "../queues/q.js";
 import db from "../db/db.js";
@@ -160,7 +160,8 @@ const runDailyCleanup = async (): Promise<DailyCleanupResult> => {
   const stages = run.stages.map((stage) => {
     if (stage.skipped) return `${stage.label}: skipped (${stage.skipped})`;
     const dropped = stage.partitionsToDrop.length > 0 ? `, ${stage.partitionsToDrop.length} partition(s) dropped` : "";
-    return `${stage.label}: ${stage.rowsDeleted} row(s) deleted${dropped}`;
+    const held = stage.held.length > 0 ? `, ${stage.held.length} org(s) held back` : "";
+    return `${stage.label}: ${stage.rowsDeleted} row(s) deleted${dropped}${held}`;
   });
   console.log(`Retention: ${stages.join("; ")}`);
 
@@ -178,35 +179,23 @@ const addWorker = () => {
   worker = q.createWorker(getQueue(), async (_job: Job) => {
     console.log("Running daily monitoring_data cleanup...");
 
-    // I3d: one of exactly three genuinely cross-tenant jobs.
-    //
-    // Monitoring data retention is a loop over orgs, each iteration inside that
-    // org's context, which is also what makes the pruning queries scoped
-    // without any of them changing.
-    //
-    // The job payload carries no `org_id`, so `createWorker` runs it under
-    // `runAcrossOrgs`; reading the org list is exactly what that is for.
-    const orgIds = await db.getActiveOrgIds();
-
+    // Once, across orgs: `dataRetentionPolicy` is the instance's, and a pass
+    // per active org would leave suspended orgs' rows past retention once
+    // row-level security confines each pass to its org (KENER-33).
     let deletedRows = 0;
     let skipped = true;
     let retentionDays = defaultPolicy.retentionDays;
-
-    for (const orgId of orgIds) {
-      // One org failing must not stop the others: a bad retention value in one
-      // tenant is not a reason to stop pruning every other tenant's data.
-      try {
-        const result = await runWithOrg(orgId, () => runDailyCleanup());
-        deletedRows += result.deletedRows;
-        if (!result.skipped) skipped = false;
-        retentionDays = result.retentionDays;
-      } catch (error) {
-        console.error(`Daily cleanup failed for org ${orgId}:`, error);
-      }
+    try {
+      const result = await runAcrossOrgs(() => runDailyCleanup());
+      ({ deletedRows, skipped, retentionDays } = result);
+    } catch (error) {
+      // The housekeeping below still runs: a failed sweep is no reason to stop
+      // pruning audit rows and sessions or creating next month's partitions.
+      console.error("Daily cleanup failed:", error);
     }
 
-    // Once, across orgs: `auditRetentionDays` is the instance's, and the loop
-    // above skips suspended orgs, whose audit rows must age out all the same.
+    // Once, across orgs, for the same reason: `auditRetentionDays` is the
+    // instance's, and suspended orgs' audit rows must age out all the same.
     const prunedAuditRows = await pruneAuditLog();
 
     // Sessions belong to users, not to orgs, so this one stays a single sweep.

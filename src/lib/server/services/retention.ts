@@ -5,6 +5,7 @@ import { ROLLUP_TABLES, type RollupGrain } from "../types/db.js";
 import { MERGED_REGION_ID } from "../db/regions.js";
 import { ROLLUP_LAG_SECONDS } from "./rollupEngine.js";
 import { dropPartition, isPartitioned, partitionsEntirelyBefore } from "../db/partitions.js";
+import { runAcrossOrgs, runWithOrg } from "../db/orgContext.js";
 
 /**
  * Per-grain retention, and the guard that keeps it from destroying history (F6c).
@@ -22,7 +23,8 @@ import { dropPartition, isPartitioned, partitionsEntirelyBefore } from "../db/pa
  * turns that into a number the admin screen can show.
  *
  * **The guard that matters more than any of it.** Raw samples are only deleted
- * once the rollups computed from them are complete and sealed past the cutoff.
+ * once the rollups computed from them are complete and sealed past them, org by
+ * org.
  * A rollup worker that has been stuck for a week, with retention still running
  * nightly, would otherwise delete history nobody has summarised yet - and unlike
  * every other failure in this cycle, that one cannot be repaired by recomputing.
@@ -55,6 +57,16 @@ export interface RetentionStage {
   rowsDeleted: number;
   /** Set when the stage did nothing, and why. Always logged. */
   skipped: string | null;
+  /** Orgs whose raw samples this stage keeps, wholly or in part. Raw only. */
+  held: RetentionHold[];
+}
+
+/** An org whose raw samples are kept because its rollups have not caught up. */
+export interface RetentionHold {
+  orgId: number;
+  reason: string;
+  /** Its raw rows before this are deleted all the same; null keeps every one. */
+  deletedBefore: number | null;
 }
 
 export interface RetentionRun {
@@ -178,13 +190,18 @@ export function describeCoverage(
 }
 
 /**
- * Whether the rollups have caught up far enough for raw deletion to be safe.
+ * How far the current org's rollups have caught up, when not past the cutoff.
  *
- * Every grain must be backfilled and watermarked past the cutoff. Returning a
- * reason rather than a boolean, because this is the check whose failure has to
- * end up in a log an operator will actually read.
+ * Null when every grain is backfilled and watermarked past the cutoff. Otherwise
+ * the point before which its raw rows are summarised (null when none are) and
+ * why, because this is the check whose failure has to end up in a log an
+ * operator will actually read.
+ *
+ * Runs inside the org's own context: `rollup_state` holds one row per org,
+ * grain and region, and `getRollupRegionIds` lists that org's regions, exactly
+ * what the rollup scheduler advances for it (KENER-33).
  */
-async function rawDeletionBlockedBecause(cutoff: number): Promise<string | null> {
+async function rollupLag(cutoff: number): Promise<{ bound: number | null; reason: string } | null> {
   // **Every region, not just the merged one (F6d).** This is the guard that
   // stands between the retention sweep and permanent data loss, and until F6d
   // only region 0 was rolled up, so checking only region 0 was the whole truth.
@@ -199,43 +216,125 @@ async function rawDeletionBlockedBecause(cutoff: number): Promise<string | null>
   // deletion for good.
   const regionIds = await db.getRollupRegionIds();
 
+  let bound = cutoff;
+  let reason: string | null = null;
   for (const regionId of regionIds) {
     const where = regionId === MERGED_REGION_ID ? "" : ` for region ${regionId}`;
     for (const grain of ["5m", "15m", "1h", "1d"] as RollupGrain[]) {
       const state = await db.getRollupState(grain, regionId);
-      if (!state) return `the ${grain} rollups have never run${where}`;
-      if (!state.backfill_complete) return `the ${grain} rollup backfill has not finished${where}`;
-      if (state.watermark_ts === null) return `the ${grain} rollups have no watermark${where}`;
-      if (state.watermark_ts < cutoff) {
-        const behind = Math.round((cutoff - state.watermark_ts) / DAY);
-        return `the ${grain} rollup watermark is ${behind} day(s) behind the retention cutoff${where}`;
+      if (!state) return { bound: null, reason: `the ${grain} rollups have never run${where}` };
+      if (!state.backfill_complete)
+        return { bound: null, reason: `the ${grain} rollup backfill has not finished${where}` };
+      if (state.watermark_ts === null) return { bound: null, reason: `the ${grain} rollups have no watermark${where}` };
+      const watermark = Number(state.watermark_ts);
+      if (watermark < bound) {
+        bound = watermark;
+        const behind = Math.round((cutoff - watermark) / DAY);
+        reason = `the ${grain} rollup watermark is ${behind} day(s) behind the retention cutoff${where}`;
       }
     }
   }
-  return null;
+  return reason === null ? null : { bound, reason };
 }
 
+/**
+ * Every org whose raw samples before `cutoff` may not all go, and how far each may.
+ *
+ * Per org, every org, suspended ones included (KENER-33). The sweep reaches
+ * every org's rows, so one org's rollups being current says nothing about
+ * another's: a guard read once would delete a lagging org's unsummarised
+ * samples on a neighbour's word. A suspended org's rollups stop where it was
+ * suspended; its samples up to there are summarised and go, the rest stay.
+ */
+async function rawHolds(knex: Knex, cutoff: number): Promise<RetentionHold[]> {
+  const holds: RetentionHold[] = [];
+  for (const org of await db.getAllOrgs()) {
+    const lag = await runWithOrg(org.id, () => rollupLag(cutoff));
+    if (!lag) continue;
+    // Nothing in the window it would keep: holding it would only stop
+    // partitions being dropped whole.
+    const kept = knex("monitoring_data").where("org_id", org.id).andWhere("timestamp", "<", cutoff);
+    if (lag.bound !== null) kept.andWhere("timestamp", ">=", lag.bound);
+    if (!(await kept.first("timestamp"))) continue;
+    holds.push({ orgId: org.id, reason: lag.reason, deletedBefore: lag.bound });
+  }
+  return holds;
+}
+
+/** Narrows a sweep's queries to some orgs' rows; the identity for all of them. */
+type Scope = (query: Knex.QueryBuilder) => Knex.QueryBuilder;
+const everyRow: Scope = (query) => query;
+
 /** The oldest timestamp in a table, or null when it is empty. */
-async function oldestTimestamp(knex: Knex, table: string, column: string): Promise<number | null> {
-  const row = (await knex(table).min({ lo: column }).first()) as { lo?: number | string | null } | undefined;
+async function oldestTimestamp(knex: Knex, table: string, column: string, scope: Scope): Promise<number | null> {
+  const row = (await scope(knex(table)).min({ lo: column }).first()) as { lo?: number | string | null } | undefined;
   if (!row || row.lo === null || row.lo === undefined) return null;
   return Number(row.lo);
 }
 
 /**
- * Deletes a table's rows before `cutoff`, dropping whole partitions where it can.
+ * On a partitioned Postgres table, drops every partition that lies entirely
+ * before `before`. Instant, and it reclaims the disk immediately - the whole
+ * reason B1a's conversion script exists. A dry run only names them.
+ */
+async function dropPartitionsBefore(knex: Knex, table: string, before: number, dryRun: boolean): Promise<string[]> {
+  if (!(await isPartitioned(knex, table))) return [];
+  const names = (await partitionsEntirelyBefore(knex, table, before)).map((partition) => partition.name);
+  if (!dryRun) {
+    for (const name of names) {
+      await dropPartition(knex, name);
+      console.log(`Retention: dropped partition ${name}`);
+    }
+  }
+  return names;
+}
+
+/**
+ * Deletes the rows in `scope` before `cutoff`, one day at a time.
  *
- * Three things happen in order, and the order is the design:
+ * Never a single unbounded `DELETE`: on a table with years of history that is
+ * one statement holding a lock over millions of rows, which is the failure
+ * `20260831120000_monitoring_data_autovacuum.ts` was written to survive rather
+ * than to cause.
  *
- *   1. On a partitioned Postgres table, drop every partition that lies entirely
- *      before the cutoff. Instant, and it reclaims the disk immediately - the
- *      whole reason B1a's conversion script exists.
- *   2. Delete what is left, one day at a time. The boundary partition always has
- *      a remainder, and unpartitioned tables have nothing else.
- *   3. Never a single unbounded `DELETE`: on a table with years of history that
- *      is one statement holding a lock over millions of rows, which is the
- *      failure `20260831120000_monitoring_data_autovacuum.ts` was written to
- *      survive rather than to cause.
+ * The count is taken *after* any partition drops, which means it says two
+ * different things in the two modes - and both are the useful one. In a dry run
+ * nothing was dropped, so it is every row the stage would remove. In a real run
+ * the dropped partitions are already gone, so it is the remainder still to be
+ * deleted row by row, and the partitions are reported by name beside it.
+ */
+async function deleteRowsBefore(
+  knex: Knex,
+  table: string,
+  column: string,
+  cutoff: number,
+  dryRun: boolean,
+  scope: Scope,
+): Promise<{ rowsToDelete: number; rowsDeleted: number }> {
+  const countRow = (await scope(knex(table)).where(column, "<", cutoff).count("* as c").first()) as
+    | { c?: number | string }
+    | undefined;
+  let remaining = Number(countRow?.c ?? 0);
+  const rowsToDelete = remaining;
+
+  if (dryRun || remaining === 0) return { rowsToDelete, rowsDeleted: 0 };
+
+  let rowsDeleted = 0;
+  let cursor = await oldestTimestamp(knex, table, column, scope);
+  while (cursor !== null && cursor < cutoff && remaining > 0) {
+    const windowEnd = Math.min(cursor + DELETE_WINDOW_SECONDS, cutoff);
+    const removed = await scope(knex(table)).where(column, ">=", cursor).andWhere(column, "<", windowEnd).del();
+    rowsDeleted += removed;
+    remaining -= removed;
+    cursor = windowEnd;
+  }
+  return { rowsToDelete, rowsDeleted };
+}
+
+/**
+ * Deletes a table's rows before `cutoff`: whole partitions first, where it can,
+ * then the remainder a day at a time. The boundary partition always has a
+ * remainder, and unpartitioned tables have nothing else.
  */
 async function sweepTable(
   knex: Knex,
@@ -244,80 +343,83 @@ async function sweepTable(
   cutoff: number,
   dryRun: boolean,
 ): Promise<{ partitionsToDrop: string[]; rowsToDelete: number; rowsDeleted: number }> {
-  const partitionsToDrop = (await isPartitioned(knex, table))
-    ? (await partitionsEntirelyBefore(knex, table, cutoff)).map((partition) => partition.name)
-    : [];
-
-  let rowsDeleted = 0;
-
-  if (!dryRun) {
-    for (const name of partitionsToDrop) {
-      await dropPartition(knex, name);
-      console.log(`Retention: dropped partition ${name}`);
-    }
-  }
-
-  // The count is taken *after* the partition drops, which means it says two
-  // different things in the two modes - and both are the useful one. In a dry
-  // run nothing was dropped, so it is every row the stage would remove. In a
-  // real run the dropped partitions are already gone, so it is the remainder
-  // still to be deleted row by row, and the partitions are reported by name
-  // beside it.
-  const countRow = (await knex(table).where(column, "<", cutoff).count("* as c").first()) as
-    | { c?: number | string }
-    | undefined;
-  let remaining = Number(countRow?.c ?? 0);
-  const rowsToDelete = remaining;
-
-  if (dryRun || remaining === 0) {
-    return { partitionsToDrop, rowsToDelete, rowsDeleted: 0 };
-  }
-
-  let cursor = await oldestTimestamp(knex, table, column);
-  while (cursor !== null && cursor < cutoff && remaining > 0) {
-    const windowEnd = Math.min(cursor + DELETE_WINDOW_SECONDS, cutoff);
-    const removed = await knex(table).where(column, ">=", cursor).andWhere(column, "<", windowEnd).del();
-    rowsDeleted += removed;
-    remaining -= removed;
-    cursor = windowEnd;
-  }
-
-  return { partitionsToDrop, rowsToDelete, rowsDeleted };
+  const partitionsToDrop = await dropPartitionsBefore(knex, table, cutoff, dryRun);
+  return { partitionsToDrop, ...(await deleteRowsBefore(knex, table, column, cutoff, dryRun, everyRow)) };
 }
 
 /**
- * Runs, or describes, one organisation's retention sweep.
+ * The raw stage: every org's samples before `cutoff`, except what a held org's
+ * rollups have not summarised yet.
+ *
+ * Orgs that are caught up go in one sweep, as before. A held org's rows go only
+ * up to its own watermark, in a sweep of its own, and a partition is dropped
+ * whole only when it lies before every held org's watermark too: it holds every
+ * org's rows.
+ */
+async function sweepRaw(
+  knex: Knex,
+  cutoff: number,
+  holds: RetentionHold[],
+  dryRun: boolean,
+): Promise<{ partitionsToDrop: string[]; rowsToDelete: number; rowsDeleted: number }> {
+  const partitionBound = holds.reduce(
+    (lo, hold) => (hold.deletedBefore === null ? -Infinity : Math.min(lo, hold.deletedBefore)),
+    cutoff,
+  );
+  const partitionsToDrop = Number.isFinite(partitionBound)
+    ? await dropPartitionsBefore(knex, "monitoring_data", partitionBound, dryRun)
+    : [];
+
+  const heldIds = holds.map((hold) => hold.orgId);
+  const caughtUp: Scope = (query) =>
+    heldIds.length === 0 ? query : query.where((q) => q.whereNotIn("org_id", heldIds).orWhereNull("org_id"));
+  const total = await deleteRowsBefore(knex, "monitoring_data", "timestamp", cutoff, dryRun, caughtUp);
+
+  for (const hold of holds) {
+    if (hold.deletedBefore === null) continue;
+    const own: Scope = (query) => query.where("org_id", hold.orgId);
+    const part = await deleteRowsBefore(knex, "monitoring_data", "timestamp", hold.deletedBefore, dryRun, own);
+    total.rowsToDelete += part.rowsToDelete;
+    total.rowsDeleted += part.rowsDeleted;
+  }
+  return { partitionsToDrop, ...total };
+}
+
+/**
+ * Runs, or describes, the instance's retention sweep, across every org.
  *
  * `dryRun` writes nothing and is what the admin screen and the operator script
  * call. The acceptance for this item is that a dry run says exactly what a real
  * run would remove.
+ *
+ * Across orgs whatever context it is called from: the policy is the instance's,
+ * and with Postgres row-level security a sweep inside one org's context would
+ * reach only that org's rows, leaving suspended orgs' data past retention. The
+ * raw guard is per org all the same (KENER-33).
  */
-export async function runRetention(policy: DataRetentionPolicy, nowTs: number, dryRun: boolean): Promise<RetentionRun> {
+export function runRetention(policy: DataRetentionPolicy, nowTs: number, dryRun: boolean): Promise<RetentionRun> {
+  return runAcrossOrgs(() => sweepAll(policy, nowTs, dryRun));
+}
+
+async function sweepAll(policy: DataRetentionPolicy, nowTs: number, dryRun: boolean): Promise<RetentionRun> {
   const { effective, clamped } = effectivePolicy(policy);
   const stages: RetentionStage[] = [];
   const knex = db.knexForPartitionMaintenance();
 
   const rawCutoff = nowTs - effective.retentionDays * DAY;
 
-  // ---- stage 1: raw, and only if the rollups are ahead of it ---------------
-  const blocked = await rawDeletionBlockedBecause(rawCutoff);
-  if (blocked) {
+  // ---- stage 1: raw, each org only as far as its rollups ------------------
+  const held = await rawHolds(knex, rawCutoff);
+  for (const hold of held) {
     // **Loudly.** Silence here means an operator discovers a stalled rollup
     // worker by noticing missing history months later.
-    console.warn(`Retention: SKIPPING raw monitoring_data deletion because ${blocked}. Rollups must catch up first.`);
-    stages.push({
-      label: "raw",
-      table: "monitoring_data",
-      cutoff: rawCutoff,
-      partitionsToDrop: [],
-      rowsToDelete: 0,
-      rowsDeleted: 0,
-      skipped: blocked,
-    });
-  } else {
-    const swept = await sweepTable(knex, "monitoring_data", "timestamp", rawCutoff, dryRun);
-    stages.push({ label: "raw", table: "monitoring_data", cutoff: rawCutoff, ...swept, skipped: null });
+    const from = hold.deletedBefore === null ? "" : ` from ${new Date(hold.deletedBefore * 1000).toISOString()}`;
+    console.warn(
+      `Retention: KEEPING org ${hold.orgId}'s raw monitoring_data${from} because ${hold.reason}. Rollups must catch up first.`,
+    );
   }
+  const swept = await sweepRaw(knex, rawCutoff, held, dryRun);
+  stages.push({ label: "raw", table: "monitoring_data", cutoff: rawCutoff, ...swept, skipped: null, held });
 
   // ---- stages 2-4: the rollup grains --------------------------------------
   const grainDays: Array<[RollupGrain, number]> = [
@@ -337,12 +439,13 @@ export async function runRetention(policy: DataRetentionPolicy, nowTs: number, d
         rowsToDelete: 0,
         rowsDeleted: 0,
         skipped: "kept forever",
+        held: [],
       });
       continue;
     }
     const cutoff = nowTs - days * DAY;
     const swept = await sweepTable(knex, table, "bucket_start", cutoff, dryRun);
-    stages.push({ label: grain, table, cutoff, ...swept, skipped: null });
+    stages.push({ label: grain, table, cutoff, ...swept, skipped: null, held: [] });
   }
 
   return { dryRun, stages, effective, clamped };
