@@ -12,6 +12,7 @@ import { MetricsResponse } from "../src/lib/server/metrics/endpoint.ts";
 import { defaultMetricsSources } from "../src/lib/server/metrics/sources.ts";
 import knex from "knex";
 import knexOb from "../knexfile.js";
+import { appKnexConfig, applyDatabaseRoles } from "../src/lib/server/db/rowLevelSecurity.ts";
 
 const PORT = process.env.PORT || 3000;
 const base = process.env.KENER_BASE_PATH || "";
@@ -188,6 +189,13 @@ async function start() {
   // half; the seeds provision an org's own rows and are idempotent, and skipping
   // them would leave an instance that migrated cleanly and has nothing in it.
   await runSeed();
+  // KENER-33. As the owner, after the schema is current: row-level security on
+  // or off per KENER_POSTGRES_RLS, and the app role's privileges. Refuses to
+  // start when the flag is on and the app's role would bypass every policy.
+  if (!(await applyDatabaseRoles(db, appKnexConfig(knexOb) as Parameters<typeof knex>[0]))) {
+    console.error("Refusing to start without the row-level security KENER_POSTGRES_RLS asks for.");
+    process.exit(1);
+  }
   await db.destroy();
 
   app.listen(PORT, () => {

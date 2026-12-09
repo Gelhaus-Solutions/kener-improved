@@ -727,7 +727,13 @@ class DbImpl {
   deleteEmailTemplate!: EmailTemplateConfigRepository["deleteEmailTemplate"];
   upsertEmailTemplate!: EmailTemplateConfigRepository["upsertEmailTemplate"];
 
-  constructor(opts: KnexType.Config, workerOpts?: KnexType.Config | null) {
+  // KENER-33. The owner's connection for partition DDL, when the app connects as
+  // its own role (DATABASE_APP_URL). Created on first use: once a day at most.
+  private readonly ownerOpts: KnexType.Config | null;
+  private ownerKnex: KnexType | null = null;
+
+  constructor(opts: KnexType.Config, workerOpts?: KnexType.Config | null, ownerOpts?: KnexType.Config | null) {
+    this.ownerOpts = ownerOpts ?? null;
     this.knex = Knex(opts);
     // Separate pool for background jobs when configured (Postgres/MySQL);
     // otherwise reuse the web pool (SQLite has a single connection).
@@ -1607,9 +1613,14 @@ class DbImpl {
    * Deliberately the worker pool: it runs from the daily scheduler, and one more
    * connection held during a `CREATE TABLE` should not come out of the budget
    * serving page loads.
+   *
+   * KENER-33: when the app connects as its own role, which may not create
+   * tables, this is a one-connection pool as the owner instead.
    */
   knexForPartitionMaintenance(): KnexType {
-    return this.workerKnex;
+    if (!this.ownerOpts) return this.workerKnex;
+    this.ownerKnex ??= Knex(this.ownerOpts);
+    return this.ownerKnex;
   }
 
   /** Probes database connectivity with a trivial query. Never throws. */
@@ -1636,6 +1647,10 @@ class DbImpl {
     await this.knex.destroy();
     if (this.workerKnex !== this.knex) {
       await this.workerKnex.destroy();
+    }
+    if (this.ownerKnex) {
+      await this.ownerKnex.destroy();
+      this.ownerKnex = null;
     }
   }
 }

@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import type { Knex as KnexType } from "knex";
 import { BaseRepository } from "./base.js";
+import { runAcrossOrgs } from "../orgContext.js";
 import {
   DELTA_TABLES,
   EncodeCursor,
@@ -103,7 +104,16 @@ export class StandbyRepository extends BaseRepository {
 
   // ---- export, on the primary ------------------------------------------------
 
+  /**
+   * Every org's rows, whichever org the request arrived in. The reads below are
+   * unscoped already; under row-level security (KENER-33) the database would
+   * still confine them to the request's org without this.
+   */
   async exportStandbyPage(request: StandbyExportRequest): Promise<StandbyExportPage> {
+    return await runAcrossOrgs(() => this.exportPage(request));
+  }
+
+  private async exportPage(request: StandbyExportRequest): Promise<StandbyExportPage> {
     const knex = this.knexUnscoped;
     const now = request.nowSeconds;
     const windows = await this.exportWindows(knex, now);
@@ -278,6 +288,12 @@ export class StandbyRepository extends BaseRepository {
    * it once did. The pull counts as good only once its final page is written.
    */
   async applyStandbyPage(page: StandbyExportPage, pull: StandbyPullContext): Promise<StandbyApplyResult> {
+    // Across orgs: the pull runs from a timer with no org, and a page holds every
+    // org's rows. Under row-level security (KENER-33) no context matches no row.
+    return await runAcrossOrgs(() => this.applyPage(page, pull));
+  }
+
+  private async applyPage(page: StandbyExportPage, pull: StandbyPullContext): Promise<StandbyApplyResult> {
     const touched = new Set<string>();
     const orgIds: number[] = [];
     let rows = 0;

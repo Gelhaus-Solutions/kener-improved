@@ -70,6 +70,10 @@ jobs:
 
       - name: Run tests
         run: npm test
+        env:
+          # Specs that need a real Postgres (rowLevelSecurity.pg.test.ts) create
+          # and drop their own scratch database and roles on the service.
+          KENER_TEST_POSTGRES_URL: postgresql://postgres:postgres@localhost:5432/postgres
 
       # A production build, because `check` and `test` between them cannot see
       # this class of failure and one reached main.

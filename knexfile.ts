@@ -62,7 +62,7 @@ interface KnexConfig {
   client?: string;
   connection?: string | { filename: string } | Record<string, unknown>;
   useNullAsDefault?: boolean;
-  pool?: PoolConfig;
+  pool?: PoolConfig & { afterCreate?: typeof startAtAllOrgs };
   acquireConnectionTimeout?: number;
 }
 
@@ -76,10 +76,23 @@ const knexOb: KnexConfig = {
   databaseType,
 };
 
-// Worker pool config for Postgres/MySQL — same connection as the web config,
+// Worker pool config for Postgres/MySQL: same connection as the web config,
 // but with the worker pool. Stays null for SQLite (single shared connection),
 // in which case the app reuses the web instance for background work too.
 let workerKnexOb: KnexConfig | null = null;
+
+// KENER-33. Postgres connections made from this config are the owner's:
+// migrations, seeds, scripts and the knex CLI. Each starts with
+// `app.current_org` at "*", so with row-level security forced on, the owner
+// still sees every org's rows. The app's own pools replace this hook with one
+// that follows the request's org; see src/lib/server/db/rowLevelSecurity.ts,
+// which this file cannot import (the knex CLI loads it on its own).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const startAtAllOrgs = (connection: any, done: (error: Error | null, connection: unknown) => void): void => {
+  Promise.resolve(connection.query("select set_config('app.current_org', '*', false)"))
+    .then(() => done(null, connection))
+    .catch((error: Error) => done(error, connection));
+};
 
 console.log(`Configuring database with type ${databaseType}`);
 if (databaseType === "sqlite") {
@@ -94,9 +107,9 @@ if (databaseType === "sqlite") {
     connectionString: databaseURL,
     keepAlive: keepAliveEnabled,
   };
-  knexOb.pool = webPool;
+  knexOb.pool = { ...webPool, afterCreate: startAtAllOrgs };
   knexOb.acquireConnectionTimeout = acquireConnectionTimeout;
-  workerKnexOb = { ...knexOb, pool: workerPool };
+  workerKnexOb = { ...knexOb, pool: { ...workerPool, afterCreate: startAtAllOrgs } };
 } else if (databaseType === "mysql") {
   knexOb.client = "mysql2";
   knexOb.connection = {

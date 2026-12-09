@@ -63,7 +63,20 @@ export const DEFAULT_ORG_ID = 1;
  */
 export function runWithOrg<T>(orgId: number, fn: () => Promise<T>, pathPrefix?: string): Promise<T> {
   const inherited = pathPrefix ?? storage.getStore()?.pathPrefix ?? "";
-  return storage.run({ orgId, system: false, pathPrefix: inherited }, fn);
+  return storage.run({ orgId, system: false, pathPrefix: inherited }, () => settleInside(fn));
+}
+
+/**
+ * Awaits `fn`'s result inside the context rather than handing it back.
+ *
+ * `runAcrossOrgs(() => this.knexUnscoped(t).where(...).first())` returns a knex
+ * builder, which is a thenable: it runs when awaited, and that await is the
+ * caller's, outside the context. The application filter never noticed, because
+ * `table()` reads the org when the builder is built. Row-level security reads it
+ * when the statement is sent (KENER-33), so the statement must be sent in here.
+ */
+async function settleInside<T>(fn: () => Promise<T>): Promise<T> {
+  return await fn();
 }
 
 /**
@@ -84,7 +97,7 @@ export function runWithOrg<T>(orgId: number, fn: () => Promise<T>, pathPrefix?: 
  * context exactly as it was.
  */
 export function runAcrossOrgs<T>(fn: () => Promise<T>): Promise<T> {
-  return storage.run({ orgId: null, system: true }, fn);
+  return storage.run({ orgId: null, system: true }, () => settleInside(fn));
 }
 
 /**
