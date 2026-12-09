@@ -3,6 +3,8 @@ import Knex, { type Knex as KnexType } from "knex";
 import { BaseRepository } from "./repositories/base";
 import { AuditRepository } from "./repositories/audit";
 import { StandbyRepository } from "./repositories/standby";
+import { OrgsRepository } from "./repositories/orgs";
+import { RollupsRepository } from "./repositories/rollups";
 import { runAcrossOrgs, runWithOrg } from "./orgContext";
 import { runInTrx } from "./trxContext";
 import {
@@ -29,6 +31,14 @@ vi.mock("./tenantTables", async (importOriginal) => {
   return { ...actual, isTenantTable: (table: string) => !filter.broken && actual.isTenantTable(table) };
 });
 
+// The `db` singleton the retention sweep reads through, pointed at this
+// scratch database per test.
+const dbImpl = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
+vi.mock("./db", () => ({
+  default: new Proxy({}, { get: (_target, key: string) => dbImpl.current[key] }),
+}));
+const { runRetention } = await import("../services/retention");
+
 const ADMIN_URL = process.env.KENER_TEST_POSTGRES_URL;
 const migrations = import.meta.glob<KnexType.Migration>("/migrations/*.ts", { eager: true });
 
@@ -36,6 +46,7 @@ const suffix = `${process.pid}_${Date.now().toString(36)}`;
 const DB = `kener_rls_${suffix}`;
 const OWNER = `kener_rls_owner_${suffix}`;
 const APP = `kener_rls_app_${suffix}`;
+const MEMBER = `kener_rls_member_${suffix}`;
 const PASSWORD = "scratch-only";
 
 function urlFor(user: string): string {
@@ -78,6 +89,8 @@ describe.skipIf(!ADMIN_URL)("row-level security on Postgres", () => {
     // Ordinary roles: no superuser, no BYPASSRLS. The owner owns the database.
     await admin.raw(`CREATE ROLE ?? LOGIN PASSWORD '${PASSWORD}'`, [OWNER]);
     await admin.raw(`CREATE ROLE ?? LOGIN PASSWORD '${PASSWORD}'`, [APP]);
+    // An app role that is also a member of the owner, as `GRANT kener TO kener_app` makes it.
+    await admin.raw(`CREATE ROLE ?? LOGIN PASSWORD '${PASSWORD}' IN ROLE ??`, [MEMBER, OWNER]);
     await admin.raw(`CREATE DATABASE ?? OWNER ??`, [DB, OWNER]);
 
     owner = Knex(pgConfig(urlFor(OWNER), startConnectionsAt(ALL_ORGS)));
@@ -121,6 +134,7 @@ describe.skipIf(!ADMIN_URL)("row-level security on Postgres", () => {
     if (admin) {
       await admin.raw(`DROP DATABASE IF EXISTS ?? WITH (FORCE)`, [DB]);
       await admin.raw(`DROP ROLE IF EXISTS ??`, [APP]);
+      await admin.raw(`DROP ROLE IF EXISTS ??`, [MEMBER]);
       await admin.raw(`DROP ROLE IF EXISTS ??`, [OWNER]);
       await admin.destroy();
     }
@@ -297,6 +311,93 @@ describe.skipIf(!ADMIN_URL)("row-level security on Postgres", () => {
     ).rejects.toThrow(/row-level security/);
   });
 
+  it("holds raw samples back per org, each as far as its own rollups reach", async () => {
+    // Under `runAcrossOrgs` a guard read once sees one arbitrary org's
+    // rollup_state row while the delete reaches every org's samples (KENER-33).
+    const DAY = 86400;
+    const NOW = 1_800_000_000;
+    const cutoff = NOW - 30 * DAY;
+    const rollups = new RollupsRepository(app);
+    const orgs = new OrgsRepository(app);
+    dbImpl.current = {
+      getAllOrgs: () => orgs.getAllOrgs(),
+      getRollupRegionIds: () => rollups.getRollupRegionIds(),
+      getRollupState: (grain: "5m", regionId: number) => rollups.getRollupState(grain, regionId),
+      knexForPartitionMaintenance: () => owner,
+    };
+
+    await owner("orgs").insert([
+      { id: 3, slug: "third", name: "Third", status: "SUSPENDED", tag_prefix: "third-" },
+      { id: 4, slug: "fourth", name: "Fourth", status: "SUSPENDED", tag_prefix: "fourth-" },
+    ]);
+    const state = (org_id: number, watermark_ts: number, backfill_complete = true) =>
+      (["5m", "15m", "1h", "1d"] as const).map((grain) => ({
+        org_id,
+        grain,
+        region_id: 0,
+        watermark_ts,
+        backfill_complete: grain === "1h" ? backfill_complete : true,
+      }));
+    await owner("rollup_state").insert([
+      // Current. First in the heap, as the review's scenario has it.
+      ...state(1, NOW - DAY),
+      // The 5m grain five days behind the cutoff.
+      ...state(2, NOW - DAY).map((row) => (row.grain === "5m" ? { ...row, watermark_ts: cutoff - 5 * DAY } : row)),
+      // Its hourly backfill never finished.
+      ...state(3, NOW - DAY, false),
+      // Suspended twenty days before the cutoff: its rollups stopped there, and so did its samples.
+      ...state(4, cutoff - 20 * DAY),
+    ]);
+    const sample = (org_id: number, monitor_tag: string, timestamp: number) => ({
+      org_id,
+      monitor_tag,
+      region_id: 0,
+      timestamp,
+      status: "UP",
+      latency: 1,
+      type: "REALTIME",
+    });
+    await owner("monitoring_data").insert([
+      sample(1, "one-a", cutoff - 10 * DAY),
+      sample(1, "one-a", cutoff - DAY),
+      sample(1, "one-a", cutoff + DAY),
+      sample(2, "two-a", cutoff - 10 * DAY),
+      sample(2, "two-a", cutoff - 2 * DAY),
+      sample(2, "two-a", cutoff + DAY),
+      sample(3, "three-a", cutoff - 10 * DAY),
+      sample(3, "three-a", cutoff + DAY),
+      sample(4, "four-a", cutoff - 25 * DAY),
+    ]);
+    const left = async () =>
+      (await owner("monitoring_data").select("org_id", "timestamp").orderBy(["org_id", "timestamp"])).map(
+        (row: { org_id: number; timestamp: number }) => `${row.org_id}@${(row.timestamp - cutoff) / DAY}`,
+      );
+    const policy = { enabled: true, retentionDays: 30, rollup1dRetentionDays: 0 };
+
+    try {
+      const plan = await runWithOrg(1, () => runRetention(policy, NOW, true));
+      const raw = plan.stages[0];
+      expect(raw.rowsToDelete).toBe(4);
+      expect(raw.held).toEqual([
+        {
+          orgId: 2,
+          deletedBefore: cutoff - 5 * DAY,
+          reason: "the 5m rollup watermark is 5 day(s) behind the retention cutoff",
+        },
+        { orgId: 3, deletedBefore: null, reason: "the 1h rollup backfill has not finished" },
+      ]);
+
+      const run = await runRetention(policy, NOW, false);
+      expect(run.stages[0].rowsDeleted).toBe(4);
+      expect(await left()).toEqual(["1@1", "2@-2", "2@1", "3@-10", "3@1"]);
+    } finally {
+      await owner("monitoring_data").del();
+      await owner("rollup_state").del();
+      await owner("orgs").whereIn("id", [3, 4]).del();
+      dbImpl.current = {};
+    }
+  });
+
   it("changes nothing on a second boot", async () => {
     const again = await reconcileRowLevelSecurity(owner, { enabled: true, appRole: APP });
     expect(again.changed).toEqual([]);
@@ -310,6 +411,41 @@ describe.skipIf(!ADMIN_URL)("row-level security on Postgres", () => {
 
   it("refuses to start when the app's role bypasses every policy", async () => {
     expect(await applyDatabaseRoles(owner, pgConfig(ADMIN_URL!), { KENER_POSTGRES_RLS: "true" }, quiet)).toBe(false);
+  });
+
+  it("refuses to start when the app role is a member of the owner, whose rights bypass every policy", async () => {
+    const memberEnv = { KENER_POSTGRES_RLS: "true", DATABASE_APP_URL: urlFor(MEMBER) };
+    const errors: unknown[] = [];
+    const log = { ...quiet, error: (...args: unknown[]) => errors.push(args.join(" ")) };
+    const member = Knex(appKnexConfig(pgConfig(urlFor(MEMBER)), memberEnv));
+    try {
+      expect(await applyDatabaseRoles(owner, pgConfig(urlFor(MEMBER)), memberEnv, log)).toBe(false);
+      expect(String(errors[0])).toMatch(/is a member of/);
+      // Why: in org 1 it still reads org 2's row.
+      const { rows } = await runWithOrg(1, () => member.raw("select tag from monitors"));
+      expect(await tags(rows)).toEqual(["one-a", "one-b", "two-a"]);
+    } finally {
+      await member.destroy();
+      expect(await applyDatabaseRoles(owner, pgConfig(urlFor(APP)), env(), quiet)).toBe(true);
+    }
+  });
+
+  it("refuses to start when a policy does not bind the app on some table", async () => {
+    // The app role owning a tenant table itself, where nothing sets FORCE: exempt there.
+    const superUrl = new URL(ADMIN_URL!);
+    superUrl.pathname = `/${DB}`;
+    const su = Knex(pgConfig(superUrl.toString()));
+    const errors: unknown[] = [];
+    const log = { ...quiet, error: (...args: unknown[]) => errors.push(args.join(" ")) };
+    try {
+      await su.raw(`ALTER TABLE monitors OWNER TO ??`, [APP]);
+      expect(await applyDatabaseRoles(owner, pgConfig(urlFor(APP)), env(), log)).toBe(false);
+      expect(String(errors[0])).toMatch(/does not apply to .* on monitors/);
+    } finally {
+      await su.raw(`ALTER TABLE monitors OWNER TO ??`, [OWNER]);
+      await su.destroy();
+    }
+    expect(await applyDatabaseRoles(owner, pgConfig(urlFor(APP)), env(), quiet)).toBe(true);
   });
 
   it("turns off again with the flag", async () => {

@@ -17,7 +17,9 @@ import { TENANT_TABLES } from "./tenantTables.js";
 // statement on the app's connection may set that itself. SQL injection can
 // therefore widen its own org first; this catches mistakes, not an attacker
 // who already runs SQL. The audit log is different: there the app role lacks
-// the privilege, and no statement on its connection can grant it back.
+// the privilege, and no statement on its connection can grant it back. It can
+// still call `audit_log_prune`, so such SQL can delete rows older than 30 days
+// early, whatever retention is set; it cannot touch younger rows.
 //
 // **Postgres only, and opt-in.** `KENER_POSTGRES_RLS=true` turns it on. SQLite
 // and MySQL have no equivalent and keep application-level scoping alone; the flag
@@ -26,10 +28,13 @@ import { TENANT_TABLES } from "./tenantTables.js";
 // **Two roles.** `DATABASE_URL` stays the owner: migrations, seeds, partition DDL
 // and the reconcile below run as it. `DATABASE_APP_URL`, when set, is a second,
 // non-owner login the app's pools use for everything else. That role is granted
-// row access to every table and only SELECT and INSERT on `audit_log`, which is
-// what makes the log append-only structurally: no UPDATE, DELETE or TRUNCATE
-// privilege exists for the connection serving requests. Retention deletes go
-// through the owner's SECURITY DEFINER `audit_log_prune`.
+// row access to every table and only SELECT and INSERT on `audit_log`: no
+// UPDATE, DELETE or TRUNCATE privilege exists for the connection serving
+// requests. Retention deletes go through the owner's SECURITY DEFINER
+// `audit_log_prune`, which the app role may call with any cutoff. The function
+// deletes only rows older than that cutoff and never rows younger than 30 days
+// (migrations/20261209130000_audit_log_prune_floor_pg.ts), so the log is
+// append-only for its last 30 days, not for older rows.
 //
 // **How the org reaches the database.** Policies read the `app.current_org`
 // setting. Knex pools connections and most repository calls are not in a
@@ -438,6 +443,15 @@ export interface AppRoleCheck {
   role: string;
   bypassesRls: boolean;
   canRewriteAudit: boolean;
+  /**
+   * Owners of this schema's tables that the app's role is a member of without
+   * being one. Postgres treats a role that inherits the owner's rights as the
+   * owner, so without FORCE no policy applies to it; and any member may `SET
+   * ROLE` to the owner and rewrite the audit log.
+   */
+  ownerRolesHeld: string[];
+  /** Tables with row-level security enabled that still do not bind this connection. */
+  unboundTables: string[];
 }
 
 /** What the app's own connection may do, asked of that connection. */
@@ -447,17 +461,38 @@ export async function inspectAppRole(app: KnexType): Promise<AppRoleCheck> {
   } = await app.raw(
     `SELECT current_user AS role,
             (r.rolsuper OR r.rolbypassrls) AS bypasses_rls,
-            COALESCE(has_table_privilege(to_regclass('audit_log'), 'UPDATE, DELETE, TRUNCATE'), false) AS can_rewrite_audit
+            COALESCE(has_table_privilege(to_regclass('audit_log'), 'UPDATE, DELETE, TRUNCATE'), false) AS can_rewrite_audit,
+            ARRAY(SELECT DISTINCT o.rolname::text
+                    FROM pg_class c
+                    JOIN pg_namespace n ON n.oid = c.relnamespace
+                    JOIN pg_roles o ON o.oid = c.relowner
+                   WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p')
+                     AND c.relowner <> r.oid AND pg_has_role(current_user, c.relowner, 'MEMBER')
+                   ORDER BY 1) AS owner_roles_held,
+            ARRAY(SELECT c.relname::text
+                    FROM pg_class c
+                    JOIN pg_namespace n ON n.oid = c.relnamespace
+                   WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p') AND c.relrowsecurity
+                     AND NOT row_security_active(c.oid)
+                   ORDER BY 1) AS unbound_tables
        FROM pg_roles r WHERE r.rolname = current_user`,
   );
-  return { role: row.role, bypassesRls: Boolean(row.bypasses_rls), canRewriteAudit: Boolean(row.can_rewrite_audit) };
+  return {
+    role: row.role,
+    bypassesRls: Boolean(row.bypasses_rls),
+    canRewriteAudit: Boolean(row.can_rewrite_audit),
+    ownerRolesHeld: (row.owner_roles_held ?? []) as string[],
+    unboundTables: (row.unbound_tables ?? []) as string[],
+  };
 }
 
 /**
  * The boot step (scripts/main.ts): reconcile as the owner, then check the app's
  * own connection. Returns false when the instance must not start: the flag is
- * on and the app's role bypasses RLS (a superuser or BYPASSRLS role), so the
- * protection the operator asked for would silently not exist.
+ * on and the policies would not bind the app's connection, so the protection
+ * the operator asked for would silently not exist. That is a superuser or
+ * BYPASSRLS role, an app role of its own that is a member of the tables' owner,
+ * or any other table where `row_security_active` is false for the app.
  *
  * Not Postgres: reports that the flag does nothing and returns true.
  */
@@ -479,11 +514,13 @@ export async function applyDatabaseRoles(
   }
 
   const appRole = roleFromUrl(env.DATABASE_APP_URL?.trim());
+  let separateRole: boolean;
   try {
     const result = await reconcileRowLevelSecurity(owner, { enabled, appRole });
     if (result.changed.length > 0) {
       log.log(`Row-level security ${enabled ? "enabled" : "disabled"} on ${result.changed.length} table(s).`);
     }
+    separateRole = result.grantedTo !== null;
   } catch (error) {
     log.error("Could not apply database roles and row-level security:", error);
     return !enabled;
@@ -498,6 +535,24 @@ export async function applyDatabaseRoles(
       log.error(
         `KENER_POSTGRES_RLS is on, but the app connects as "${check.role}", a superuser or BYPASSRLS role, ` +
           "which Postgres exempts from every policy. Connect the app as an ordinary role (DATABASE_APP_URL).",
+      );
+      return false;
+    }
+    const owners = check.ownerRolesHeld.map((name) => `"${name}"`).join(", ");
+    if (separateRole && owners) {
+      const held =
+        `the app role "${check.role}" is a member of ${owners}, which owns the tables, so it holds the owner's ` +
+        "rights: no policy binds it and it can rewrite audit_log. Revoke that membership.";
+      if (enabled) {
+        log.error(`KENER_POSTGRES_RLS is on, but ${held}`);
+        return false;
+      }
+      log.warn(`With DATABASE_APP_URL, ${held}`);
+    }
+    if (enabled && check.unboundTables.length > 0) {
+      log.error(
+        `KENER_POSTGRES_RLS is on, but row-level security does not apply to "${check.role}" on ` +
+          `${check.unboundTables.join(", ")}.`,
       );
       return false;
     }
