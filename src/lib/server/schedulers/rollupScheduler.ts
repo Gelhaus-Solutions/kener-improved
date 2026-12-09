@@ -59,16 +59,23 @@ const getQueue = () => {
 };
 
 /**
- * Runs `fn` once per organisation.
+ * Runs `fn` once per organisation, suspended ones included.
  *
  * Rollups are per-org because every table they touch is. Like `dailyCleanup`,
  * the job payload carries no `org_id`, so `createWorker` runs it under
  * `runAcrossOrgs` and the per-org loop supplies the scope. One org failing must
  * not stop the others: a monitor with corrupt samples in one tenant is not a
  * reason to stop computing every other tenant's bars.
+ *
+ * **Suspended orgs too (KENER-33).** Retention keeps raw samples until the
+ * org's rollups pass them. Stopped at suspension, they never pass the last
+ * samples, and on a partitioned `monitoring_data` that org then keeps every
+ * partition after its suspension day, for every org, while it stays suspended.
+ * Its monitors no longer run, so a pass seals the hours up to its suspension
+ * once and afterwards only moves the watermark.
  */
 async function forEachOrg(label: string, fn: () => Promise<void>): Promise<void> {
-  const orgIds = await db.getActiveOrgIds();
+  const orgIds = (await db.getAllOrgs()).map((org) => org.id);
   for (const orgId of orgIds) {
     try {
       await runWithOrg(orgId, fn);

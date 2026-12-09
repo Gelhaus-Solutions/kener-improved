@@ -44,9 +44,10 @@ async function main(): Promise<void> {
 
   console.log(`\n=== rollups:backfill (${knexOb.databaseType}) ===`);
 
-  const orgIds = (await db.getActiveOrgIds()).filter((id: number) => onlyOrg === 0 || id === onlyOrg);
+  // Suspended orgs too: the scheduler rolls them up, and retention keeps their raw samples until it has (KENER-33).
+  const orgIds = (await db.getAllOrgs()).map((org) => org.id).filter((id: number) => onlyOrg === 0 || id === onlyOrg);
   if (orgIds.length === 0) {
-    console.log("No active organisations.");
+    console.log("No organisations.");
     await db.close();
     return;
   }

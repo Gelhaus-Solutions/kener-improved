@@ -110,9 +110,9 @@ export class OrgsRepository extends BaseRepository {
    * Suspends or reactivates an org (KENER-31).
    *
    * `status` is the switch four different subsystems already read:
-   * `getActiveOrgIds` is what every scheduler fans out over, `getOrgsForUser`
-   * is what the switcher lists, `/o/<slug>` resolution checks it, and the two
-   * domain lookups join on it. Suspension is therefore a single column write and
+   * `getActiveOrgIds` is what every scheduler but the rollups fans out over,
+   * `getOrgsForUser` is what the switcher lists, `/o/<slug>` resolution checks
+   * it, and the two domain lookups join on it. Suspension is therefore a single column write and
    * not a feature of its own, which is exactly why it is worth having.
    */
   async setOrgStatus(orgId: number, status: string): Promise<number> {

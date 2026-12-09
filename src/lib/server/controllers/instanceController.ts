@@ -154,9 +154,10 @@ export const ORG_STATUS_SUSPENDED = "SUSPENDED";
  * it. Nothing is deleted and nothing is exported; the org simply stops being
  * found:
  *
- *   - its monitors stop being checked, and its rollups, maintenance windows,
- *     SLA evaluations and cleanup stop running, because every scheduler fans out
- *     over `getActiveOrgIds`
+ *   - its monitors stop being checked, and its maintenance windows, SLA
+ *     evaluations and cleanup stop running, because every scheduler fans out
+ *     over `getActiveOrgIds`. Its rollups go on: retention keeps raw samples
+ *     until they have been rolled up (KENER-33).
  *   - it disappears from the org switcher, because `getOrgsForUser` filters on
  *     the same column
  *   - `/o/<slug>/` stops resolving to it
