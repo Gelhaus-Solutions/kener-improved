@@ -20,6 +20,7 @@ import {
 } from "../notification/notification_utils.js";
 import { GetAllSiteData } from "./controller.js";
 import subscriberQueue from "../queues/subscriberQueue.js";
+import { MonitorsSubscribersMayRead } from "../access/subscriberAccess.js";
 import GC from "../../global-constants";
 import seedSiteData from "../db/seedSiteData.js";
 import { emit } from "../events/emit.js";
@@ -189,7 +190,8 @@ export function determineEventStatus(
 
 // ============ Helper to create a maintenance event with notification ============
 
-// Subscribers hear only of maintenances a status page shows: global, or with a monitor that is not hidden.
+// Subscribers hear only of maintenances a public status page shows: global, or
+// with a monitor that is not hidden and not only on private pages (KENER-63).
 const pushMaintenanceUpdate = async (
   event: MaintenanceEventRecordDetailed,
   statusMessage: string,
@@ -201,7 +203,7 @@ const pushMaintenanceUpdate = async (
 ): Promise<void> => {
   const [maintenance, monitors] = await Promise.all([
     db.getMaintenanceById(event.maintenance_id),
-    db.getMonitorsByMaintenanceId(event.maintenance_id),
+    db.getMonitorsByMaintenanceId(event.maintenance_id).then(MonitorsSubscribersMayRead),
   ]);
   if (maintenance?.is_global !== "YES" && monitors.length === 0) return;
   const monitorNames = monitors.map((m) => `${m.monitor_name}(${m.monitor_impact})`).join(", ");
@@ -866,7 +868,7 @@ const pushMaintenanceUpdatePost = async (
   try {
     const [maintenance, monitors] = await Promise.all([
       db.getMaintenanceById(event.maintenance_id),
-      db.getMonitorsByMaintenanceId(event.maintenance_id),
+      db.getMonitorsByMaintenanceId(event.maintenance_id).then(MonitorsSubscribersMayRead),
     ]);
     if (!maintenance || (maintenance.is_global !== "YES" && monitors.length === 0)) return;
     const monitorNames = monitors.map((m) => `${m.monitor_name}(${m.monitor_impact})`).join(", ");

@@ -9,6 +9,8 @@ const { db, subscriberQueue, pending } = vi.hoisted(() => ({
     updateIncident: vi.fn(),
     setIncidentEndTimeToNull: vi.fn(),
     getMonitorsByIncidentId: vi.fn(),
+    // KENER-63: no private page, so subscribers hear of every monitor.
+    getGatedPages: vi.fn(async () => []),
     createIncident: vi.fn(),
     getMonitorByTag: vi.fn(),
     insertIncidentMonitorWithMerge: vi.fn(),

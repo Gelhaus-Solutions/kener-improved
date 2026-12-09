@@ -12,6 +12,7 @@ import { buildStorageKey, generateDownloadToken, writeArtifact, writeArtifactStr
 import { describeRangeKind, resolveScheduleRange, type ReportRangeKind } from "./reportSchedule.js";
 import type { MonitorScopeType } from "../services/monitorScope.js";
 import type { ReportScheduleRow } from "../db/repositories/reports.js";
+import { GetSubscriberAudience } from "../access/subscriberAccess.js";
 import type { RollupGrain } from "../types/db.js";
 
 /**
@@ -167,9 +168,11 @@ export async function resolveRecipients(schedule: ReportScheduleRow): Promise<st
     if (typeof entry === "string" && entry.includes("@")) out.set(entry.toLowerCase(), entry);
   }
 
+  // KENER-63. A page that is not public has no subscribers to send to.
+  const { privatePageIds } = await GetSubscriberAudience();
   const pageIds = safeJsonArray(schedule.recipient_page_ids)
     .map((value) => Number(value))
-    .filter((value) => Number.isFinite(value));
+    .filter((value) => Number.isFinite(value) && !privatePageIds.has(value));
 
   if (pageIds.length > 0) {
     for (const email of await db.getEmailSubscribersForPages(pageIds)) {

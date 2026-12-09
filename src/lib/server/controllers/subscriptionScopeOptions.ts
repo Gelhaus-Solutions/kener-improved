@@ -1,6 +1,6 @@
 import db from "../db/db.js";
 import { isPubliclyVisible } from "./publicMonitorResolver.js";
-import { PageClosedToReader } from "../access/readerAccess.js";
+import { GetSubscriberAudience } from "../access/subscriberAccess.js";
 
 /**
  * What the subscribe dialog can offer as a scope on the page it is standing on (E1b).
@@ -40,13 +40,16 @@ export async function GetScopeOptionsForPage(pagePath?: string): Promise<ScopeOp
 
   const page = await db.getPageByPath(pagePath);
   if (!page) return NOTHING;
-  if (await PageClosedToReader(pagePath)) return NOTHING;
+  // KENER-63. A subscription is told what an anonymous reader may read, so a
+  // private page offers no scope, even to a viewer signed in to it.
+  const audience = await GetSubscriberAudience();
+  if (audience.privatePageIds.has(page.id)) return NOTHING;
 
   // Excludes hidden and inactive monitors, the same rule every other public
   // surface applies (KENER-126). Offering a subscription to a monitor the
   // visitor cannot see would name it on a public screen.
   const pageMonitors = await db.getActivePageMonitors(page.id);
-  const tags = pageMonitors.map((m) => m.monitor_tag);
+  const tags = pageMonitors.map((m) => m.monitor_tag).filter((tag) => !audience.restrictedTags.has(tag));
   const monitors = tags.length > 0 ? await db.getMonitorsByTags(tags) : [];
   const nameByTag = new Map(monitors.filter(isPubliclyVisible).map((m) => [m.tag, m.name]));
 

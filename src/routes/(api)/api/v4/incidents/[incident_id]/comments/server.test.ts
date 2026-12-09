@@ -29,6 +29,8 @@ const { db, subscriberQueue, row, pending } = vi.hoisted(() => {
         return 1;
       }),
       getMonitorsByIncidentId: vi.fn(async () => [{ monitor_tag: "api", monitor_impact: "DOWN" }]),
+      // KENER-63: no private page.
+      getGatedPages: vi.fn(async () => []),
     },
     subscriberQueue: { push: vi.fn() },
   };

@@ -1,5 +1,6 @@
 import db from "$lib/server/db/db.js";
 import { INCIDENT_SEVERITIES, isIncidentSeverity } from "$lib/server/incidents/impact.js";
+import { GetSubscriberAudience, SubscriberMayScopeTo } from "../access/subscriberAccess.js";
 import type {
   UserSubscriptionRecord,
   UserSubscriptionRecordInsert,
@@ -443,11 +444,18 @@ export interface RecipientQuery {
  * hearing about scheduled work. A severity floor is not a maintenance opt-out.
  */
 export async function ResolveRecipients(query: RecipientQuery): Promise<ActiveEmailMethod[]> {
-  const componentTags = query.component_tags ?? [];
   const isGlobal = query.is_global === true;
+  // KENER-63. An event about monitors only on private pages reaches nobody, and
+  // a subscription to a private page matches nothing.
+  const audience = await GetSubscriberAudience();
+  const componentTags = (query.component_tags ?? []).filter((tag) => !audience.restrictedTags.has(tag));
+  if (!isGlobal && componentTags.length === 0 && (query.component_tags ?? []).length > 0) return [];
 
   // Only needed for PAGE-scoped matching, and only when scope matters at all.
-  const pageIds = isGlobal || componentTags.length === 0 ? [] : await db.getPageIdsForMonitorTags(componentTags);
+  const pageIds =
+    isGlobal || componentTags.length === 0
+      ? []
+      : (await db.getPageIdsForMonitorTags(componentTags)).filter((id) => !audience.privatePageIds.has(id));
 
   return await db.getRecipientsForScopedEvent({
     event_class: query.event_class,
@@ -678,18 +686,23 @@ export async function UpdateSubscriberScope(
   if (scopeType !== "ALL" && scopeId === "") {
     return { success: false, error: "A page or component scope needs an id" };
   }
+  const existing = (await db.getScopedSubscriptionsForMethod(verifyResult.method.id)).find(
+    (r) => r.event_class === scope.event_class && r.scope_type === scopeType && r.scope_id === scopeId,
+  );
+  // A new row is refused whatever `enabled` says: an INACTIVE row turns ACTIVE
+  // when the class is switched back on. Only switching off a row stored before
+  // the page went private is let through.
+  const switchingOff = scope.enabled === false && existing !== undefined;
+  if (!switchingOff && !(await SubscriberMayScopeTo(scopeType, scopeId))) {
+    return { success: false, error: "This page or component cannot be subscribed to" };
+  }
 
   // Absent means "leave it alone", not "reset it to ANY". The dialog switches
   // between everything and a narrowed set without mentioning severity, and an
   // unconditional default there would silently discard a floor the subscriber
   // had set - the kind of loss nothing on the screen would report.
   let minSeverity = scope.min_severity;
-  if (minSeverity === undefined) {
-    const existing = await db.getScopedSubscriptionsForMethod(verifyResult.method.id);
-    minSeverity =
-      existing.find((r) => r.event_class === scope.event_class && r.scope_type === scopeType && r.scope_id === scopeId)
-        ?.min_severity ?? "ANY";
-  }
+  if (minSeverity === undefined) minSeverity = existing?.min_severity ?? "ANY";
   if (minSeverity !== "ANY" && !isIncidentSeverity(minSeverity)) {
     return { success: false, error: `min_severity must be ANY or one of ${INCIDENT_SEVERITIES.join(", ")}` };
   }
@@ -737,11 +750,23 @@ export async function GetLabelledScopes(methodId: number): Promise<LabelledScope
   const narrow = rows.filter((r) => r.scope_type !== "ALL" && r.status === "ACTIVE");
   if (narrow.length === 0) return [];
 
-  const componentTags = narrow.filter((r) => r.scope_type === "COMPONENT").map((r) => r.scope_id);
+  // A page or monitor a stranger may not read keeps its raw id, so a row stored
+  // before it went private stays removable without naming it.
+  const audience = await GetSubscriberAudience();
+
+  const componentTags = narrow
+    .filter((r) => r.scope_type === "COMPONENT" && !audience.restrictedTags.has(r.scope_id))
+    .map((r) => r.scope_id);
   const monitors = componentTags.length > 0 ? await db.getMonitorsByTags(componentTags) : [];
   const nameByTag = new Map(monitors.map((m) => [m.tag, m.name]));
 
-  const pageIds = [...new Set(narrow.filter((r) => r.scope_type === "PAGE").map((r) => r.scope_id))];
+  const pageIds = [
+    ...new Set(
+      narrow
+        .filter((r) => r.scope_type === "PAGE" && !audience.privatePageIds.has(Number(r.scope_id)))
+        .map((r) => r.scope_id),
+    ),
+  ];
   const titleById = new Map<string, string>();
   for (const id of pageIds) {
     const page = await db.getPageById(Number(id));

@@ -28,6 +28,7 @@ import { getUnixTime, differenceInSeconds } from "date-fns";
 import { siteDataToVariables } from "../notification/notification_utils.js";
 import { GetAllSiteData } from "./siteDataController.js";
 import subscriberQueue from "../queues/subscriberQueue.js";
+import { GetSubscriberAudience, MonitorsSubscribersMayRead } from "../access/subscriberAccess.js";
 import mdToHTML from "../../marked.js";
 import type { SubscriptionVariableMap } from "../notification/types.js";
 import { emit } from "../events/emit.js";
@@ -967,13 +968,17 @@ const notifySubscribersOfComment = async (
     const siteData = await GetAllSiteData();
     const siteUrl = siteDataToVariables(siteData).site_url;
     // Failing to read the impact must not cost the mail itself; it goes out without the flags.
-    let impacts: Array<string | null> | null = null;
+    let monitors: Awaited<ReturnType<typeof db.getMonitorsByIncidentId>> | null = null;
     try {
-      impacts = (await db.getMonitorsByIncidentId(incident.id)).map((m) => m.monitor_impact);
+      monitors = await db.getMonitorsByIncidentId(incident.id);
     } catch (err) {
       console.error(`Error reading monitors of incident ${incident.id} for its subscriber mail:`, err);
     }
-    // Subscribers hear only of incidents a status page shows: global, or with a monitor that is not hidden.
+    // KENER-63. Outside that try: when private pages cannot be read, nothing is sent.
+    if (monitors) monitors = await MonitorsSubscribersMayRead(monitors);
+    else if (incident.is_global !== "YES" && (await GetSubscriberAudience()).privatePageIds.size > 0) return;
+    const impacts = monitors?.map((m) => m.monitor_impact) ?? null;
+    // Subscribers hear only of incidents a public status page shows: global, or with a monitor that is not hidden.
     if (incident.is_global !== "YES" && impacts?.length === 0) return;
     const impact = impacts?.includes(GC.DOWN) ? GC.DOWN : impacts?.includes(GC.DEGRADED) ? GC.DEGRADED : "";
     const variables: SubscriptionVariableMap = {

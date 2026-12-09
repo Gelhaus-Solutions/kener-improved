@@ -3,6 +3,7 @@ import seedSiteData from "../../db/seedSiteData.js";
 import { GetAllSiteData } from "../../controllers/siteDataController.js";
 import { GetGeneralEmailTemplateById } from "../../controllers/generalTemplateController.js";
 import { ResolveRecipients, type RecipientQuery } from "../../controllers/userSubscriptionsController.js";
+import { MonitorsSubscribersMayRead } from "../../access/subscriberAccess.js";
 import {
   maintenanceToVariables,
   maintenanceUpdateToVariables,
@@ -193,8 +194,9 @@ async function isNotifiable(event: OutboxEvent): Promise<boolean> {
  * Upstream's rule, transcribed from the old path (`notifySubscribersOfComment`
  * and `pushMaintenanceUpdate`): subscribers hear only of an incident or a
  * maintenance a status page shows, which means global, or with a monitor that
- * is not hidden. `getMonitorsByIncidentId` and `getMonitorsByMaintenanceId`
- * already leave hidden monitors out, so an empty list is the "hidden only" case.
+ * is not hidden and, since KENER-63, not only on private pages.
+ * `getMonitorsByIncidentId` and `getMonitorsByMaintenanceId` already leave
+ * hidden monitors out, so an empty list is the "hidden only" case.
  *
  * A row that cannot be read answers true, so the miss surfaces in `deliver()`
  * as a rebuild failure instead of as silence.
@@ -206,7 +208,7 @@ async function isShownOnStatusPage(event: OutboxEvent): Promise<boolean> {
     if (!Number.isFinite(incidentId)) return true;
     const incident = await db.getIncidentById(incidentId);
     if (!incident || incident.is_global === "YES") return true;
-    return (await db.getMonitorsByIncidentId(incidentId)).length > 0;
+    return (await MonitorsSubscribersMayRead(await db.getMonitorsByIncidentId(incidentId))).length > 0;
   }
 
   const maintenanceEventId = Number(payload.maintenance_event_id ?? event.aggregate_id);
@@ -215,7 +217,9 @@ async function isShownOnStatusPage(event: OutboxEvent): Promise<boolean> {
   if (!maintenanceEvent) return true;
   const maintenance = await db.getMaintenanceById(maintenanceEvent.maintenance_id);
   if (maintenance?.is_global === "YES") return true;
-  return (await db.getMonitorsByMaintenanceId(maintenanceEvent.maintenance_id)).length > 0;
+  return (
+    (await MonitorsSubscribersMayRead(await db.getMonitorsByMaintenanceId(maintenanceEvent.maintenance_id))).length > 0
+  );
 }
 
 /** Rebuilds the incident comment notification from the event. */
@@ -235,7 +239,9 @@ async function renderIncidentComment(event: OutboxEvent): Promise<SubscriptionVa
   // read costs the flags, not the mail.
   let impacts: Array<string | null> | null = null;
   try {
-    impacts = (await db.getMonitorsByIncidentId(incidentId)).map((m) => m.monitor_impact);
+    impacts = (await MonitorsSubscribersMayRead(await db.getMonitorsByIncidentId(incidentId))).map(
+      (m) => m.monitor_impact,
+    );
   } catch {
     impacts = null;
   }
@@ -277,7 +283,9 @@ async function renderMaintenance(event: OutboxEvent): Promise<SubscriptionVariab
   if (!maintenanceEvent) return null;
 
   const maintenance = await db.getMaintenanceById(maintenanceEvent.maintenance_id);
-  const monitors = await db.getMonitorsByMaintenanceId(maintenanceEvent.maintenance_id);
+  const monitors = await MonitorsSubscribersMayRead(
+    await db.getMonitorsByMaintenanceId(maintenanceEvent.maintenance_id),
+  );
   const monitorNames = monitors.map((m) => `${m.monitor_name}(${m.monitor_impact})`).join(", ");
   const siteUrl = siteDataToVariables(await GetAllSiteData()).site_url;
 
@@ -380,7 +388,9 @@ async function renderMaintenanceUpdate(event: OutboxEvent): Promise<Subscription
   const maintenance = await db.getMaintenanceById(maintenanceEvent.maintenance_id);
   if (!maintenance) return null;
 
-  const monitors = await db.getMonitorsByMaintenanceId(maintenanceEvent.maintenance_id);
+  const monitors = await MonitorsSubscribersMayRead(
+    await db.getMonitorsByMaintenanceId(maintenanceEvent.maintenance_id),
+  );
   const monitorNames = monitors.map((m) => `${m.monitor_name}(${m.monitor_impact})`).join(", ");
   const siteUrl = siteDataToVariables(await GetAllSiteData()).site_url;
   const detailed = {
