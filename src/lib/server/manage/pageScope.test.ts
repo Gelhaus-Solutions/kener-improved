@@ -4,6 +4,8 @@ import type { RequestEvent } from "@sveltejs/kit";
 import type { AnyActionDefinition } from "./types";
 
 // KENER-69: a role limited to some status pages, enforced by the admin action pipeline.
+// KENER-300: and what that means for the API keys such a role may create.
+process.env.KENER_SECRET_KEY = "test-secret-for-page-scope";
 
 vi.mock("$lib/server/db/db", async () => {
   const { default: DbImpl } = await import("$lib/server/db/dbimpl");
@@ -28,7 +30,14 @@ vi.mock("./registry.js", () => ({ getActionDefinition: (action: string) => defin
 vi.mock("./middleware/authenticate.js", () => ({
   authenticate: async () => ({
     user: { id: 1, email: "editor@example.com" },
-    permissions: new Set(["slo.write", "triggers.write", "roles.assign_permissions", ...LIMITED_PERMISSIONS]),
+    permissions: new Set([
+      "slo.write",
+      "triggers.write",
+      "roles.assign_permissions",
+      "api_keys.write",
+      "monitors.read",
+      ...LIMITED_PERMISSIONS,
+    ]),
     session: { id: "s", active_org_id: 1 },
   }),
 }));
@@ -49,7 +58,13 @@ import { ACTION_PERMISSION_MAP } from "$lib/allPerms";
 import { ORG_ACTION_PERMISSION_MAP } from "$lib/orgPerms";
 import { DeletePage } from "$lib/server/controllers/pagesController";
 import { CreateRole, DeleteRole } from "$lib/server/controllers/userController";
-import { GetRolePageScope, GetUserPageScope, SetRolePageScope } from "$lib/server/controllers/pageScopeController";
+import {
+  GetRolePageScope,
+  GetUserPageScope,
+  PAGE_LIMITED_PERMISSIONS,
+  SetRolePageScope,
+} from "$lib/server/controllers/pageScopeController";
+import { requirePageScope, type PageScopeContext } from "./middleware/requirePageScope";
 import { runAction } from "./pipeline";
 
 const migrations = import.meta.glob<Knex.Migration>("/migrations/*.ts", { eager: true });
@@ -117,6 +132,7 @@ afterAll(async () => {
 beforeEach(async () => {
   enterOrg(DEFAULT_ORG_ID);
   for (const table of [
+    "api_keys",
     "role_page_scope",
     "users_roles",
     "roles_permissions",
@@ -552,7 +568,61 @@ describe("alerts under a page limit", () => {
   });
 });
 
+describe("API keys under a page limit", () => {
+  beforeEach(async () => {
+    await SetRolePageScope("team_a", [pageA]);
+  });
+
+  const create = (scopes?: string[]) => call("createNewApiKey", { name: "ci", scopes });
+
+  it("refuses a key the permission the role limits", async () => {
+    const response = await create(["monitors.read", "incidents.write"]);
+    expect(response.status).toBe(500);
+    expect(response.body.error).toBe("You cannot grant a permission your role limits to status pages: incidents.write");
+    expect(await knex("api_keys")).toHaveLength(0);
+  });
+
+  it("creates a read-only key, since the limit is on changes", async () => {
+    expect((await create(["monitors.read"])).status).toBe(200);
+  });
+
+  it("creates the key once an unlimited role grants the permission too", async () => {
+    await addRole("everywhere", ["incidents.write"]);
+    await giveUser("everywhere");
+    expect((await create(["incidents.write"])).status).toBe(200);
+  });
+
+  it("does not rotate a key into the hands of a limited user", async () => {
+    const [id] = await knex("api_keys").insert({
+      name: "org-wide",
+      hashed_key: "h",
+      masked_key: "m",
+      scopes: JSON.stringify(["incidents.write"]),
+    });
+    expect((await call("rotateApiKey", { id })).status).toBe(500);
+    const keys = await knex("api_keys");
+    expect(keys.map((key) => key.name)).toEqual(["org-wide"]);
+  });
+
+  it("narrows a person and not a key, whatever the key's id", async () => {
+    const updatePage = definitions.get("updatePage")!;
+    const check = (ctx: PageScopeContext) => requirePageScope("updatePage", updatePage, { id: pageB }, ctx);
+    await expect(check({ user: { id: 1 } })).rejects.toMatchObject({ status: 403 });
+    await expect(check({ actor: { type: "user", id: 1 } })).rejects.toMatchObject({ status: 403 });
+    await expect(check({ actor: { type: "api_key", id: 1 } })).resolves.toBeUndefined();
+  });
+});
+
 describe("every action under a limited permission", () => {
+  it("is one an API key cannot be given by a limited role", () => {
+    const permissions = { ...ACTION_PERMISSION_MAP, ...ORG_ACTION_PERMISSION_MAP };
+    const narrowed = [...definitions.values()]
+      .filter((d) => d.pageTargets)
+      .map((d) => String(d.permission ?? permissions[d.action]));
+    expect(narrowed.filter((permission) => !PAGE_LIMITED_PERMISSIONS.has(permission))).toEqual([]);
+    expect(LIMITED_PERMISSIONS.filter((permission) => !PAGE_LIMITED_PERMISSIONS.has(permission))).toEqual([]);
+  });
+
   it("says which pages it writes", () => {
     const permissions = { ...ACTION_PERMISSION_MAP, ...ORG_ACTION_PERMISSION_MAP };
     const limited = [...definitions.values()].filter((d) =>

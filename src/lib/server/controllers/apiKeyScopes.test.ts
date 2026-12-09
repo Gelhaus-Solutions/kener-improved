@@ -24,6 +24,8 @@ const dbMock = {
   retireApiKey: vi.fn(async (_id: number, _name: string, _expiresAt: number): Promise<number> => 1),
   revokeApiKey: vi.fn(async (_id: number, _now: number): Promise<number> => 1),
   touchApiKey: vi.fn(async (_id: number, _now: number, _ip: string | null, _stale: number): Promise<void> => undefined),
+  // One unlimited role. The page limit itself is exercised in `pageScope.test.ts`.
+  getUserRolePageScopes: vi.fn(async (_userId: number, _permission: string) => [{ role_id: "r", page_id: null }]),
 };
 
 vi.mock("../db/db.js", () => ({ default: dbMock }));
@@ -81,6 +83,19 @@ describe("minting a key", () => {
     // script from silently minting a key that can do nothing.
     await CreateNewAPIKey({ name: "legacy" });
     expect(lastInsertedScopes()).toEqual(["*"]);
+  });
+
+  it("refuses full access to a caller limited to status pages on one permission", async () => {
+    // Holding every permission is not enough: a key writes every page.
+    dbMock.getUserRolePageScopes.mockImplementation(async (_userId, permission) => [
+      { role_id: "r", page_id: permission === "alerts.write" ? 3 : null },
+    ]);
+    const refusal = "You cannot grant a permission your role limits to status pages: alerts.write";
+    await expect(CreateNewAPIKey({ name: "full", scopes: ["*"] }, owner)).rejects.toThrow(refusal);
+    // Naming no scopes at all asks for the same key.
+    await expect(CreateNewAPIKey({ name: "unnamed" }, owner)).rejects.toThrow(refusal);
+    expect(dbMock.createNewApiKey).not.toHaveBeenCalled();
+    dbMock.getUserRolePageScopes.mockImplementation(async () => [{ role_id: "r", page_id: null }]);
   });
 
   it("collapses a wildcard mixed with named scopes", async () => {

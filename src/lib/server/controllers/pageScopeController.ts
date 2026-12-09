@@ -15,6 +15,18 @@ export interface RolePageScope {
   page_ids: number[];
 }
 
+/** The permissions under which an action's writes are narrowed to a role's pages. */
+export const PAGE_LIMITED_PERMISSIONS: ReadonlySet<string> = new Set([
+  "pages.write",
+  "monitors.write",
+  "incidents.write",
+  "maintenances.write",
+  "alerts.write",
+  "slo.write",
+  "triggers.write",
+  "probes.write",
+]);
+
 /** The pages the user may use `permissionId` on, or null for every page. */
 export async function GetUserPageScope(userId: number, permissionId: string): Promise<Set<number> | null> {
   const rows = await db.getUserRolePageScopes(userId, permissionId);

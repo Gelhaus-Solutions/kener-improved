@@ -2,6 +2,7 @@ import db from "../db/db.js";
 import { runAcrossOrgs } from "../db/orgContext.js";
 import crypto from "crypto";
 import { MaskString, CreateHash } from "./commonController.js";
+import { GetUserPageScope, PAGE_LIMITED_PERMISSIONS } from "./pageScopeController.js";
 import { API_KEY_SCOPES, WILDCARD_SCOPE, isKnownScope, parseScopes, scopeSatisfies } from "../../apiScopes.js";
 import { redisConnection } from "../redisConnector.js";
 
@@ -116,6 +117,24 @@ function resolveScopes(requested: string[] | undefined, caller?: ApiKeyCaller): 
   return scopes;
 }
 
+/**
+ * KENER-300. A key is not limited to status pages, so a user whose roles limit a
+ * permission cannot put it on a key. Otherwise creating a key lifts the limit.
+ */
+async function refusePageLimitedScopes(scopes: string[], caller?: ApiKeyCaller): Promise<void> {
+  if (!caller) return;
+
+  const asked = scopes.includes(WILDCARD_SCOPE) ? [...PAGE_LIMITED_PERMISSIONS] : scopes;
+  const limited: string[] = [];
+  for (const scope of asked) {
+    if (!PAGE_LIMITED_PERMISSIONS.has(scope)) continue;
+    if ((await GetUserPageScope(caller.userId, scope)) !== null) limited.push(scope);
+  }
+  if (limited.length > 0) {
+    throw new Error(`You cannot grant a permission your role limits to status pages: ${limited.join(", ")}`);
+  }
+}
+
 function resolveExpiry(days: number | undefined): number | null {
   if (days === undefined || days === null || Number(days) === 0) return null;
   const n = Number(days);
@@ -137,6 +156,7 @@ export const CreateNewAPIKey = async (
   // Both of these throw before anything is generated, so a rejected request
   // leaves no half-created key behind.
   const scopes = resolveScopes(data.scopes, caller);
+  await refusePageLimitedScopes(scopes, caller);
   const expiresAt = resolveExpiry(data.expires_in_days);
 
   //generate a new key
@@ -229,6 +249,7 @@ export const RotateApiKey = async (
   // mint does - otherwise rotation would be an escalation path around it.
   const requested = data.scopes ?? parseScopes(existing.scopes);
   const scopes = resolveScopes(requested, caller);
+  await refusePageLimitedScopes(scopes, caller);
 
   const retiredName = `${existing.name} (rotated #${existing.id})`;
   // The grace window may only shorten the outgoing key's life, never extend it.
