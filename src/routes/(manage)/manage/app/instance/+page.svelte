@@ -474,10 +474,10 @@
     <AlertDialog.Header>
       <AlertDialog.Title>Suspend {suspendTarget?.name}?</AlertDialog.Title>
       <AlertDialog.Description>
-        Nothing is deleted. The organisation stops being found: its monitors stop being checked, its rollups,
-        maintenance windows and scheduled reports stop running, it disappears from everyone's organisation switcher, and
-        both <code>/o/{suspendTarget?.slug}/</code> and its custom hostnames stop resolving. Reactivating it from this screen
-        puts all of that back.
+        Nothing is deleted. The organisation stops being found: its monitors stop being checked, its maintenance windows
+        and scheduled reports stop running, it disappears from everyone's organisation switcher, and both
+        <code>/o/{suspendTarget?.slug}/</code> and its custom hostnames stop resolving. Reactivating it from this screen puts
+        all of that back.
       </AlertDialog.Description>
     </AlertDialog.Header>
     <AlertDialog.Footer>
