@@ -1,6 +1,7 @@
 import db from "$lib/server/db/db.js";
 import GC from "$lib/global-constants.js";
 import { MERGED_REGION_ID } from "$lib/server/db/regions.js";
+import { getOrgContext } from "$lib/server/db/orgContext.js";
 import { describeCoverage, effectivePolicy, runRetention } from "$lib/server/services/retention.js";
 import { GetNowTimestampUTC } from "$lib/server/tool.js";
 import type { DataRetentionPolicy } from "$lib/types/site.js";
@@ -25,6 +26,7 @@ export default {
   action: "getRetentionStatus",
   handler: async () => {
     const nowTs = GetNowTimestampUTC();
+    const orgId = getOrgContext()?.orgId ?? null;
 
     const stored = await db.getSiteDataByKey("dataRetentionPolicy");
     let policy: DataRetentionPolicy = { enabled: true, retentionDays: 90 };
@@ -98,6 +100,10 @@ export default {
         rowsToDelete: stage.rowsToDelete,
         partitionsToDrop: stage.partitionsToDrop,
         skipped: stage.skipped,
+        // A tenant's reader sees why its own samples are kept, and only how
+        // many other orgs' are: their ids and rollup state are not its business.
+        held: stage.held.filter((hold) => hold.orgId === orgId),
+        heldElsewhere: stage.held.filter((hold) => hold.orgId !== orgId).length,
       })),
     };
   },

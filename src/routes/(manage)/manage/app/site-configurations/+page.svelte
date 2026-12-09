@@ -175,6 +175,8 @@
       rowsToDelete: number;
       partitionsToDrop: string[];
       skipped: string | null;
+      held: Array<{ orgId: number; reason: string; deletedBefore: number | null }>;
+      heldElsewhere: number;
     }>;
   }
   let retentionStatus = $state<RetentionStatus | null>(null);
@@ -1741,11 +1743,21 @@
                     </span>
                   {/if}
                 </div>
+                {#each stage.held as hold (hold.orgId)}
+                  <p class="text-destructive pl-12 text-xs">
+                    Samples {hold.deletedBefore === null ? "" : `from ${formatCutoff(hold.deletedBefore)} `}kept: {hold.reason}
+                  </p>
+                {/each}
+                {#if stage.heldElsewhere > 0}
+                  <p class="text-muted-foreground pl-12 text-xs">
+                    Kept for {stage.heldElsewhere} other organisation(s) until their rollups catch up
+                  </p>
+                {/if}
               {/each}
             </div>
 
             <p class="text-muted-foreground text-xs">
-              Raw samples are only deleted once the rollups computed from them are complete and have passed the cutoff.
+              Each organisation's raw samples are deleted only as far as its own rollups have reached.
               {#if retentionStatus.dirtyHours > 0}
                 {retentionStatus.dirtyHours} hour(s) are queued for recomputation.
               {/if}
