@@ -14,6 +14,7 @@ import { AlertsRepository } from "./repositories/alerts.js";
 import { UsersRepository } from "./repositories/users.js";
 import { SiteDataRepository } from "./repositories/site-data.js";
 import { IncidentsRepository } from "./repositories/incidents.js";
+import { IncidentRolesRepository } from "./repositories/incidentRoles.js";
 import { DependenciesRepository } from "./repositories/dependencies.js";
 import { RollupsRepository } from "./repositories/rollups.js";
 import { SlaRepository } from "./repositories/sla.js";
@@ -37,7 +38,6 @@ import { ProbesRepository } from "./repositories/probes.js";
 import { RegionTargetsRepository } from "./repositories/regionTargets.js";
 import { InboundRepository } from "./repositories/inbound.js";
 import { StandbyRepository } from "./repositories/standby.js";
-import { IncidentRolesRepository } from "./repositories/incidentRoles.js";
 
 // Re-export types from base
 export type { MonitorFilter, TriggerFilter, IncidentFilter, CountResult } from "./repositories/base.js";
@@ -64,6 +64,7 @@ class DbImpl {
   private users!: UsersRepository;
   private siteData!: SiteDataRepository;
   private incidents!: IncidentsRepository;
+  private incidentRoles!: IncidentRolesRepository;
   private dependencies!: DependenciesRepository;
   private rollups!: RollupsRepository;
   private sla!: SlaRepository;
@@ -165,7 +166,6 @@ class DbImpl {
   private subscriptionSystem!: SubscriptionSystemRepository;
   private emailTemplateConfig!: EmailTemplateConfigRepository;
   private standby!: StandbyRepository;
-  private incidentRoles!: IncidentRolesRepository;
 
   // Method bindings - declared with definite assignment assertion
   // ============ Monitoring Data ============
@@ -306,6 +306,10 @@ class DbImpl {
   setInstanceSiteData!: SiteDataRepository["setInstanceSiteData"];
   clearSiteDataOverride!: SiteDataRepository["clearSiteDataOverride"];
   getOverriddenKeys!: SiteDataRepository["getOverriddenKeys"];
+
+  // ============ Incident roles (KENER-80) ============
+  insertIncidentRole!: IncidentRolesRepository["insertIncidentRole"];
+  getIncidentRoleLog!: IncidentRolesRepository["getIncidentRoleLog"];
 
   // ============ Incidents ============
   getIncidentsPaginated!: IncidentsRepository["getIncidentsPaginated"];
@@ -601,10 +605,6 @@ class DbImpl {
   recordStandbyPullFailure!: StandbyRepository["recordStandbyPullFailure"];
   exportStandbyPage!: StandbyRepository["exportStandbyPage"];
   applyStandbyPage!: StandbyRepository["applyStandbyPage"];
-
-  // ============ Incident roles (KENER-80) ============
-  insertIncidentRole!: IncidentRolesRepository["insertIncidentRole"];
-  getIncidentRoleLog!: IncidentRolesRepository["getIncidentRoleLog"];
   getOrgCounts!: OrgsRepository["getOrgCounts"];
   setOrgStatus!: OrgsRepository["setOrgStatus"];
   getActiveOrgIds!: OrgsRepository["getActiveOrgIds"];
@@ -739,6 +739,9 @@ class DbImpl {
     this.users = new UsersRepository(this.knex);
     this.siteData = new SiteDataRepository(this.knex);
     this.incidents = new IncidentsRepository(this.knex);
+    this.incidentRoles = new IncidentRolesRepository(this.knex);
+    this.insertIncidentRole = this.incidentRoles.insertIncidentRole.bind(this.incidentRoles);
+    this.getIncidentRoleLog = this.incidentRoles.getIncidentRoleLog.bind(this.incidentRoles);
     this.incidentTemplates = new IncidentTemplatesRepository(this.knex);
     this.getIncidentTemplates = this.incidentTemplates.getIncidentTemplates.bind(this.incidentTemplates);
     this.getIncidentTemplateById = this.incidentTemplates.getIncidentTemplateById.bind(this.incidentTemplates);
@@ -1596,9 +1599,6 @@ class DbImpl {
     this.recordStandbyPullFailure = this.standby.recordStandbyPullFailure.bind(this.standby);
     this.exportStandbyPage = this.standby.exportStandbyPage.bind(this.standby);
     this.applyStandbyPage = this.standby.applyStandbyPage.bind(this.standby);
-    this.incidentRoles = new IncidentRolesRepository(this.knex);
-    this.insertIncidentRole = this.incidentRoles.insertIncidentRole.bind(this.incidentRoles);
-    this.getIncidentRoleLog = this.incidentRoles.getIncidentRoleLog.bind(this.incidentRoles);
   }
 
   /**
