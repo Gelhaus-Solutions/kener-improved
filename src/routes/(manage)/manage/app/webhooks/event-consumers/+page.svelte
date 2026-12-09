@@ -7,6 +7,7 @@
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Table from "$lib/components/ui/table/index.js";
   import { resolve } from "$app/paths";
+  import { page } from "$app/state";
   import clientResolver from "$lib/client/resolver.js";
   import type { ConsumerMode } from "$lib/server/events/types.js";
   import type { DiffRow, DiffVerdict } from "$lib/server/events/shadowDiff.js";
@@ -244,25 +245,28 @@
                 {/if}
               </div>
 
-              <div class="mt-auto flex flex-col gap-1">
-                <Label for={`mode-${consumer.name}`} class="text-xs">Change to</Label>
-                <select
-                  id={`mode-${consumer.name}`}
-                  class="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
-                  value={consumer.effective_mode}
-                  disabled={saving === consumer.name}
-                  onchange={(e) => setMode(consumer.name, e.currentTarget.value as ConsumerMode)}
-                >
-                  {#each MODES as mode (mode)}
-                    <option value={mode}>{mode}</option>
-                  {/each}
-                </select>
-                {#if consumer.can_go_live === false}
-                  <p class="text-muted-foreground text-xs">
-                    Cannot be set live here: the existing send path is still running, so every message would go twice.
-                  </p>
-                {/if}
-              </div>
+              <!-- KENER-33. Modes are instance-wide; only the instance superadmin changes them. -->
+              {#if page.data.isInstanceSuperadmin}
+                <div class="mt-auto flex flex-col gap-1">
+                  <Label for={`mode-${consumer.name}`} class="text-xs">Change to</Label>
+                  <select
+                    id={`mode-${consumer.name}`}
+                    class="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+                    value={consumer.effective_mode}
+                    disabled={saving === consumer.name}
+                    onchange={(e) => setMode(consumer.name, e.currentTarget.value as ConsumerMode)}
+                  >
+                    {#each MODES as mode (mode)}
+                      <option value={mode}>{mode}</option>
+                    {/each}
+                  </select>
+                  {#if consumer.can_go_live === false}
+                    <p class="text-muted-foreground text-xs">
+                      Cannot be set live here: the existing send path is still running, so every message would go twice.
+                    </p>
+                  {/if}
+                </div>
+              {/if}
             </div>
           {/each}
         </div>

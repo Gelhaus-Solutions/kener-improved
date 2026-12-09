@@ -95,6 +95,8 @@
   );
 
   let dataRetentionPolicy = $state<DataRetentionPolicy>(page.data.seedSiteData.dataRetentionPolicy);
+  // KENER-33. Retention is an instance setting; only the instance superadmin saves it.
+  const canSetRetention = $derived(page.data.isInstanceSuperadmin === true);
 
   /**
    * B5. The instance-wide latency rule. A monitor uses it unless its own setting
@@ -1607,7 +1609,11 @@
     <Card.Root>
       <Card.Header>
         <Card.Title>Data Retention Policy</Card.Title>
-        <Card.Description>Configure automatic cleanup for old monitor status data</Card.Description>
+        <Card.Description>
+          {canSetRetention
+            ? "Configure automatic cleanup for old monitor status data"
+            : "Set by the instance administrator"}
+        </Card.Description>
       </Card.Header>
       <Card.Content class="space-y-6">
         <div class="flex items-center justify-between">
@@ -1615,7 +1621,7 @@
             <Label>Enable Data Retention</Label>
             <p class="text-muted-foreground text-xs">Automatically remove status data older than retention days</p>
           </div>
-          <Switch bind:checked={dataRetentionPolicy.enabled} />
+          <Switch bind:checked={dataRetentionPolicy.enabled} disabled={!canSetRetention} />
         </div>
 
         <div class="space-y-2">
@@ -1625,7 +1631,7 @@
             type="number"
             min="1"
             bind:value={dataRetentionPolicy.retentionDays}
-            disabled={!dataRetentionPolicy.enabled}
+            disabled={!dataRetentionPolicy.enabled || !canSetRetention}
           />
           <p class="text-muted-foreground text-xs">
             Per-minute samples. The uptime bar no longer reads these, so this can be short - a minimum of 7 days is
@@ -1641,7 +1647,7 @@
               type="number"
               min="0"
               bind:value={dataRetentionPolicy.rollup5mRetentionDays}
-              disabled={!dataRetentionPolicy.enabled}
+              disabled={!dataRetentionPolicy.enabled || !canSetRetention}
             />
             <p class="text-muted-foreground text-xs">
               The finest grain, and the floor under the others. 0 keeps them forever.
@@ -1654,7 +1660,7 @@
               type="number"
               min="0"
               bind:value={dataRetentionPolicy.rollup15mRetentionDays}
-              disabled={!dataRetentionPolicy.enabled}
+              disabled={!dataRetentionPolicy.enabled || !canSetRetention}
             />
             <p class="text-muted-foreground text-xs">
               Bounds the bar for viewers on :30 and :45 timezone offsets, such as India and Nepal. 0 keeps them forever.
@@ -1667,7 +1673,7 @@
               type="number"
               min="0"
               bind:value={dataRetentionPolicy.rollup1hRetentionDays}
-              disabled={!dataRetentionPolicy.enabled}
+              disabled={!dataRetentionPolicy.enabled || !canSetRetention}
             />
             <p class="text-muted-foreground text-xs">Serves every whole-hour offset. 0 keeps them forever.</p>
           </div>
@@ -1678,7 +1684,7 @@
               type="number"
               min="0"
               bind:value={dataRetentionPolicy.rollup1dRetentionDays}
-              disabled={!dataRetentionPolicy.enabled}
+              disabled={!dataRetentionPolicy.enabled || !canSetRetention}
             />
             <p class="text-muted-foreground text-xs">Reporting and UTC viewers. 0 keeps them forever, the default.</p>
           </div>
@@ -1753,17 +1759,19 @@
           </div>
         {/if}
       </Card.Content>
-      <Card.Footer class="flex justify-end">
-        <Button onclick={saveDataRetentionPolicy} disabled={savingDataRetentionPolicy} class="cursor-pointer">
-          {#if savingDataRetentionPolicy}
-            <Loader class="h-4 w-4 animate-spin" />
-            Saving...
-          {:else}
-            <SaveIcon class="h-4 w-4" />
-            Save
-          {/if}
-        </Button>
-      </Card.Footer>
+      {#if canSetRetention}
+        <Card.Footer class="flex justify-end">
+          <Button onclick={saveDataRetentionPolicy} disabled={savingDataRetentionPolicy} class="cursor-pointer">
+            {#if savingDataRetentionPolicy}
+              <Loader class="h-4 w-4 animate-spin" />
+              Saving...
+            {:else}
+              <SaveIcon class="h-4 w-4" />
+              Save
+            {/if}
+          </Button>
+        </Card.Footer>
+      {/if}
     </Card.Root>
 
     <!-- Event Display Settings Card -->

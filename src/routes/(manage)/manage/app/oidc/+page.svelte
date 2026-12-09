@@ -24,6 +24,7 @@
   import clientResolver from "$lib/client/resolver.js";
   import type { OidcSettings } from "$lib/types/site.js";
   import MfaPolicyCard from "$lib/components/manage/MfaPolicyCard.svelte";
+  import { page } from "$app/state";
 
   // ============ Types ============
 
@@ -275,8 +276,11 @@
     <!-- A2b. Sits with OIDC rather than on the generic settings screen because
          it is an authentication policy, and because the `local_only` option is
          only meaningful next to the SSO configuration it exempts. It loads its
-         own data, so it is unaffected by the OIDC page's loading state. -->
-    <MfaPolicyCard />
+         own data, so it is unaffected by the OIDC page's loading state.
+         The policy binds every org, so only the instance superadmin sees it (KENER-33). -->
+    {#if page.data.isInstanceSuperadmin}
+      <MfaPolicyCard />
+    {/if}
 
     <!-- ============ OIDC Settings Card ============ -->
     <Card.Root>
