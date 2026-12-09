@@ -129,12 +129,14 @@ Click **Save access** after changes. On a page that is not public, these can alw
 - viewers granted the page, on a password page too;
 - addresses in **Open without signing in from**: one address or CIDR range per line. Behind a reverse proxy, set `ADDRESS_HEADER` and `XFF_DEPTH` as described in [Environment Variables](/docs/v4/setup/environment-variables#kener-admin-allowlist).
 
+While Redis is unreachable, password and code sign-in is refused.
+
 ### Password {#private-pages-password}
 
 - At least 8 characters. Leave **New password** empty to keep the current one.
 - An unlocked browser stays unlocked for 30 days, or until the expiry. Setting a new password ends every unlock made with the old one.
 - After **Expires**, the password opens nothing until you set a new expiry or password.
-- More than 10 tries on one page from one address within 15 minutes are refused.
+- Within 15 minutes, a page takes 10 tries from one network (an IPv4 address or an IPv6 /64) and 100 from all networks together. Further tries are refused.
 
 ### Viewers {#private-pages-viewers}
 
@@ -142,14 +144,15 @@ Click **Save access** after changes. On a page that is not public, these can alw
 
 1. Go to **Pages → Viewers** and click **Add viewer**.
 2. Enter the email address and tick the pages this person may read.
-3. The viewer opens the page, enters the address and signs in with the 6-digit code sent to it. The code is valid for 10 minutes and 5 tries.
+3. The viewer opens the page, enters the address and signs in with the 6-digit code sent to it. The code is valid for 10 minutes and 5 tries. Within 15 minutes, an address gets at most 3 codes asked for from one network and 10 from all networks together.
 
 A sign-in lasts 30 days. Disabling a viewer, removing them, taking a page away from them or changing their address signs them out.
 
 ### What else becomes private {#private-pages-monitors}
 
 - A monitor that appears only on pages closed to the visitor is private too: its badge, embed, monitor page and RSS feed answer `401`. A monitor that also appears on an open page, or on no page, stays public.
-- Incidents, maintenances, feeds and the live updates leave out what the visitor may not read.
+- Incidents, maintenances, feeds and the live updates leave out what the visitor may not read, including private monitors named on a global incident or maintenance.
+- Subscribers get no email about an incident or maintenance that touches only private monitors. Nobody can subscribe to a page that is not public or to a private monitor, and scheduled reports skip the subscribers such a page already has.
 - Pages a visitor cannot open are left out of the page switcher and the sitemap. Pages that are not public are never indexed or stored by shared caches.
 
 ## Delete a page {#delete-a-page}
