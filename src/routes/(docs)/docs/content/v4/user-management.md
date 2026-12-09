@@ -77,8 +77,10 @@ The limit applies to changes, not to viewing. A limited role can change:
 
 It cannot create pages or monitors, or create global incidents and maintenances. A user with the same permission from an unlimited role is not limited.
 
+API keys are not limited to pages. A limited user therefore cannot create or rotate a key that holds a write permission their role limits, or a full-access key. A key created before the role was limited keeps working: revoke it if it should not.
+
 > [!WARNING]
-> The limit does not cover trigger definitions, inbound endpoints, region rules or site settings. A role with `roles.assign_permissions` can lift it, and API keys are not limited. Leave those permissions off a limited role.
+> The limit does not cover trigger definitions, inbound endpoints, region rules or site settings. A role with `roles.assign_permissions` can lift it. Leave that permission off a limited role.
 
 ### Managing role users {#managing-role-users}
 

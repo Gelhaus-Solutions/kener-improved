@@ -708,7 +708,6 @@
           bind:selected={pageSelection}
           builtIn={permissionsRole?.readonly === 1}
           disabled={!hasPermission("roles.assign_permissions")}
-          createsApiKeys={rolePermissionIds.has("api_keys.write")}
         />
         <h3 class="mt-4 mb-2 text-sm font-semibold">Permissions</h3>
         <div class="rounded-xl border">

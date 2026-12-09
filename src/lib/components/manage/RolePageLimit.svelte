@@ -16,18 +16,9 @@
     /** Built-in role: always every page. */
     builtIn?: boolean;
     disabled?: boolean;
-    /** The role holds `api_keys.write`, whose keys no page limit reaches. */
-    createsApiKeys?: boolean;
   }
 
-  let {
-    pages,
-    restricted = $bindable(),
-    selected = $bindable(),
-    builtIn = false,
-    disabled = false,
-    createsApiKeys = false
-  }: Props = $props();
+  let { pages, restricted = $bindable(), selected = $bindable(), builtIn = false, disabled = false }: Props = $props();
 
   function toggle(id: number, checked: boolean) {
     selected = checked ? [...selected, id] : selected.filter((other) => other !== id);
@@ -81,9 +72,6 @@
         <p id="role-pages-empty" class="text-destructive text-sm">
           {disabled ? "None left" : "Pick at least one page."}
         </p>
-      {/if}
-      {#if createsApiKeys}
-        <p class="text-destructive text-sm">API keys this role creates are not limited to pages.</p>
       {/if}
     {/if}
   {/if}

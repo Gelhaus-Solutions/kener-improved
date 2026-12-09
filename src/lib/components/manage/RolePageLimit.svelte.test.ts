@@ -7,7 +7,6 @@ const pages = [
   { id: 2, page_path: "platform", page_title: "Platform" },
 ];
 const EMPTY = "Pick at least one page.";
-const KEYS = "API keys this role creates are not limited to pages.";
 
 describe("RolePageLimit", () => {
   it("lists the pages only once the role is limited", async () => {
@@ -44,14 +43,5 @@ describe("RolePageLimit", () => {
     await expect.element(screen.getByText("None left")).toBeVisible();
     await expect.element(screen.getByRole("radio", { name: "Only these pages" })).toBeChecked();
     await expect.element(screen.getByRole("checkbox", { name: /Payments/ })).toBeDisabled();
-  });
-
-  it("warns when a limited role can create API keys", async () => {
-    const screen = await render(RolePageLimit, { pages, restricted: true, selected: [1], createsApiKeys: true });
-    await expect.element(screen.getByText(KEYS)).toBeVisible();
-
-    await screen.getByText("All pages").click();
-
-    await expect.element(screen.getByText(KEYS)).not.toBeInTheDocument();
   });
 });
