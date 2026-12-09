@@ -4,6 +4,14 @@ import { hasDeclarativePartitioning } from "../capabilities.js";
 import type { AuditLogRecord, AuditLogInsert, AuditLogFilter } from "../../types/db.js";
 
 /**
+ * Audit rows younger than this are never pruned, whatever cutoff is asked for.
+ * On Postgres `audit_log_prune` enforces the same floor by the database's clock
+ * (migrations/20261209130000_audit_log_prune_floor_pg.ts), so SQL run as the app
+ * role cannot empty the log either. Keep the two equal.
+ */
+export const AUDIT_RETENTION_FLOOR_DAYS = 30;
+
+/**
  * The audit log.
  *
  * **This class deliberately has no update and no delete.** That is the
@@ -56,8 +64,13 @@ export class AuditRepository extends BaseRepository {
    * On Postgres the app role has no DELETE privilege, so this goes through the
    * owner's SECURITY DEFINER `audit_log_prune`. Elsewhere it is a plain delete,
    * because there is no privilege to route around.
+   *
+   * Never deletes rows younger than AUDIT_RETENTION_FLOOR_DAYS: a later cutoff
+   * is moved back to the floor.
    */
   async prune(cutoffTs: number): Promise<number> {
+    const floorTs = Math.floor(Date.now() / 1000) - AUDIT_RETENTION_FLOOR_DAYS * 86400;
+    cutoffTs = Math.min(cutoffTs, floorTs);
     return await runAcrossOrgs(async () => {
       if (hasDeclarativePartitioning(this.knexUnscoped)) {
         // Same capability, same dialect: Postgres. Others delete directly below.
