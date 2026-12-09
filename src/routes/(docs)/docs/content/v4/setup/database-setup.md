@@ -93,9 +93,9 @@ VACUUM (ANALYZE) monitoring_data;
 
 ### App role and row-level security {#postgresql-rls}
 
-Optional. Kener always scopes every query to one organisation. On PostgreSQL the database can enforce that too, and keep the audit log append-only.
+Optional. Kener always scopes every query to one organisation. On PostgreSQL the database can enforce that too, and keep the audit log from being edited.
 
-1. Create an ordinary role for the app (not a superuser, no `BYPASSRLS`):
+1. Create an ordinary role for the app (not a superuser, no `BYPASSRLS`, not a member of the owner role):
 
     ```sql
     CREATE ROLE kener_app LOGIN PASSWORD 'change-me';
@@ -111,9 +111,9 @@ Optional. Kener always scopes every query to one organisation. On PostgreSQL the
 
 3. Restart. With `KENER_POSTGRES_RLS=true`, every organisation's table gets a row-level security policy: a query Kener sends for one organisation sees and writes only that organisation's rows, even where Kener's own filter is missing.
 
-Row-level security catches mistakes in Kener, not an attacker who can already run SQL as `kener_app`: such a statement can change which organisation it runs as. The append-only audit log does hold against that, because `kener_app` lacks the privilege.
+Row-level security catches mistakes in Kener, not an attacker who can already run SQL as `kener_app`: such a statement can change which organisation it runs as. It still cannot edit audit log entries or delete any from the last 30 days, because `kener_app` lacks the privilege. Older entries it can delete early, whatever the retention is set to: retention runs through a function `kener_app` may call.
 
-`DATABASE_APP_URL` works without the flag (the audit log is then append-only, without row-level security). The flag works without `DATABASE_APP_URL` if `DATABASE_URL` is not a superuser. Setting the flag back to `false` turns the policies off on the next start.
+`DATABASE_APP_URL` works without the flag (the audit log is then protected as above, without row-level security). The flag works without `DATABASE_APP_URL` if `DATABASE_URL` is not a superuser. Setting the flag back to `false` turns the policies off on the next start.
 
 **Backups.** With `DATABASE_APP_URL`, `pg_dump` as the owner works unchanged. With the flag but without `DATABASE_APP_URL`, the policies bind the owner too, and `pg_dump` as the owner stops with "query would be affected by row-level security policy". Dump as a superuser, or as the owner with:
 
@@ -174,7 +174,7 @@ These variables have no effect on SQLite, which uses a single shared connection.
 - Migration failed: ensure DB exists and user can `CREATE`/`ALTER`.
 - SQLite write error: ensure directory exists and is writable.
 - `KnexTimeoutError: Timeout acquiring a connection`: every connection in the affected pool is busy, or the database is unreachable/too slow to accept new ones. If the database is healthy, raise the limit for the pool that timed out — `DATABASE_POOL_MAX` when page loads/HTTP requests fail, `DATABASE_WORKER_POOL_MAX` when background jobs (monitor checks, alerts) fail — within your `max_connections` budget. See [Connection pool tuning](#connection-pool-tuning). On PostgreSQL, if pool timeouts start after the database has been up for months, also check `monitoring_data` bloat — see [Maintenance](#postgresql-maintenance).
-- Container exits with "Refusing to start without the row-level security KENER_POSTGRES_RLS asks for": the app connects as a superuser or `BYPASSRLS` role, which PostgreSQL exempts from every policy. Set `DATABASE_APP_URL` to an ordinary role. See [App role and row-level security](#postgresql-rls).
+- Container exits with "Refusing to start without the row-level security KENER_POSTGRES_RLS asks for": the app connects as a superuser or `BYPASSRLS` role, or as a member of the role that owns the tables, which PostgreSQL exempts from every policy. Set `DATABASE_APP_URL` to an ordinary role, or revoke that membership (`REVOKE kener FROM kener_app`). See [App role and row-level security](#postgresql-rls).
 - `Connection terminated unexpectedly` after idle periods: the network dropped an idle connection; keepalive (on by default) prevents this — verify `DATABASE_KEEPALIVE` is not set to `false`.
 
 ## Environment variables {#environment-variables}
