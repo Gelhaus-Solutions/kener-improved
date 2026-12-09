@@ -66,7 +66,7 @@ See [Pages](/docs/v4/pages).
 
 ## Data retention policy {#data-retention-policy}
 
-`dataRetentionPolicy` drives the daily cleanup scheduler, which runs at midnight UTC and prunes raw samples and each rollup grain separately:
+`dataRetentionPolicy` applies to every organisation, so only the instance administrator can change it. It drives the daily cleanup scheduler, which runs at midnight UTC and prunes raw samples and each rollup grain separately:
 
 | Field                   | Default | Keeps                                               |
 | ----------------------- | ------- | --------------------------------------------------- |
@@ -82,7 +82,7 @@ Uptime bars are served from the rollups, not from raw samples, so `retentionDays
 
 A viewer's day boundaries are offset by their timezone, and only a bucket size that divides that offset can be used. That makes the answer differ per viewer:
 
-- **Every timezone** is bounded by `rollup5mRetentionDays` — India (+05:30) and Nepal (+05:45) need 5-minute buckets.
+- **Every timezone** is bounded by `rollup5mRetentionDays`: India (+05:30) and Nepal (+05:45) need 5-minute buckets.
 - **Whole-hour offsets** are bounded by `rollup1hRetentionDays`.
 - **UTC** is bounded by `rollup1dRetentionDays`.
 
@@ -139,7 +139,7 @@ The **Social Preview & SEO** card sets site-wide defaults for meta tags used in 
 | `Meta Description`     | `metaSiteDescription` | `<meta name="description">`, `og:description` |
 | `Social Preview Image` | `socialPreviewImage`  | `og:image`, `twitter:image`                   |
 
-These values are used as defaults for every page. Individual pages can override them — see [Pages → Social Preview & SEO](/docs/v4/pages#social-preview-and-seo).
+These values are used as defaults for every page. Individual pages can override them; see [Pages → Social Preview & SEO](/docs/v4/pages#social-preview-and-seo).
 
 > [!TIP]
 > Upload a 1200×630 image for best results across social platforms.

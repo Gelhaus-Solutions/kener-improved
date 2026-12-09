@@ -60,10 +60,11 @@ If nothing appears, check **Manage → Delivery Log** for the event; see [Retrie
 
 ## Permissions {#permissions}
 
-| Permission       | Grants                                  |
-| ---------------- | --------------------------------------- |
-| `eventbus.read`  | Opening the screen and reading the diff |
-| `eventbus.write` | Changing a consumer's mode              |
+| Permission      | Grants                                  |
+| --------------- | --------------------------------------- |
+| `eventbus.read` | Opening the screen and reading the diff |
+
+Modes apply to every organisation, so only the instance administrator can change them.
 
 ## Troubleshooting {#troubleshooting}
 
