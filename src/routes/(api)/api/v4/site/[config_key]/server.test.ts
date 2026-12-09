@@ -25,6 +25,26 @@ import { isSealed, openOrPlain } from "$lib/server/crypto/secretBox";
 import { OIDC_SECRET_PURPOSE } from "$lib/server/controllers/oidcController";
 
 describe("PATCH /api/v4/site/{config_key}", () => {
+  // KENER-33: an API key belongs to one org, and these keys decide for every org.
+  it.each([
+    ["auditRetentionDays", 1],
+    ["mfaPolicy", "none"],
+    ["dataRetentionPolicy", { enabled: true, retentionDays: 7 }],
+    ["eventBusConsumers", { subscribers: "off" }],
+  ])("refuses the instance key %s with a 403 and writes nothing", async (key, value) => {
+    db.insertOrUpdateSiteData.mockClear();
+    const request = new Request(`http://localhost/api/v4/site/${key}`, {
+      method: "PATCH",
+      body: JSON.stringify({ value }),
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const response = await PATCH({ params: { config_key: key }, request } as any);
+
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("FORBIDDEN");
+    expect(db.insertOrUpdateSiteData).not.toHaveBeenCalled();
+  });
+
   it("returns the saved value with the kept secret masked when the body leaves the secret out", async () => {
     await db.insertOrUpdateSiteData("oidcSettings", JSON.stringify({ client_id: "id", client_secret: "real-secret" }));
 

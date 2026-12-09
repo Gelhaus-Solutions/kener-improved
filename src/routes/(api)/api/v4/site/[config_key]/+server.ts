@@ -2,7 +2,9 @@ import { json, type RequestHandler } from "@sveltejs/kit";
 import db from "$lib/server/db/db";
 import { siteDataKeys } from "$lib/server/controllers/siteDataKeys";
 import { GetSiteDataByKey, InsertKeyValue, MaskSiteDataSecret } from "$lib/server/controllers/siteDataController";
+import { isInstanceScoped } from "$lib/server/controllers/siteDataScope";
 import type {
+  ForbiddenResponse,
   GetSiteDataKeyResponse,
   UpdateSiteDataKeyResponse,
   NotFoundResponse,
@@ -79,6 +81,19 @@ export const PATCH: RequestHandler = async ({ params, request }) => {
       },
     };
     return json(errorResponse, { status: 404 });
+  }
+
+  // KENER-33. An API key belongs to one org, and an instance-scoped key decides
+  // for every org. Only the instance administrator sets those, in the instance
+  // console.
+  if (isInstanceScoped(configKey)) {
+    const errorResponse: ForbiddenResponse = {
+      error: {
+        code: "FORBIDDEN",
+        message: `Config key '${configKey}' is an instance setting and cannot be changed with an API key`,
+      },
+    };
+    return json(errorResponse, { status: 403 });
   }
 
   const body = await readRequestBody<{ value: unknown }>(request, "PATCH /api/v4/site/{config_key}");
