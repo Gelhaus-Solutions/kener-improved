@@ -8,6 +8,7 @@
 import * as client from "openid-client";
 import { GenerateRandomHexString } from "../tool.js";
 import db from "$lib/server/db/db";
+import { getOrgContext, runAcrossOrgs } from "$lib/server/db/orgContext";
 import { CookieConfig } from "./commonController.js";
 import { CreateSession } from "./sessionController.js";
 import type { OidcSettings } from "$lib/types/site.js";
@@ -31,9 +32,10 @@ export class OidcLoginError extends Error {
   }
 }
 
-// Cache the OIDC configuration to avoid repeated discovery calls
-let cachedConfig: client.Configuration | null = null;
-let cachedCacheKey: string | null = null;
+// The discovered configuration per provider, so each org's provider is looked
+// up once rather than on every sign-in. Keyed by issuer, client and secret, so a
+// changed setting is a new entry; ClearOidcConfigCache empties it on every save.
+const configCache = new Map<string, client.Configuration>();
 
 /**
  * Read the current OIDC settings from the database.
@@ -92,21 +94,29 @@ async function discover(settings: OidcSettings): Promise<client.Configuration> {
  */
 async function getOidcConfig(settings: OidcSettings): Promise<client.Configuration> {
   const cacheKey = `${settings.issuer_url}|${settings.client_id}|${settings.client_secret}`;
-  if (cachedConfig && cachedCacheKey === cacheKey) {
-    return cachedConfig;
-  }
+  const cached = configCache.get(cacheKey);
+  if (cached) return cached;
 
-  cachedConfig = await discover(settings);
-  cachedCacheKey = cacheKey;
-  return cachedConfig;
+  const config = await discover(settings);
+  configCache.set(cacheKey, config);
+  return config;
 }
 
 /**
  * Clear the cached OIDC configuration. Called when settings change.
  */
 export function ClearOidcConfigCache(): void {
-  cachedConfig = null;
-  cachedCacheKey = null;
+  configCache.clear();
+}
+
+/**
+ * An issuer as stored and compared: without a trailing slash.
+ *
+ * Providers differ on whether their issuer ends in one, and an operator may type
+ * it either way; the same provider must not become two.
+ */
+export function NormaliseIssuer(issuer: string): string {
+  return issuer.trim().replace(/\/+$/, "");
 }
 
 /**
@@ -154,6 +164,7 @@ export async function HandleCallback(
   expectedNonce: string,
   codeVerifier: string,
 ): Promise<{
+  issuer: string;
   sub: string;
   email: string;
   name: string;
@@ -211,6 +222,9 @@ export async function HandleCallback(
   }
 
   return {
+    // From the verified ID token, which openid-client has already checked
+    // against the discovered issuer.
+    issuer: NormaliseIssuer(String(claims.iss)),
     sub,
     email: email.toLowerCase().trim(),
     name: name.trim() || email,
@@ -265,13 +279,14 @@ function parseGroups(raw: unknown): string[] {
 export async function FindOrCreateOidcUser(
   settings: OidcSettings,
   oidcData: {
+    issuer: string;
     sub: string;
     email: string;
     name: string;
     groups: string[];
   },
 ): Promise<UserRecordPublic> {
-  let user = await db.getUserByOidcSub(oidcData.sub);
+  let user = await db.getUserByOidcSubject(oidcData.issuer, oidcData.sub);
 
   if (!user) {
     if (!settings.auto_create_users) {
@@ -299,18 +314,24 @@ export async function FindOrCreateOidcUser(
       password_hash: "",
       role_ids: roleIds,
       auth_provider: GC.AUTH_PROVIDER_OIDC,
+      oidc_issuer: oidcData.issuer,
       oidc_sub: oidcData.sub,
       is_active: 1,
       is_verified: 1,
     });
 
-    user = await db.getUserByOidcSub(oidcData.sub);
+    user = await db.getUserByOidcSubject(oidcData.issuer, oidcData.sub);
     if (!user) {
       throw new Error("Failed to create OIDC user");
     }
 
     return user;
   }
+
+  // An account this provider knows, signing in to an org it is not a member of
+  // yet: the same person reaching a second org that trusts the same provider.
+  // Joining follows that org's own auto-create switch, as a new account would.
+  await JoinThisOrg(user.id, settings);
 
   // Sync roles and update profile data from the IdP.
   // Never move an email that another account already owns (no account merging).
@@ -327,12 +348,26 @@ export async function FindOrCreateOidcUser(
     ...(emailTaken ? {} : { email: oidcData.email }),
   });
 
-  user = await db.getUserByOidcSub(oidcData.sub);
+  user = await db.getUserByOidcSubject(oidcData.issuer, oidcData.sub);
   if (!user) {
     throw new Error("User disappeared during role sync");
   }
 
   return user;
+}
+
+/** Make an existing account a member of the org this sign-in is for, if that org allows it. */
+async function JoinThisOrg(userId: number, settings: OidcSettings): Promise<void> {
+  const orgId = getOrgContext()?.orgId ?? null;
+  if (orgId === null) return;
+  if (await runAcrossOrgs(() => db.isOrgMember(orgId, userId))) return;
+  if (!settings.auto_create_users) {
+    throw new OidcLoginError(
+      "not_provisioned",
+      `OIDC user ${userId} is not a member of org ${orgId} and auto-create is off`,
+    );
+  }
+  await runAcrossOrgs(() => db.addOrgMember(orgId, userId, false));
 }
 
 /**

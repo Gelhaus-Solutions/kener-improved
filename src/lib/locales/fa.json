@@ -1,6 +1,8 @@
 {
   "name": "Persian",
   "mappings": {
+    "%date: %status": "%date: %status",
+    "%date: %status, average latency %latency": "%date: %status، تأخیر متوسط %latency",
     "%latency %metric latency": "تأخیر %latency %metric",
     "Add": "افزودن",
     "Affected Monitors (%count)": "مانیتورهای تحت تأثیر (%count)",
@@ -17,6 +19,7 @@
     "Continue": "ادامه دهید",
     "Copied": "کپی شده",
     "Current": "فعلی",
+    "Daily status": "وضعیت روزانه",
     "Dark": "تاریک",
     "Day": "روز",
     "Day Uptime": "تایم روز",
@@ -28,6 +31,7 @@
     "Didn't receive the code? Resend": "کد را دریافت نکردید؟ ",
     "Down": "از کار افتاده",
     "DOWN": "قطع",
+    "DRAFT": "پیش‌نویس",
     "Duration": "مدت",
     "Email address": "آدرس ایمیل",
     "Embed Monitor": "تعبیه مانیتور",
@@ -109,6 +113,8 @@
     "Pinging": "پینگ زدن",
     "Please enter a valid email address": "لطفا یک آدرس ایمیل معتبر وارد کنید",
     "Please enter the 6-digit verification code": "لطفا کد تایید 6 رقمی را وارد کنید",
+    "Publish": "انتشار",
+    "Published": "منتشر شد",
     "Read less": "کمتر بخوانید",
     "Read more": "ادامه مطلب",
     "READY": "آماده",

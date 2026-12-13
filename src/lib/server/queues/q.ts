@@ -27,8 +27,14 @@ export const createQueue = (name: string, options?: Omit<QueueOptions, "connecti
     removeOnComplete: true, //remove job on completion
     removeOnFail: false, //do not remove job on failure
   };
-  return stampOrgOnAdd(new Queue(name, opts));
+  const queue = stampOrgOnAdd(new Queue(name, opts));
+  created.set(name, queue);
+  return queue;
 };
+
+// I2o. Every queue this process created, for the /metrics scrape
+const created = new Map<string, Queue>();
+export const registeredQueues = (): Queue[] => [...created.values()];
 
 /**
  * Makes every job carry the organisation it was enqueued for.

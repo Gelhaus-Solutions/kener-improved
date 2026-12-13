@@ -1,6 +1,8 @@
 {
   "name": "Tiếng Việt",
   "mappings": {
+    "%date: %status": "%date: %status",
+    "%date: %status, average latency %latency": "%date: %status, độ trễ trung bình %latency",
     "%latency %metric latency": "Độ trễ %metric: %latency",
     "Add": "Thêm",
     "Affected Monitors (%count)": "Mục giám sát bị ảnh hưởng (%count)",
@@ -17,6 +19,7 @@
     "Continue": "Tiếp tục",
     "Copied": "Đã sao chép",
     "Current": "Hiện tại",
+    "Daily status": "Trạng thái theo ngày",
     "Dark": "Tối",
     "Day": "Ngày",
     "Day Uptime": "Thời gian hoạt động trong ngày",
@@ -28,6 +31,7 @@
     "Didn't receive the code? Resend": "Không nhận được mã? Gửi lại",
     "Down": "Ngừng hoạt động",
     "DOWN": "NGỪNG HOẠT ĐỘNG",
+    "DRAFT": "BẢN NHÁP",
     "Duration": "Thời lượng",
     "Email address": "Địa chỉ email",
     "Embed Monitor": "Nhúng mục giám sát",
@@ -49,6 +53,8 @@
     "Get notified about scheduled maintenance": "Nhận thông báo khi có lịch bảo trì",
     "IDENTIFIED": "ĐÃ XÁC ĐỊNH",
     "INSECURE": "KHÔNG AN TOÀN",
+    "Publish": "Xuất bản",
+    "Published": "Đã xuất bản",
     "UNKNOWN": "KHÔNG XÁC ĐỊNH",
     "iFrame": "iFrame",
     "Impact": "Mức ảnh hưởng",

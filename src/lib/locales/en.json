@@ -1,6 +1,8 @@
 {
   "name": "English",
   "mappings": {
+    "%date: %status": "%date: %status",
+    "%date: %status, average latency %latency": "%date: %status, average latency %latency",
     "%latency %metric latency": "%latency %metric latency",
     "Add": "Add",
     "Affected Monitors (%count)": "Affected Monitors (%count)",
@@ -20,6 +22,7 @@
     "Copied": "Copied",
     "Could not load incident history": "Could not load incident history",
     "Current": "Current",
+    "Daily status": "Daily status",
     "Dark": "Dark",
     "Day": "Day",
     "Day Uptime": "Day Uptime",
@@ -31,6 +34,7 @@
     "Didn't receive the code? Resend": "Didn't receive the code? Resend",
     "Down": "Down",
     "DOWN": "DOWN",
+    "DRAFT": "DRAFT",
     "Duration": "Duration",
     "Email address": "Email address",
     "Embed Monitor": "Embed Monitor",
@@ -53,6 +57,8 @@
     "Get notified about scheduled maintenance": "Get notified about scheduled maintenance",
     "IDENTIFIED": "IDENTIFIED",
     "INSECURE": "INSECURE",
+    "Publish": "Publish",
+    "Published": "Published",
     "UNKNOWN": "UNKNOWN",
     "iFrame": "iFrame",
     "Impact": "Impact",

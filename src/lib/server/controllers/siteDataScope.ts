@@ -20,6 +20,9 @@ import type { SiteData } from "../types/db.js";
  * consulted, and the write path sends them to org 0 rather than to the caller's
  * org. That asymmetry is the point - an override that silently did nothing would
  * be worse than no override at all.
+ *
+ * Org-only keys are the third kind: an org's own row or nothing, never the
+ * instance's. See `ORG_ONLY_KEYS`.
  */
 
 /**
@@ -36,7 +39,6 @@ export const INSTANCE_ORG_ID = 0;
  *
  * Each decides something a tenant administrator must not decide for everybody:
  *
- *   - `oidcSettings`        the identity provider every login goes through.
  *   - `mfaPolicy`           whether a second factor is mandatory.
  *   - `dataRetentionPolicy` how long history is kept: the operator's disk.
  *   - `auditRetentionDays`  the same, for the record of who did what.
@@ -47,7 +49,6 @@ export const INSTANCE_ORG_ID = 0;
  * page look like theirs.
  */
 export const INSTANCE_SCOPED_KEYS: ReadonlySet<string> = new Set([
-  "oidcSettings",
   "mfaPolicy",
   "dataRetentionPolicy",
   "auditRetentionDays",
@@ -56,6 +57,25 @@ export const INSTANCE_SCOPED_KEYS: ReadonlySet<string> = new Set([
 
 export function isInstanceScoped(key: string): boolean {
   return INSTANCE_SCOPED_KEYS.has(key);
+}
+
+/**
+ * Keys an org sets for itself and never inherits.
+ *
+ *   - `oidcSettings`  the identity provider that signs people in to this org.
+ *     Each tenant brings its own, used on its own hostname. Inheriting one would
+ *     let the instance's provider sign people in to a tenant that never chose it,
+ *     so an org without its own row has no single sign-on at all. Accounts are
+ *     keyed by issuer and subject together, which is what keeps one tenant's
+ *     provider from claiming another's users.
+ *
+ * Written to the caller's org like any tenant key; the instance row, if one
+ * exists from before, is ignored.
+ */
+export const ORG_ONLY_KEYS: ReadonlySet<string> = new Set(["oidcSettings"]);
+
+export function isOrgOnly(key: string): boolean {
+  return ORG_ONLY_KEYS.has(key);
 }
 
 /**
@@ -79,6 +99,7 @@ export function writeOrgFor(key: string, currentOrgId: number): number {
  *     Such a row should not exist - the migration cleared them and the write
  *     path cannot create one - but ignoring it is what makes that guarantee
  *     hold rather than assume.
+ *   - An org-only key takes the org's row and ignores the instance's.
  *   - Any other key prefers the org's row, falling back to the instance's.
  *   - A key present in neither is simply absent, exactly as before I3g.
  */
@@ -91,7 +112,7 @@ export function overlaySiteData(rows: SiteData[], orgId: number): SiteData[] {
     else if (Number(row.org_id) === orgId) own.set(row.key, row);
   }
 
-  const merged = new Map<string, SiteData>(instance);
+  const merged = new Map<string, SiteData>([...instance].filter(([key]) => !isOrgOnly(key)));
   for (const [key, row] of own) {
     if (isInstanceScoped(key)) continue;
     merged.set(key, row);
@@ -108,5 +129,7 @@ export function overlaySiteDataKey(rows: SiteData[], key: string, orgId: number)
     if (Number(row.org_id) === INSTANCE_ORG_ID) instance = row;
     else if (Number(row.org_id) === orgId) own = row;
   }
-  return isInstanceScoped(key) ? instance : (own ?? instance);
+  if (isInstanceScoped(key)) return instance;
+  if (isOrgOnly(key)) return own;
+  return own ?? instance;
 }

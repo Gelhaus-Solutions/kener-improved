@@ -1,6 +1,8 @@
 {
   "name": "Norsk Bokmål",
   "mappings": {
+    "%date: %status": "%date: %status",
+    "%date: %status, average latency %latency": "%date: %status, gjennomsnittlig ventetid %latency",
     "%latency %metric latency": "%latency %metric forsinkelse",
     "Add": "Legg til",
     "Affected Monitors (%count)": "Berørte skjermer (%count)",
@@ -17,6 +19,7 @@
     "Continue": "Fortsette",
     "Copied": "Kopiert",
     "Current": "Nåværende",
+    "Daily status": "Daglig status",
     "Dark": "Mørk",
     "Day": "Dag",
     "Day Uptime": "Dag oppetid",
@@ -28,6 +31,7 @@
     "Didn't receive the code? Resend": "Fikk du ikke koden? Send på nytt",
     "Down": "Nede",
     "DOWN": "NEDE",
+    "DRAFT": "UTKAST",
     "Duration": "Varighet",
     "Email address": "E-postadresse",
     "Embed Monitor": "Bygg inn monitor",
@@ -109,6 +113,8 @@
     "Pinging": "Pinger",
     "Please enter a valid email address": "Vennligst skriv inn en gyldig e-postadresse",
     "Please enter the 6-digit verification code": "Vennligst skriv inn den 6-sifrede bekreftelseskoden",
+    "Publish": "Publiser",
+    "Published": "Publisert",
     "Read less": "Les mindre",
     "Read more": "Les mer",
     "READY": "KLAR",

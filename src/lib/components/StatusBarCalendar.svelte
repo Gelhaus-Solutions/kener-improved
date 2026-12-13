@@ -308,6 +308,17 @@
     selectedDay = null;
   }
 
+  function dayLabel(item: TimestampStatusCount): string {
+    const args = {
+      date: $formatDate(item.ts, page.data.dateAndTimeFormat.dateOnly),
+      status: $t(GetStatusSummary(item))
+    };
+    if (item.avgLatency > 0) {
+      return $t("%date: %status, average latency %latency", { ...args, latency: ParseLatency(item.avgLatency) });
+    }
+    return $t("%date: %status", args);
+  }
+
   function getStatusColor(item: TimestampStatusCount): string {
     const total = item.countOfUp + item.countOfDown + item.countOfDegraded + item.countOfMaintenance;
     if (total === 0) return "text-muted-foreground";
@@ -363,13 +374,20 @@
       onmousemove={handleMouseMove}
       onmouseleave={handleMouseLeave}
       onclick={handleBarClick}
-      aria-label="Status calendar showing {data.length}-day uptime data"
+      aria-hidden="true"
     ></canvas>
   </div>
+
+  <ul class="sr-only" aria-label={$t("Daily status")}>
+    {#each data as item, i (i)}
+      <li>{dayLabel(item)}</li>
+    {/each}
+  </ul>
 
   {#if hoveredBar}
     <div
       bind:this={tooltipEl}
+      role="tooltip"
       class="bg-popover text-popver-foreground pointer-events-none absolute z-20 w-max -translate-x-1/2 rounded-md border px-2 py-1 text-xs font-medium whitespace-nowrap"
       style={tooltipStyle}
     >

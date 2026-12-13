@@ -224,7 +224,7 @@ An ONGOING event can be completed early from the maintenance edit page or via th
 
 **Meaning:**
 
-- The occurrence was called off — before or during its window
+- The occurrence was called off, before or during its window
 - Monitor statuses are not (or no longer) overridden
 - Kept in history, explicitly marked as cancelled vs completed
 
@@ -238,7 +238,7 @@ An ONGOING event can be completed early from the maintenance edit page or via th
 **Notification:** "Maintenance Cancelled" notification sent (controlled by the same "ended" notification setting as completion)
 
 > [!NOTE]
-> COMPLETED and CANCELLED are terminal — an event cannot be moved out of them. For recurring maintenances, a cancelled occurrence is never regenerated, so cancelling is how you skip one occurrence while keeping the schedule.
+> COMPLETED and CANCELLED are terminal: an event cannot be moved out of them. For recurring maintenances, a cancelled occurrence is never regenerated, so cancelling is how you skip one occurrence while keeping the schedule.
 
 ## Automatic Status Transitions {#automatic-transitions}
 
@@ -339,6 +339,35 @@ When: Immediately when an admin cancels the event
 ```
 
 Completed and Cancelled notifications share the same "ended" notification setting.
+
+**Update (a progress post on one event):**
+
+```
+Subject: Maintenance Update: {title}
+Body: the post, then the event's monitors and times
+When: Immediately, for every post; no notification setting turns it off
+```
+
+## Event Updates {#event-updates}
+
+Post progress on one event, like comments on an incident. Each post records the event's status at the time and shows on that event's public page, newest first. Posting mails maintenance subscribers and emits `maintenance.update_posted` to [event webhooks](/docs/v4/event-webhooks#event-types). Editing or deleting a post sends nothing.
+
+| Method   | Path                                                                          |
+| :------- | :---------------------------------------------------------------------------- |
+| `GET`    | `/api/v5/maintenances/{maintenance_id}/events/{event_id}/updates`             |
+| `POST`   | `/api/v5/maintenances/{maintenance_id}/events/{event_id}/updates`             |
+| `GET`    | `/api/v5/maintenances/{maintenance_id}/events/{event_id}/updates/{update_id}` |
+| `PATCH`  | `/api/v5/maintenances/{maintenance_id}/events/{event_id}/updates/{update_id}` |
+| `DELETE` | `/api/v5/maintenances/{maintenance_id}/events/{event_id}/updates/{update_id}` |
+
+```bash
+curl -X POST https://your-kener.com/api/v5/maintenances/12/events/34/updates \
+  -H "Authorization: Bearer $KENER_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"update_text": "Replica is syncing, on schedule."}'
+```
+
+Reads need `maintenances.read`, writes `maintenances.write`.
 
 ### Notification Channels {#notification-channels}
 
@@ -462,11 +491,11 @@ Individual event times cannot be edited from the dashboard. To change event timi
 
 **Result:**
 
-- SCHEDULED and READY events that have not started are deleted
-- New events generated with updated settings
+- SCHEDULED and READY events that have not started move to the new schedule and keep their links
+- Events the new schedule has no room for are deleted
 - ONGOING/COMPLETED/CANCELLED events preserved
 
-API consumers can edit a single event's window directly: `PATCH /api/v4/maintenances/{maintenance_id}/events/{event_id}` with both `start_date_time` and `end_date_time`. A request cannot combine time fields with a `status` transition.
+API consumers can edit a single event's window directly, for example to extend or shorten a running occurrence: `PATCH /api/v4/maintenances/{maintenance_id}/events/{event_id}` with both `start_date_time` and `end_date_time`. A request cannot combine time fields with a `status` transition. Subscribers get a "Maintenance Rescheduled" notification when the "created" notification is on.
 
 ## Event Retention {#event-retention}
 

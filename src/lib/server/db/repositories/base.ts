@@ -22,7 +22,8 @@ export interface TriggerFilter {
 }
 
 export interface IncidentFilter {
-  status?: string;
+  /** One status, or several (KENER-159: the dashboard's open list is OPEN and DRAFT). */
+  status?: string | string[];
   start?: number;
   end?: number;
   state?: string;
@@ -115,6 +116,21 @@ export abstract class BaseRepository {
     // Qualified by the alias where there is one, so the clause survives a join
     // that brings in a second table also carrying `org_id`.
     const scoped = knex(spec).where(`${ref}.org_id`, orgId);
+
+    // A scoped update never moves a row to another org. Several update paths spread the caller's payload
+    // into the patch, so without this an admin of one org could hand a row to another. Set on the builder
+    // itself, because `where()` and its kin return the builder rather than the proxy below.
+    const update = scoped.update.bind(scoped);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (scoped as any).update = (data: unknown, ...rest: unknown[]) => {
+      if (data === "org_id") throw new Error(`A scoped update of ${table} cannot change org_id`);
+      const patch =
+        data && typeof data === "object" && !Array.isArray(data) && "org_id" in data
+          ? Object.fromEntries(Object.entries(data).filter(([key]) => key !== "org_id"))
+          : data;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return (update as any)(patch, ...rest);
+    };
 
     return new Proxy(scoped, {
       get(target, prop, receiver) {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-svelte";
+import { page as browserPage } from "vitest/browser";
 import StatusBarCalendar from "./StatusBarCalendar.svelte";
 import type { TimestampStatusCount } from "$lib/server/types/db";
 
@@ -19,12 +20,29 @@ const day = (overrides: Partial<TimestampStatusCount>): TimestampStatusCount => 
   ...overrides,
 });
 
+const canvasOf = (container: HTMLElement) => browserPage.elementLocator(container.querySelector("canvas")!);
+
 describe("StatusBarCalendar", () => {
-  it("labels the canvas with the number of days", async () => {
-    const data = [day({ countOfUp: 10 }), day({ countOfUp: 10 }), day({ countOfUp: 10 })];
+  it("gives screen readers one labelled entry per day and hides the canvas", async () => {
+    const data = [
+      day({ countOfUp: 100, avgLatency: 120 }),
+      day({ countOfDown: 90, countOfUp: 10, avgLatency: 250 }),
+      day({}),
+    ];
     const screen = await render(StatusBarCalendar, { data, monitorTag: "test-monitor", disableClick: true });
 
-    await expect.element(screen.getByLabelText("Status calendar showing 3-day uptime data")).toBeInTheDocument();
+    const list = screen.getByRole("list", { name: "Daily status" });
+    await expect.element(list).toBeInTheDocument();
+    const items = list
+      .getByRole("listitem")
+      .elements()
+      .map((el) => el.textContent?.trim());
+    expect(items).toEqual([
+      "2026-01-15: All Systems Operational, average latency 120ms",
+      "2026-01-15: Major System Outage, average latency 250ms",
+      "2026-01-15: No Status Available",
+    ]);
+    expect(screen.container.querySelector("canvas")?.getAttribute("aria-hidden")).toBe("true");
   });
 
   it("shows status summary, date, and latency in the tooltip of the hovered day", async () => {
@@ -37,20 +55,21 @@ describe("StatusBarCalendar", () => {
     ];
     const screen = await render(StatusBarCalendar, { data, monitorTag: "test-monitor", disableClick: true });
 
-    await screen.getByLabelText("Status calendar showing 3-day uptime data").hover();
+    await canvasOf(screen.container).hover();
 
-    await expect.element(screen.getByText("Major System Outage")).toBeInTheDocument();
+    const tooltip = screen.getByRole("tooltip");
+    await expect.element(tooltip.getByText("Major System Outage")).toBeInTheDocument();
     // page.data.dateAndTimeFormat.dateOnly is mocked as "yyyy-MM-dd" in vitest-setup-client.ts
-    await expect.element(screen.getByText("2026-01-15", { exact: false })).toBeInTheDocument();
-    await expect.element(screen.getByText("250ms")).toBeInTheDocument();
+    await expect.element(tooltip).toHaveTextContent("2026-01-15");
+    await expect.element(tooltip.getByText("250ms")).toBeInTheDocument();
   });
 
   it("reports a partial outage when downtime is below the 75% threshold", async () => {
     const data = [day({ countOfUp: 100 }), day({ countOfDown: 20, countOfUp: 80 }), day({ countOfUp: 100 })];
     const screen = await render(StatusBarCalendar, { data, monitorTag: "test-monitor", disableClick: true });
 
-    await screen.getByLabelText("Status calendar showing 3-day uptime data").hover();
+    await canvasOf(screen.container).hover();
 
-    await expect.element(screen.getByText("Partial System Outage")).toBeInTheDocument();
+    await expect.element(screen.getByRole("tooltip").getByText("Partial System Outage")).toBeInTheDocument();
   });
 });

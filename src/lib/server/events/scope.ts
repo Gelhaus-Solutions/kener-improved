@@ -96,6 +96,13 @@ export async function resolveEventScopeSubject(event: OutboxEvent): Promise<Even
       return { monitorTags: orAbstain(monitors.map((m) => m.monitor_tag)), pageSlugs: null };
     }
 
+    case "maintenance_update": {
+      const update = await db.getMaintenanceUpdateById(Number(id));
+      if (!update) return ABSTAIN;
+      const monitors = await db.getMaintenanceMonitors(update.maintenance_id);
+      return { monitorTags: orAbstain(monitors.map((m) => m.monitor_tag)), pageSlugs: null };
+    }
+
     case "page": {
       // `page_path` is the page's stable public identity; there is no `slug`.
       const page = await db.getPageById(Number(id));

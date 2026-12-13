@@ -8,6 +8,8 @@ import shutdownQueues from "../src/lib/server/queues/shutdown.ts";
 import dbInstance from "../src/lib/server/db/db.ts";
 import { redisConnection } from "../src/lib/server/redisConnector.ts";
 import { GetInstanceHealth } from "../src/lib/server/standby/health.ts";
+import { MetricsResponse } from "../src/lib/server/metrics/endpoint.ts";
+import { defaultMetricsSources } from "../src/lib/server/metrics/sources.ts";
 import knex from "knex";
 import knexOb from "../knexfile.js";
 
@@ -44,11 +46,8 @@ async function start() {
     }
   };
 
-  // Reports component health. Always 200 so healthcheck-driven restarters do
-  // not bounce the app while a dependency is down (a restart can not fix a
-  // dead database); pass ?strict=1 to get 503 when any component is down.
-  app.get(base + "/healthcheck", async (req: any, res: any) => {
-    const [dbOk, redisOk] = await Promise.all([
+  const dependencies = () =>
+    Promise.all([
       probe(() => dbInstance.ping()),
       // Guard on status before PING: the shared ioredis client has
       // maxRetriesPerRequest null, so commands sent while disconnected would
@@ -59,6 +58,12 @@ async function start() {
         return await redis.ping();
       }),
     ]);
+
+  // Reports component health. Always 200 so healthcheck-driven restarters do
+  // not bounce the app while a dependency is down (a restart can not fix a
+  // dead database); pass ?strict=1 to get 503 when any component is down.
+  app.get(base + "/healthcheck", async (req: any, res: any) => {
+    const [dbOk, redisOk] = await dependencies();
     const healthy = dbOk && redisOk;
     const strict = req.query.strict === "1";
     res.status(strict && !healthy ? 503 : 200).json({
@@ -73,6 +78,24 @@ async function start() {
   app.get(base + "/healthcheck/instance", async (req: any, res: any) => {
     const health = await GetInstanceHealth();
     res.status(req.query.strict === "1" && !health.ok ? 503 : 200).json(health);
+  });
+
+  // I2o. Liveness: the process answers. Readiness: its database and Redis answer too.
+  app.get(base + "/healthz", (req: any, res: any) => res.json({ status: "ok" }));
+  app.get(base + "/readyz", async (req: any, res: any) => {
+    const [dbOk, redisOk] = await dependencies();
+    res
+      .status(dbOk && redisOk ? 200 : 503)
+      .json({ status: dbOk && redisOk ? "ok" : "unavailable", db: dbOk, redis: redisOk });
+  });
+
+  // I2o. Prometheus metrics, only while KENER_METRICS_TOKEN is set (docs: setup/environment-variables).
+  app.get(base + "/metrics", async (req: any, res: any) => {
+    const answer = await MetricsResponse(req.headers.authorization, defaultMetricsSources);
+    res
+      .status(answer.status)
+      .set({ "Content-Type": answer.contentType, ...answer.headers })
+      .send(answer.body);
   });
 
   app.use(handler);

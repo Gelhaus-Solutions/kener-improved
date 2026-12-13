@@ -1,6 +1,8 @@
 {
   "name": "Türkçe",
   "mappings": {
+    "%date: %status": "%date: %status",
+    "%date: %status, average latency %latency": "%date: %status, ortalama gecikme %latency",
     "%latency %metric latency": "%latency %metric gecikme",
     "Add": "Ekle",
     "Affected Monitors (%count)": "Etkilenen Monitörler (%count)",
@@ -17,6 +19,7 @@
     "Continue": "Devam et",
     "Copied": "Kopyalandı",
     "Current": "Güncel",
+    "Daily status": "Günlük durum",
     "Dark": "Karanlık",
     "Day": "Gün",
     "Day Uptime": "Gün Çalışma Süresi",
@@ -28,6 +31,7 @@
     "Didn't receive the code? Resend": "Kodu almadınız mı? ",
     "Down": "Çevrimdışı",
     "DOWN": "ÇÖKME",
+    "DRAFT": "TASLAK",
     "Duration": "Süre",
     "Email address": "E-posta adresi",
     "Embed Monitor": "Gömülü Monitör",
@@ -109,6 +113,8 @@
     "Pinging": "Ping atılıyor",
     "Please enter a valid email address": "Geçerli bir e",
     "Please enter the 6-digit verification code": "Lütfen 6 haneli doğrulama kodunu girin",
+    "Publish": "Yayınla",
+    "Published": "Yayınlandı",
     "Read less": "Daha az oku",
     "Read more": "Devamını oku",
     "READY": "HAZIR",

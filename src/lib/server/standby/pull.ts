@@ -4,6 +4,7 @@ import { InvalidateAllSiteDataCaches } from "../cache/siteDataCache.js";
 import { bumpRollupVersion } from "../cache/rollupVersion.js";
 import { StandbyPrimaryUrl, StandbyToken } from "./config.js";
 import { STANDBY_EXPORT_FORMAT, type StandbyExportPage } from "./tables.js";
+import { log } from "../log.js";
 
 export const PULL_INTERVAL_MS = 60_000;
 const PAGE_TIMEOUT_MS = 60_000;
@@ -99,14 +100,14 @@ async function tick(): Promise<void> {
   inFlight = true;
   try {
     const result = await PullFromPrimary();
-    if (result.pages > 1) console.log(`Standby: pulled ${result.rows} rows in ${result.pages} pages from the primary`);
+    if (result.pages > 1) log.info("Standby: pulled from the primary", { rows: result.rows, pages: result.pages });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    console.error("Standby: pull from the primary failed:", message);
+    log.error("Standby: pull from the primary failed", { error });
     try {
       await db.recordStandbyPullFailure(message, GetNowTimestampUTC());
     } catch (recordError) {
-      console.error("Standby: could not record the failed pull:", recordError);
+      log.error("Standby: could not record the failed pull", { error: recordError });
     }
   } finally {
     inFlight = false;
@@ -116,7 +117,9 @@ async function tick(): Promise<void> {
 /** Pulls now and then every minute. The first copy may take several minutes, so nothing waits for it. */
 async function start(): Promise<void> {
   if (timer) return;
-  console.log(`Standby: pulling from ${StandbyPrimaryUrl() ?? "(KENER_STANDBY_PRIMARY_URL unset)"} every minute`);
+  log.info("Standby: pulling from the primary every minute", {
+    primary: StandbyPrimaryUrl() ?? "(KENER_STANDBY_PRIMARY_URL unset)",
+  });
   void tick();
   timer = setInterval(() => void tick(), PULL_INTERVAL_MS);
 }

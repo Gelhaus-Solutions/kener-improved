@@ -10,14 +10,20 @@ import type {
   MaintenanceMonitorRecord,
   MaintenanceFilter,
   MaintenanceEventFilter,
+  MaintenanceUpdateRecord,
 } from "../types/db.js";
 import { GetMinuteStartNowTimestampUTC, GetNowTimestampUTC } from "../tool.js";
-import { maintenanceToVariables, siteDataToVariables } from "../notification/notification_utils.js";
+import {
+  maintenanceToVariables,
+  maintenanceUpdateToVariables,
+  siteDataToVariables,
+} from "../notification/notification_utils.js";
 import { GetAllSiteData } from "./controller.js";
 import subscriberQueue from "../queues/subscriberQueue.js";
 import GC from "../../global-constants";
 import seedSiteData from "../db/seedSiteData.js";
 import { emit } from "../events/emit.js";
+import { afterCommit } from "../db/trxContext.js";
 import { currentOrgId } from "../events/eventContext.js";
 import type { EventType } from "$lib/event-taxonomy.js";
 
@@ -453,17 +459,120 @@ const isScheduleChange = (existing: MaintenanceRecord, update: UpdateMaintenance
   differs(update.duration_seconds, existing.duration_seconds) ||
   (!isOneTime && differs(update.timezone, existing.timezone));
 
+/**
+ * The status of an event whose window moved. The scheduler makes every forward transition and sends its
+ * notification, so this only steps back: to SCHEDULED while the start is outside the reminder buffer, and to
+ * COMPLETED for a window that never started and now lies in the past, where the scheduler would never reach it.
+ */
+export function rescheduledStatus(
+  current: MaintenanceEventRecord["status"],
+  start: number,
+  end: number,
+  now: number,
+  reminderBufferSeconds: number,
+): MaintenanceEventRecord["status"] {
+  if (start - now > reminderBufferSeconds) return "SCHEDULED";
+  if (start > now) return current === "READY" ? "READY" : "SCHEDULED";
+  if (end <= now && current !== "ONGOING") return "COMPLETED";
+  return current;
+}
+
+// KENER-158: moved in place, so the event id in every link already sent stays valid
+const rescheduleEvent = async (
+  event: MaintenanceEventRecord,
+  maintenance: MaintenanceRecord,
+  start: number,
+  end: number,
+  now: number,
+): Promise<void> => {
+  if (event.start_date_time === start && event.end_date_time === end) return;
+
+  const siteData = await GetAllSiteData();
+  const notificationSettings =
+    siteData.globalMaintenanceNotificationSettings || seedSiteData.globalMaintenanceNotificationSettings;
+  const status = rescheduledStatus(event.status, start, end, now, notificationSettings.reminder_buffer_hours * 3600);
+  const title = maintenance.title;
+  const description = maintenance.description || null;
+
+  const { moved, eventId } = await db.withTransaction(async () => {
+    // Writing the status bumps transition_seq, which gives this move its own idempotency key
+    await db.updateMaintenanceEvent(event.id, { start_date_time: start, end_date_time: end, status });
+    const row = await db.getMaintenanceEventById(event.id);
+    if (!row) {
+      throw new Error(`Maintenance event with id ${event.id} does not exist`);
+    }
+    const id = await emitMaintenanceTransition("maintenance.scheduled", row, row.transition_seq, {
+      title,
+      description,
+      rescheduled: true,
+      previous_start_date_time: event.start_date_time,
+      previous_end_date_time: event.end_date_time,
+    });
+    return { moved: row, eventId: id };
+  });
+
+  try {
+    if (notificationSettings.event_types.created) {
+      await pushMaintenanceUpdate(
+        { ...moved, title, description },
+        "**has been rescheduled**",
+        "rescheduled",
+        "Maintenance Rescheduled",
+        siteDataToVariables(siteData).site_url,
+        eventId,
+      );
+    }
+  } catch (err) {
+    console.error(`Error sending rescheduled notification for maintenance event ${event.id}:`, err);
+  }
+};
+
 const replaceUpcomingEvents = async (maintenance: MaintenanceRecord, isOneTime: boolean): Promise<void> => {
   const now = GetNowTimestampUTC();
+  const nowDate = new Date(now * 1000);
   const isReplaced = (event: MaintenanceEventRecord): boolean =>
     isOneTime
       ? event.status !== "COMPLETED" && event.status !== "CANCELLED"
       : (event.status === "SCHEDULED" || event.status === "READY") && event.start_date_time > now;
 
-  for (const event of await db.getMaintenanceEventsByMaintenanceId(maintenance.id)) {
-    if (isReplaced(event)) {
-      await db.deleteMaintenanceEvent(event.id);
+  const events = await db.getMaintenanceEventsByMaintenanceId(maintenance.id);
+  const pending = events.filter(isReplaced);
+  const keptStarts = new Set(events.filter((event) => !isReplaced(event)).map((event) => event.start_date_time));
+
+  let starts: number[] = [];
+  try {
+    if (isOneTime) {
+      starts = pending.length > 0 ? [maintenance.start_date_time] : [];
+    } else {
+      // The maintenance scheduler's window, so no moved event lands where the scheduler would not have put one
+      const windowEnd = new Date(nowDate.getTime() + 7 * 24 * 3600 * 1000);
+      const inWindow = getOccurrences(maintenance, nowDate, { to: windowEnd });
+      const occurrences = inWindow.length > 0 ? inWindow : getOccurrences(maintenance, nowDate, { limit: 1 });
+      starts = occurrences.map((date) => Math.floor(date.getTime() / 1000));
     }
+  } catch (err) {
+    console.error(`Error computing the new occurrences of maintenance ${maintenance.id}:`, err);
+  }
+
+  // An event already at a new start keeps it; the others move onto the open starts in order
+  const moves: Array<[MaintenanceEventRecord, number]> = [];
+  const open: number[] = [];
+  for (const start of starts.filter((start) => !keptStarts.has(start))) {
+    const index = pending.findIndex((event) => event.start_date_time === start);
+    if (index >= 0) moves.push([pending.splice(index, 1)[0], start]);
+    else open.push(start);
+  }
+  for (const start of open) {
+    const event = pending.shift();
+    if (!event) break;
+    moves.push([event, start]);
+  }
+
+  for (const [event, start] of moves) {
+    await rescheduleEvent(event, maintenance, start, start + maintenance.duration_seconds, now);
+  }
+  for (const event of pending) {
+    await db.deleteMaintenanceEvent(event.id);
   }
   await GenerateMaintenanceEvents(maintenance);
 };
@@ -592,7 +701,19 @@ export const UpdateMaintenanceEvent = async (
     throw new Error("End date/time must be after start date/time");
   }
 
-  return await db.updateMaintenanceEvent(id, data);
+  // Only the window: a status goes through UpdateMaintenanceEventStatus, which notifies
+  const window = { start_date_time: startTime, end_date_time: endTime };
+  if (existing.status === GC.COMPLETED || existing.status === GC.CANCELLED) {
+    return await db.updateMaintenanceEvent(id, window);
+  }
+
+  // KENER-158: extending or shortening one occurrence moves it like a schedule edit does
+  const maintenance = await db.getMaintenanceById(existing.maintenance_id);
+  if (!maintenance) {
+    throw new Error(`Maintenance with id ${existing.maintenance_id} does not exist`);
+  }
+  await rescheduleEvent(existing, maintenance, startTime, endTime, GetNowTimestampUTC());
+  return 1;
 };
 
 /**
@@ -679,12 +800,12 @@ export const UpdateMaintenanceEventStatus = async (id: number, status: string): 
 /**
  * Deletes one occurrence.
  *
- * Note this is the *explicit* delete only. The internal churn in
- * `UpdateMaintenance`, which drops and regenerates future occurrences on every
- * schedule change, goes straight to `db.deleteMaintenanceEvent` and so emits
- * nothing. That is deliberate: a reschedule is one `maintenance.updated`, not a
- * burst of deletes and creates describing an intermediate state that never
- * existed to anyone outside this function.
+ * Note this is the *explicit* delete only. `UpdateMaintenance` moves upcoming
+ * occurrences in place on a schedule change and drops the ones the new schedule
+ * has no room for straight through `db.deleteMaintenanceEvent`, which emits
+ * nothing. That is deliberate: a reschedule is one `maintenance.updated` plus a
+ * `maintenance.scheduled` per moved occurrence, not a burst of deletes
+ * describing an intermediate state that never existed to anyone outside it.
  */
 export const DeleteMaintenanceEvent = async (id: number): Promise<number> => {
   const existing = await db.getMaintenanceEventById(id);
@@ -710,6 +831,123 @@ export const DeleteMaintenanceEvent = async (id: number): Promise<number> => {
     });
     return await db.deleteMaintenanceEvent(id);
   });
+};
+
+// ============ Maintenance Updates (KENER-160) ============
+
+/** The occurrence an update belongs to, refused when it is not this maintenance's. */
+const occurrenceOf = async (maintenanceId: number, eventId: number): Promise<MaintenanceEventRecord> => {
+  const event = await db.getMaintenanceEventById(eventId);
+  if (!event || event.maintenance_id !== maintenanceId) {
+    throw new Error(`Maintenance event with id ${eventId} does not exist for this maintenance`);
+  }
+  return event;
+};
+
+/** The update, refused when it is not this occurrence's. */
+const updateOf = async (eventId: number, updateId: number): Promise<MaintenanceUpdateRecord> => {
+  const update = await db.getMaintenanceUpdateById(updateId);
+  if (!update || update.maintenance_event_id !== eventId) {
+    throw new Error(`Maintenance update with id ${updateId} does not exist for this event`);
+  }
+  return update;
+};
+
+export const GetMaintenanceUpdates = async (eventId: number): Promise<MaintenanceUpdateRecord[]> =>
+  await db.getMaintenanceUpdatesByEventId(eventId);
+
+// The legacy sender's half of a post. Every post mails, so there is no gate here
+// (operator, 2026-12-01); only the status page visibility rule applies.
+const pushMaintenanceUpdatePost = async (
+  event: MaintenanceEventRecord,
+  update: MaintenanceUpdateRecord,
+  eventId: string,
+): Promise<void> => {
+  try {
+    const [maintenance, monitors] = await Promise.all([
+      db.getMaintenanceById(event.maintenance_id),
+      db.getMonitorsByMaintenanceId(event.maintenance_id),
+    ]);
+    if (!maintenance || (maintenance.is_global !== "YES" && monitors.length === 0)) return;
+    const monitorNames = monitors.map((m) => `${m.monitor_name}(${m.monitor_impact})`).join(", ");
+    const siteUrl = siteDataToVariables(await GetAllSiteData()).site_url;
+    const detailed = { ...event, title: maintenance.title, description: maintenance.description };
+    await subscriberQueue.push(
+      maintenanceUpdateToVariables(detailed, update.update_text, update.id, monitorNames, siteUrl),
+      { deduplication: { id: `subscriber-maintenance-update-${update.id}` } },
+      { event_id: eventId, org_id: currentOrgId() },
+    );
+  } catch (err) {
+    console.error(`Error sending subscriber notification for maintenance update ${update.id}:`, err);
+  }
+};
+
+export const PostMaintenanceUpdate = async (
+  maintenanceId: number,
+  eventId: number,
+  updateText: string,
+): Promise<MaintenanceUpdateRecord> => {
+  const event = await occurrenceOf(maintenanceId, eventId);
+  const text = updateText.trim();
+  if (text.length === 0) {
+    throw new Error("update_text is required and must be a non-empty string");
+  }
+  const postedAt = GetNowTimestampUTC();
+
+  return await db.withTransaction(async () => {
+    const update = await db.createMaintenanceUpdate({
+      maintenance_id: maintenanceId,
+      maintenance_event_id: eventId,
+      update_text: text,
+      event_status: event.status,
+      posted_at: postedAt,
+    });
+    const { event_id } = await emit({
+      org_id: currentOrgId(),
+      type: "maintenance.update_posted",
+      aggregate_id: update.id,
+      idempotency_key: `maintenance.update_posted:${update.id}`,
+      payload: {
+        maintenance_update_id: update.id,
+        maintenance_event_id: eventId,
+        maintenance_id: maintenanceId,
+        update_text: text,
+        event_status: event.status,
+        posted_at: postedAt,
+      },
+    });
+    // After the commit: a worker picking the job up first would read no update.
+    afterCommit(() => pushMaintenanceUpdatePost(event, update, event_id));
+    return update;
+  });
+};
+
+/** Edits the text. Silent: no event and no mail (KENER-160 question 4). */
+export const EditMaintenanceUpdate = async (
+  maintenanceId: number,
+  eventId: number,
+  updateId: number,
+  updateText: string,
+): Promise<MaintenanceUpdateRecord> => {
+  await occurrenceOf(maintenanceId, eventId);
+  await updateOf(eventId, updateId);
+  const text = updateText.trim();
+  if (text.length === 0) {
+    throw new Error("update_text is required and must be a non-empty string");
+  }
+  await db.updateMaintenanceUpdate(updateId, { update_text: text });
+  return (await db.getMaintenanceUpdateById(updateId))!;
+};
+
+/** Removes a post. Silent, like an edit. */
+export const DeleteMaintenanceUpdate = async (
+  maintenanceId: number,
+  eventId: number,
+  updateId: number,
+): Promise<number> => {
+  await occurrenceOf(maintenanceId, eventId);
+  await updateOf(eventId, updateId);
+  return await db.deleteMaintenanceUpdate(updateId);
 };
 
 // ============ Maintenance Monitors ============

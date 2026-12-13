@@ -1,6 +1,8 @@
 {
   "name": "Português (Brasil)",
   "mappings": {
+    "%date: %status": "%date: %status",
+    "%date: %status, average latency %latency": "%date: %status, latência média %latency",
     "%latency %metric latency": "%latency %metric latência",
     "Add": "Adicionar",
     "Affected Monitors (%count)": "Monitores afetados (%count)",
@@ -17,6 +19,7 @@
     "Continue": "Continuar",
     "Copied": "Copiado",
     "Current": "Atual",
+    "Daily status": "Status diário",
     "Dark": "Escuro",
     "Day": "Dia",
     "Day Uptime": "Tempo de atividade diurno",
@@ -28,6 +31,7 @@
     "Didn't receive the code? Resend": "Não recebeu o código? ",
     "Down": "Fora do ar",
     "DOWN": "FORA DO AR",
+    "DRAFT": "RASCUNHO",
     "Duration": "Duração",
     "Email address": "Endereço de email",
     "Embed Monitor": "Incorporar monitor",
@@ -109,6 +113,8 @@
     "Pinging": "Pingando",
     "Please enter a valid email address": "Por favor insira um endereço de e-mail válido",
     "Please enter the 6-digit verification code": "Insira o código de verificação de 6 dígitos",
+    "Publish": "Publicar",
+    "Published": "Publicado",
     "Read less": "Leia menos",
     "Read more": "Leia mais",
     "READY": "PRONTO",

@@ -216,6 +216,7 @@ git push
 | `scripts/retention-plan.ts`                                                                  | Fork-only: dry-runs the per-grain retention sweep before it deletes (F6c)                                                            |
 | `scripts/check-tenancy.ts`, `scripts/check-org-provisioning.ts`                              | Fork-only: assert the tenancy registration and each org's provisioning against the live schema (Z)                                   |
 | `scripts/check-upgrade.ts`                                                                   | Fork-only: migrates a populated database, rolls it back and forward, and asserts configuration survives (I10)                        |
+| `scripts/backup.ts`, `src/lib/server/backup/`, `scripts/build-server.js`                     | Fork-only: `node build/backup.js export` and `import`, a portable copy of the database that the same or a newer release imports (I4); the server build bundles it beside `main.js` |
 | `tsconfig.scripts.json`                                                                      | Fork-only: puts `scripts/`, `migrations/` and `seeds/` under `npm run check`                                                         |
 | `probe/`                                                                                     | Fork-only: the standalone remote probe daemon, bundled from `src/lib/server/services/` so there is one copy of the check logic (B1c) |
 | `src/lib/server/services/secretTransport.ts`                                                 | Fork-only: refuses to put a resolved `$SECRET` on an unencrypted transport, and the per-monitor opt-out (I6)                         |
@@ -232,6 +233,7 @@ git push
 | `scripts/diff-upstream-actions.mjs`, `docs/agents/upstream-manage-api.snapshot.ts`           | The machinery that reports them                                                                                                      |
 | `svelte.config.js`                                                                           | `paths.relative: false`, so the `/o/<slug>/` org prefix survives into links                                                          |
 | `src/lib/server/standby/`, `src/lib/server/http/standby.ts`, `/healthcheck/instance`         | Fork-only: a read-only standby instance (`KENER_ROLE=standby`) that mirrors the primary's public page                                |
+| `src/lib/server/metrics/`, `/metrics`, `/healthz`, `/readyz`                                 | Fork-only: Prometheus metrics behind `KENER_METRICS_TOKEN`, and liveness and readiness probes (I2o)                                  |
 | `src/**`, `migrations/**`                                                                    | Diverge by design; conflicts are resolved by hand on each sync                                                                       |
 | `LICENSE`, product name, UI strings, docs content                                            | **Unchanged** - the fork does not rebrand                                                                                            |
 

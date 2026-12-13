@@ -52,3 +52,18 @@ await esbuild.build({
 });
 
 console.log(`Server build completed: build/main.js (v${pkg.version})`);
+
+// Fork: the backup command (docs/v4/setup/backup-restore), `node build/backup.js`.
+await esbuild.build({
+  entryPoints: ["scripts/backup.ts"],
+  bundle: true,
+  platform: "node",
+  target: "node20",
+  format: "esm",
+  outfile: "build/backup.js",
+  external: externalDeps,
+  alias: { $lib: "./src/lib" },
+  define: { "import.meta.env.PACKAGE_VERSION": JSON.stringify(pkg.version) },
+});
+
+console.log("Backup command build completed: build/backup.js");

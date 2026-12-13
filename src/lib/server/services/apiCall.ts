@@ -7,6 +7,7 @@ import version from "../../version.js";
 import { AxiosProxyConfig } from "../proxy.js";
 import { performance } from "node:perf_hooks";
 import { RunMonitorEval } from "./evalSandbox.js";
+import { envProxyApplies, resolveApiProtocol } from "./apiProtocol.js";
 import type { ApiMonitor, EvalResponse, MonitoringResult } from "../types/monitor.js";
 
 class ApiCall {
@@ -20,7 +21,7 @@ class ApiCall {
     // throw before execute() ever runs.
     const td = monitor.type_data;
     this.envSecrets = GetRequiredSecrets(
-      `${td?.url ?? ""} ${td?.body || ""} ${td?.proxy ?? ""} ${JSON.stringify(td?.headers || [])}`,
+      `${td?.url ?? ""} ${td?.body || ""} ${td?.proxy ?? ""} ${JSON.stringify(td?.headers || [])} ${td?.client_cert ?? ""} ${td?.client_key ?? ""}`,
     );
   }
 
@@ -76,6 +77,19 @@ class ApiCall {
       return { status: GC.DOWN, latency: 0, type: GC.ERROR, error_message: refusal };
     }
 
+    // KENER-76. HTTP version, TLS pinning and the client certificate.
+    const ownProxy = typeof proxy === "string" && proxy.trim() !== "";
+    const protocol = resolveApiProtocol(
+      this.monitor.type_data,
+      url,
+      this.envSecrets,
+      !ownProxy && envProxyApplies(url),
+    );
+    if ("error" in protocol) {
+      return { status: GC.DOWN, latency: 0, type: GC.ERROR, error_message: protocol.error };
+    }
+    const tls = { rejectUnauthorized: !this.monitor.type_data.allowSelfSignedCert, ...protocol.tls };
+
     // Substitute secrets into each header key/value individually - never into a
     // JSON blob, which a secret value could corrupt and drop the whole set.
     axiosHeaders = { ...axiosHeaders, ...ApplySecretsToHeaders(this.monitor.type_data.headers, this.envSecrets) };
@@ -106,9 +120,19 @@ class ApiCall {
       ...AxiosProxyConfig(
         proxy,
         { keepAlive: true, keepAliveMsecs: 30000, maxSockets: 50, maxFreeSockets: 10, timeout },
-        { rejectUnauthorized: !this.monitor.type_data.allowSelfSignedCert },
+        tls,
       ),
     };
+
+    // axios's HTTP/2 transport uses neither the agents nor follow-redirects, so
+    // its TLS settings go in `http2Options` and a redirect comes back as the
+    // response. `proxy: false` stops axios routing it to an environment proxy,
+    // which `resolveApiProtocol` has already ruled out.
+    if (protocol.httpVersion === 2) {
+      options.httpVersion = 2;
+      options.http2Options = tls;
+      options.proxy = false;
+    }
 
     if (!!body) {
       options.data = body;

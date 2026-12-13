@@ -1,5 +1,6 @@
 import type { Knex } from "knex";
 import { IsStandby, StandbyStaleSeconds } from "./config.js";
+import { log } from "../log.js";
 
 export const STANDBY_STATE_TABLE = "standby_state";
 export const STANDBY_STATE_ID = 1;
@@ -69,7 +70,7 @@ export async function ReadStandbyFreshness(knex: Knex, nowMs: number = Date.now(
     state = await knex(STANDBY_STATE_TABLE).where("id", STANDBY_STATE_ID).first();
   } catch (error) {
     // Unreadable bookkeeping is no proof the data is current.
-    console.error("Standby: could not read standby_state:", error);
+    log.error("Standby: could not read standby_state", { error });
     state = undefined;
   }
   const value = ComputeStandbyFreshness(state, Math.floor(nowMs / 1000), StandbyStaleSeconds());

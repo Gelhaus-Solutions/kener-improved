@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { effectiveMode, getConsumer } from "./consumers.js";
 import { nextAttemptAt, MAX_DELIVERY_ATTEMPTS } from "./retry.js";
 import type { DeliveryResult, EventDeliveryRecord } from "./types.js";
+import { log } from "../log.js";
 
 // One delivery attempt, start to finish.
 //
@@ -61,7 +62,7 @@ async function releaseOrderLock(key: string, token: string): Promise<void> {
   } catch (error) {
     // The TTL is the backstop. A lock that fails to release blocks that one
     // aggregate for at most ORDER_LOCK_TTL_MS.
-    console.error("event dispatch: could not release order lock:", error);
+    log.error("event dispatch: could not release order lock", { lock: key, error });
   }
 }
 
@@ -95,10 +96,13 @@ async function recordFailure(delivery: EventDeliveryRecord, result: DeliveryResu
   });
 
   if (next === null) {
-    console.error(
-      `event dispatch: delivery ${delivery.id} (${delivery.consumer} -> ${delivery.target_type}/${delivery.target_id}) ` +
-        `is DEAD after ${attempts} of ${MAX_DELIVERY_ATTEMPTS} attempts: ${result.error ?? result.response_code ?? "unknown"}`,
-    );
+    log.error("event dispatch: delivery is DEAD", {
+      delivery_id: delivery.id,
+      consumer: delivery.consumer,
+      target: `${delivery.target_type}/${delivery.target_id}`,
+      attempts: `${attempts} of ${MAX_DELIVERY_ATTEMPTS}`,
+      reason: result.error ?? result.response_code ?? "unknown",
+    });
   }
 }
 
@@ -113,7 +117,7 @@ async function markDead(delivery: EventDeliveryRecord, reason: string, now: numb
     error: reason,
     updated_at: now,
   });
-  console.error(`event dispatch: delivery ${delivery.id} is DEAD: ${reason}`);
+  log.error("event dispatch: delivery is DEAD", { delivery_id: delivery.id, reason });
 }
 
 export type DispatchOutcome = "delivered" | "failed" | "dead" | "skipped" | "deferred" | "not-claimed";

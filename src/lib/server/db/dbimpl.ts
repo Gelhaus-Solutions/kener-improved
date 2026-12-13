@@ -38,12 +38,21 @@ import { ProbesRepository } from "./repositories/probes.js";
 import { RegionTargetsRepository } from "./repositories/regionTargets.js";
 import { InboundRepository } from "./repositories/inbound.js";
 import { StandbyRepository } from "./repositories/standby.js";
+import { PrivacyRepository } from "./repositories/privacy.js";
 
 // Re-export types from base
 export type { MonitorFilter, TriggerFilter, IncidentFilter, CountResult } from "./repositories/base.js";
 
 // Re-export all db types for convenience
 export type * from "../types/db.js";
+
+// I2o. The part of tarn's pool that poolStats reads.
+interface TarnPool {
+  numUsed(): number;
+  numFree(): number;
+  numPendingAcquires(): number;
+  max: number;
+}
 
 /**
  * DbImpl - Main database implementation that composes all domain repositories
@@ -166,6 +175,7 @@ class DbImpl {
   private subscriptionSystem!: SubscriptionSystemRepository;
   private emailTemplateConfig!: EmailTemplateConfigRepository;
   private standby!: StandbyRepository;
+  private privacy!: PrivacyRepository;
 
   // Method bindings - declared with definite assignment assertion
   // ============ Monitoring Data ============
@@ -217,19 +227,6 @@ class DbImpl {
   deleteMonitorsByTag!: MonitorsRepository["deleteMonitorsByTag"];
 
   // ============ Alerts ============
-  insertAlert!: AlertsRepository["insertAlert"];
-  alertExistsIncident!: AlertsRepository["alertExistsIncident"];
-  alertExistsForIncidents!: AlertsRepository["alertExistsForIncidents"];
-  alertExists!: AlertsRepository["alertExists"];
-  getActiveAlertIncident!: AlertsRepository["getActiveAlertIncident"];
-  getAllActiveAlertIncidents!: AlertsRepository["getAllActiveAlertIncidents"];
-  getActiveAlert!: AlertsRepository["getActiveAlert"];
-  getMonitorAlertsPaginated!: AlertsRepository["getMonitorAlertsPaginated"];
-  getMonitorAlertsCount!: AlertsRepository["getMonitorAlertsCount"];
-  updateAlertStatus!: AlertsRepository["updateAlertStatus"];
-  incrementAlertHealthChecks!: AlertsRepository["incrementAlertHealthChecks"];
-  addIncidentNumberToAlert!: AlertsRepository["addIncidentNumberToAlert"];
-  deleteMonitorAlertsByTag!: AlertsRepository["deleteMonitorAlertsByTag"];
 
   // ============ Triggers ============
   createNewTrigger!: AlertsRepository["createNewTrigger"];
@@ -277,7 +274,7 @@ class DbImpl {
   getUserRoleIds!: UsersRepository["getUserRoleIds"];
 
   // ============ OIDC ============
-  getUserByOidcSub!: UsersRepository["getUserByOidcSub"];
+  getUserByOidcSubject!: UsersRepository["getUserByOidcSubject"];
   getAllOidcGroupRoleMappings!: UsersRepository["getAllOidcGroupRoleMappings"];
   getOidcGroupRoleMappingByGroup!: UsersRepository["getOidcGroupRoleMappingByGroup"];
   upsertOidcGroupRoleMapping!: UsersRepository["upsertOidcGroupRoleMapping"];
@@ -433,6 +430,11 @@ class DbImpl {
   updateMaintenanceEvent!: MaintenancesRepository["updateMaintenanceEvent"];
   updateMaintenanceEventStatus!: MaintenancesRepository["updateMaintenanceEventStatus"];
   deleteMaintenanceEvent!: MaintenancesRepository["deleteMaintenanceEvent"];
+  createMaintenanceUpdate!: MaintenancesRepository["createMaintenanceUpdate"];
+  getMaintenanceUpdateById!: MaintenancesRepository["getMaintenanceUpdateById"];
+  getMaintenanceUpdatesByEventId!: MaintenancesRepository["getMaintenanceUpdatesByEventId"];
+  updateMaintenanceUpdate!: MaintenancesRepository["updateMaintenanceUpdate"];
+  deleteMaintenanceUpdate!: MaintenancesRepository["deleteMaintenanceUpdate"];
   getOngoingMaintenanceEventsByMonitorTags!: MaintenancesRepository["getOngoingMaintenanceEventsByMonitorTags"];
   getUpcomingMaintenanceEventsByMonitorTags!: MaintenancesRepository["getUpcomingMaintenanceEventsByMonitorTags"];
   getMaintenancesByMonitorTagRealtime!: MaintenancesRepository["getMaintenancesByMonitorTagRealtime"];
@@ -450,6 +452,7 @@ class DbImpl {
   getUpcomingMaintenanceEventsForMonitorList!: MaintenancesRepository["getUpcomingMaintenanceEventsForMonitorList"];
   getMaintenanceEventsForEventsByDateRange!: MaintenancesRepository["getMaintenanceEventsForEventsByDateRange"];
   getMaintenanceEventsForEventsByDateRangeMonitor!: MaintenancesRepository["getMaintenanceEventsForEventsByDateRangeMonitor"];
+  getMaintenanceCalendarEvents!: MaintenancesRepository["getMaintenanceCalendarEvents"];
   getMaintenanceEventsWithDetails!: MaintenancesRepository["getMaintenanceEventsWithDetails"];
 
   // ============ Monitor Alert Config ============
@@ -605,6 +608,9 @@ class DbImpl {
   recordStandbyPullFailure!: StandbyRepository["recordStandbyPullFailure"];
   exportStandbyPage!: StandbyRepository["exportStandbyPage"];
   applyStandbyPage!: StandbyRepository["applyStandbyPage"];
+
+  // ============ Subject access (I5) ============
+  getPersonalDataRows!: PrivacyRepository["getPersonalDataRows"];
   getOrgCounts!: OrgsRepository["getOrgCounts"];
   setOrgStatus!: OrgsRepository["setOrgStatus"];
   getActiveOrgIds!: OrgsRepository["getActiveOrgIds"];
@@ -680,6 +686,7 @@ class DbImpl {
   getAllTriggeredAlertsWithConfig!: MonitorAlertConfigRepository["getAllTriggeredAlertsWithConfig"];
   addIncidentToAlert!: MonitorAlertConfigRepository["addIncidentToAlert"];
   getAlertsByIncidentId!: MonitorAlertConfigRepository["getAlertsByIncidentId"];
+  getIncidentIdsWithAlerts!: MonitorAlertConfigRepository["getIncidentIdsWithAlerts"];
   getMonitorAlertsV2Count!: MonitorAlertConfigRepository["getMonitorAlertsV2Count"];
   getMonitorAlertsV2Paginated!: MonitorAlertConfigRepository["getMonitorAlertsV2Paginated"];
 
@@ -927,19 +934,6 @@ class DbImpl {
   }
 
   private bindAlertsMethods(): void {
-    this.insertAlert = this.alerts.insertAlert.bind(this.alerts);
-    this.alertExistsIncident = this.alerts.alertExistsIncident.bind(this.alerts);
-    this.alertExistsForIncidents = this.alerts.alertExistsForIncidents.bind(this.alerts);
-    this.alertExists = this.alerts.alertExists.bind(this.alerts);
-    this.getActiveAlertIncident = this.alerts.getActiveAlertIncident.bind(this.alerts);
-    this.getAllActiveAlertIncidents = this.alerts.getAllActiveAlertIncidents.bind(this.alerts);
-    this.getActiveAlert = this.alerts.getActiveAlert.bind(this.alerts);
-    this.getMonitorAlertsPaginated = this.alerts.getMonitorAlertsPaginated.bind(this.alerts);
-    this.getMonitorAlertsCount = this.alerts.getMonitorAlertsCount.bind(this.alerts);
-    this.updateAlertStatus = this.alerts.updateAlertStatus.bind(this.alerts);
-    this.incrementAlertHealthChecks = this.alerts.incrementAlertHealthChecks.bind(this.alerts);
-    this.addIncidentNumberToAlert = this.alerts.addIncidentNumberToAlert.bind(this.alerts);
-    this.deleteMonitorAlertsByTag = this.alerts.deleteMonitorAlertsByTag.bind(this.alerts);
     this.createNewTrigger = this.alerts.createNewTrigger.bind(this.alerts);
     this.updateTrigger = this.alerts.updateTrigger.bind(this.alerts);
     this.getTriggers = this.alerts.getTriggers.bind(this.alerts);
@@ -995,7 +989,7 @@ class DbImpl {
     this.getUserRoleIds = this.users.getUserRoleIds.bind(this.users);
 
     // OIDC
-    this.getUserByOidcSub = this.users.getUserByOidcSub.bind(this.users);
+    this.getUserByOidcSubject = this.users.getUserByOidcSubject.bind(this.users);
     this.getAllOidcGroupRoleMappings = this.users.getAllOidcGroupRoleMappings.bind(this.users);
     this.getOidcGroupRoleMappingByGroup = this.users.getOidcGroupRoleMappingByGroup.bind(this.users);
     this.upsertOidcGroupRoleMapping = this.users.upsertOidcGroupRoleMapping.bind(this.users);
@@ -1151,6 +1145,11 @@ class DbImpl {
     this.updateMaintenanceEvent = this.maintenances.updateMaintenanceEvent.bind(this.maintenances);
     this.updateMaintenanceEventStatus = this.maintenances.updateMaintenanceEventStatus.bind(this.maintenances);
     this.deleteMaintenanceEvent = this.maintenances.deleteMaintenanceEvent.bind(this.maintenances);
+    this.createMaintenanceUpdate = this.maintenances.createMaintenanceUpdate.bind(this.maintenances);
+    this.getMaintenanceUpdateById = this.maintenances.getMaintenanceUpdateById.bind(this.maintenances);
+    this.getMaintenanceUpdatesByEventId = this.maintenances.getMaintenanceUpdatesByEventId.bind(this.maintenances);
+    this.updateMaintenanceUpdate = this.maintenances.updateMaintenanceUpdate.bind(this.maintenances);
+    this.deleteMaintenanceUpdate = this.maintenances.deleteMaintenanceUpdate.bind(this.maintenances);
     this.getOngoingMaintenanceEventsByMonitorTags = this.maintenances.getOngoingMaintenanceEventsByMonitorTags.bind(
       this.maintenances,
     );
@@ -1175,6 +1174,7 @@ class DbImpl {
     );
     this.getMaintenanceEventsForEventsByDateRangeMonitor =
       this.maintenances.getMaintenanceEventsForEventsByDateRangeMonitor.bind(this.maintenances);
+    this.getMaintenanceCalendarEvents = this.maintenances.getMaintenanceCalendarEvents.bind(this.maintenances);
     this.getMaintenanceEventsWithDetails = this.maintenances.getMaintenanceEventsWithDetails.bind(this.maintenances);
     this.getScheduledEventsStartingSoon = this.maintenances.getScheduledEventsStartingSoon.bind(this.maintenances);
     this.getScheduledEventsAlreadyStarted = this.maintenances.getScheduledEventsAlreadyStarted.bind(this.maintenances);
@@ -1285,6 +1285,7 @@ class DbImpl {
     );
     this.addIncidentToAlert = this.monitorAlertConfig.addIncidentToAlert.bind(this.monitorAlertConfig);
     this.getAlertsByIncidentId = this.monitorAlertConfig.getAlertsByIncidentId.bind(this.monitorAlertConfig);
+    this.getIncidentIdsWithAlerts = this.monitorAlertConfig.getIncidentIdsWithAlerts.bind(this.monitorAlertConfig);
     this.getMonitorAlertsV2Count = this.monitorAlertConfig.getMonitorAlertsV2Count.bind(this.monitorAlertConfig);
     this.getMonitorAlertsV2Paginated = this.monitorAlertConfig.getMonitorAlertsV2Paginated.bind(
       this.monitorAlertConfig,
@@ -1599,6 +1600,8 @@ class DbImpl {
     this.recordStandbyPullFailure = this.standby.recordStandbyPullFailure.bind(this.standby);
     this.exportStandbyPage = this.standby.exportStandbyPage.bind(this.standby);
     this.applyStandbyPage = this.standby.applyStandbyPage.bind(this.standby);
+    this.privacy = new PrivacyRepository(this.knex);
+    this.getPersonalDataRows = this.privacy.getPersonalDataRows.bind(this.privacy);
   }
 
   /**
@@ -1626,6 +1629,16 @@ class DbImpl {
     } catch {
       return false;
     }
+  }
+
+  /** I2o. Connections per pool by state; the worker pool is listed only when it is a separate pool. */
+  poolStats(): Array<{ pool: string; used: number; free: number; pending: number; max: number }> {
+    const read = (pool: string, knex: KnexType) => {
+      const tarn = (knex as unknown as { client?: { pool?: TarnPool } }).client?.pool;
+      if (!tarn) return [];
+      return [{ pool, used: tarn.numUsed(), free: tarn.numFree(), pending: tarn.numPendingAcquires(), max: tarn.max }];
+    };
+    return [...read("web", this.knex), ...(this.workerKnex === this.knex ? [] : read("worker", this.workerKnex))];
   }
 
   async close(): Promise<void> {

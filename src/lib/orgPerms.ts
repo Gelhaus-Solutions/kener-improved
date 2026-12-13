@@ -181,7 +181,9 @@ export const ORG_ACTION_PERMISSION_MAP: Record<string, string | null> = {
   // to the upstream permission rather than inventing one: acknowledging is
   // acting on an incident, and anybody who may comment on one may take it.
   acknowledgeIncident: "incidents.write",
+  publishIncident: "incidents.write",
   getIncidentMetrics: "incidents.read",
+  getIncidentBlastRadius: "incidents.read",
   // KENER-150. Write, though it only ever fills columns that are NULL: it
   // changes what the incident record says, and the audit trail should name who
   // pressed it.
@@ -216,6 +218,11 @@ export const ORG_ACTION_PERMISSION_MAP: Record<string, string | null> = {
   saveIncidentTemplate: "incidents.write",
   deleteIncidentTemplate: "incidents.write",
   noteIncidentTemplateUsed: "incidents.write",
+
+  // Email templates (KENER-90, E7). Previewing writes nothing and is a read;
+  // resetting rewrites the template, as an edit does.
+  previewGeneralEmailTemplate: "email_templates.read",
+  resetGeneralEmailTemplate: "email_templates.write",
 
   // Incident backfill (C7). Validation writes nothing and is a read; the import
   // itself creates incidents and rewrites historical uptime, which is as much a
@@ -278,9 +285,11 @@ export const ORG_ACTION_PERMISSION_MAP: Record<string, string | null> = {
 
   // The instance `site_data` layer (I3g), on the same gate and for a sharper
   // version of the same reason: these are the defaults every tenant inherits,
-  // and `mfaPolicy` and `oidcSettings` decide how people log in to all of them.
+  // and `mfaPolicy` decides how people log in to all of them.
   getInstanceDefaults: null,
   setInstanceDefault: null,
+  // I5. A subject access export covers every org a person is in.
+  getPersonalData: null,
 
   // Event bus consumers (H8c). The diff is a read of what would have been sent;
   // the mode is the switch that decides whether anything is sent at all.

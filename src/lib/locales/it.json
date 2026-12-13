@@ -1,6 +1,8 @@
 {
   "name": "Italiano",
   "mappings": {
+    "%date: %status": "%date: %status",
+    "%date: %status, average latency %latency": "%date: %status, latenza media %latency",
     "%latency %metric latency": "%latency %metric latenza",
     "Add": "Aggiungi",
     "Affected Monitors (%count)": "Monitor interessati (%count)",
@@ -17,6 +19,7 @@
     "Continue": "Continuare",
     "Copied": "Copiato",
     "Current": "Corrente",
+    "Daily status": "Stato giornaliero",
     "Dark": "Buio",
     "Day": "Giorno",
     "Day Uptime": "Tempo di attività giornaliero",
@@ -28,6 +31,7 @@
     "Didn't receive the code? Resend": "Non hai ricevuto il codice? ",
     "Down": "Non disponibile",
     "DOWN": "NON DISPONIBILE",
+    "DRAFT": "BOZZA",
     "Duration": "Durata",
     "Email address": "Indirizzo e-mail",
     "Embed Monitor": "Incorpora monitoraggio",
@@ -109,6 +113,8 @@
     "Pinging": "Ping",
     "Please enter a valid email address": "Si prega di inserire un indirizzo email valido",
     "Please enter the 6-digit verification code": "Inserisci il codice di verifica di 6 cifre",
+    "Publish": "Pubblica",
+    "Published": "Pubblicato",
     "Read less": "Leggi di meno",
     "Read more": "Per saperne di più",
     "READY": "PRONTO",

@@ -3,7 +3,7 @@ import Mustache from "mustache";
 import { GetAllSiteData } from "../../controllers/siteDataController.js";
 import { GetTriggersByMonitorAlertConfigId } from "../../controllers/monitorAlertConfigController.js";
 import { alertToVariables, siteDataToVariables } from "../../notification/notification_utils.js";
-import { dispatchTrigger } from "../../notification/dispatchTrigger.js";
+import { dispatchTrigger, type TriggerDispatchResult } from "../../notification/dispatchTrigger.js";
 import type { TriggerMeta, TriggerRecord } from "../../types/db.js";
 import type { EventConsumer, OutboxEvent, DeliveryTarget, DeliveryResult, DeliveryOptions } from "../types.js";
 
@@ -109,6 +109,13 @@ function renderTrigger(
   }
 }
 
+/** A failure no retry can fix: an unsupported type, nothing to send, or a URL the address check refuses. */
+export function isPermanentTriggerFailure(
+  result: Pick<TriggerDispatchResult, "unsupported" | "skipped" | "refused">,
+): boolean {
+  return result.unsupported || result.skipped || result.refused;
+}
+
 export const triggersConsumer: EventConsumer = {
   name: CONSUMER_NAME,
   mode: "shadow",
@@ -195,7 +202,7 @@ export const triggersConsumer: EventConsumer = {
       ok: false,
       ...request,
       error: result.error ?? `Trigger ${trigger.id} could not be delivered`,
-      permanent: result.unsupported || result.skipped,
+      permanent: isPermanentTriggerFailure(result),
     };
   },
 };

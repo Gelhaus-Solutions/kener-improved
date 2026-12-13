@@ -28,6 +28,7 @@
   import { toast } from "svelte-sonner";
   import LocalTime from "$lib/components/LocalTime.svelte";
   import GC from "$lib/global-constants";
+  import { t } from "$lib/stores/i18n";
   import { mode } from "mode-watcher";
   import { resolve } from "$app/paths";
   import clientResolver from "$lib/client/resolver.js";
@@ -245,6 +246,7 @@
   let metrics = $state<IncidentMetrics | null>(null);
   let loadingMetrics = $state(false);
   let acknowledging = $state(false);
+  let publishing = $state(false);
   let recomputing = $state(false);
 
   /**
@@ -400,6 +402,29 @@
       toast.error(e instanceof Error ? e.message : "Failed to acknowledge incident");
     } finally {
       acknowledging = false;
+    }
+  }
+
+  // KENER-159. A draft reaches the status page, webhooks and subscribers only from here.
+  async function publishIncident() {
+    publishing = true;
+    try {
+      const response = await fetch(clientResolver(resolve, "/manage/api"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "publishIncident", data: { id: parseInt(params.incident_id) } })
+      });
+      const result = await response.json();
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success($t("Published"));
+      incident.status = GC.OPEN;
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      publishing = false;
     }
   }
 
@@ -1005,14 +1030,21 @@
           <FileTextIcon class="size-4" />
           Postmortem
         </Button>
-        <Button
-          variant="outline"
-          target="_blank"
-          size="sm"
-          href={clientResolver(resolve, `/incidents/${params.incident_id}`)}
-        >
-          View
-        </Button>
+        {#if incident.status === GC.DRAFT}
+          <Button size="sm" onclick={publishIncident} disabled={publishing}>
+            {#if publishing}<Spinner class="size-4" />{/if}
+            {$t("Publish")}
+          </Button>
+        {:else}
+          <Button
+            variant="outline"
+            target="_blank"
+            size="sm"
+            href={clientResolver(resolve, `/incidents/${params.incident_id}`)}
+          >
+            View
+          </Button>
+        {/if}
         <Dialog.Root bind:open={deleteDialogOpen} onOpenChange={() => (deleteConfirmText = "")}>
           <Dialog.Trigger>
             {#snippet child({ props })}

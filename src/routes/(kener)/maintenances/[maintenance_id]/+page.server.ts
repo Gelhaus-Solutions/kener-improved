@@ -4,6 +4,7 @@ import {
   GetMaintenanceWithEvents,
   GetMaintenanceMonitors,
   GetMaintenanceEventById,
+  GetMaintenanceUpdates,
 } from "$lib/server/controllers/maintenanceController.js";
 import db from "$lib/server/db/db";
 import { GetVisiblePublicMonitorsByTags } from "$lib/server/controllers/publicMonitorResolver";
@@ -87,12 +88,16 @@ export const load: PageServerLoad = async ({ params, url, parent }) => {
     throw error(404, { message: "Maintenance not found" });
   }
 
+  // KENER-160. The progress posts of the occurrence shown, newest first.
+  const updates = (await GetMaintenanceUpdates(maintenanceEvent.id)).reverse();
+
   const visibleTags = new Set(affectedMonitors.map((m) => m.monitor_tag));
   return {
     ...{
       maintenance: { ...maintenance, monitors: maintenance.monitors?.filter((m) => visibleTags.has(m.monitor_tag)) },
       maintenanceEvent, // The specific event that was clicked
       affectedMonitors,
+      updates,
     },
   };
 };

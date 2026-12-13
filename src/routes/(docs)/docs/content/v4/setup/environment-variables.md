@@ -137,6 +137,24 @@ KENER_FORCE_LOCAL_LOGIN=true
 
 - Remove the variable once the identity provider is reachable again
 
+### KENER_ADMIN_ALLOWLIST {#kener-admin-allowlist}
+
+**Purpose**: Addresses and CIDR ranges, IPv4 or IPv6, that may open the dashboard and the sign-in pages. Everyone else gets `403`. The status page and the API are not affected.
+
+**Default**: unset (no restriction)
+
+**Examples**:
+
+```bash
+KENER_ADMIN_ALLOWLIST=192.168.178.0/24,2001:db8:42::/48,203.0.113.7
+```
+
+**Important**:
+
+- Behind a reverse proxy, also set `ADDRESS_HEADER=X-Forwarded-For` and `XFF_DEPTH` to the number of proxies in front of Kener. Without them every request comes from the proxy's address, and allowing that address allows everyone.
+- An entry that is not an address or a range is ignored and logged.
+- Locked out? Correct or remove the variable and restart.
+
 ### KENER_ROLE {#kener-role}
 
 **Purpose**: Run this instance as a read-only standby of another.
@@ -206,6 +224,24 @@ NODE_ENV=production
 - Controls logging verbosity
 - Enables/disables development-only features
 
+### LOG_LEVEL / LOG_FORMAT {#log-level}
+
+**Purpose**: How much the server logs, and in which shape.
+
+**Values**:
+
+- `LOG_LEVEL`: `debug`, `info`, `warn` or `error`. Default `info`.
+- `LOG_FORMAT`: `json` (one object per line, for a log aggregator) or `pretty`. Default `json` when `NODE_ENV=production`, otherwise `pretty`.
+
+**Example**:
+
+```bash
+LOG_LEVEL=warn
+LOG_FORMAT=json
+```
+
+A JSON line carries `time`, `level`, `msg`, the `request_id` and `org_id` of the request it belongs to, and its own fields. Fields named like secrets (`password`, `token`, `authorization` and the like) are written as `[redacted]`. Parts of the server not yet moved to the structured logger still write plain lines.
+
 ### BODY_SIZE_LIMIT {#body-size-limit}
 
 **Purpose**: Maximum allowed request body size. This is a SvelteKit setting that controls the largest payload the server will accept.
@@ -214,7 +250,7 @@ NODE_ENV=production
 
 **When to Change**: Increase if you need to upload larger images through the admin panel or send larger API payloads.
 
-**Format**: Number followed by unit — `K` (kilobytes), `M` (megabytes), or `Infinity` for no limit.
+**Format**: Number followed by unit: `K` (kilobytes), `M` (megabytes), or `Infinity` for no limit.
 
 **Example**:
 
@@ -242,10 +278,22 @@ NO_PROXY=localhost,127.0.0.1,prometheus.lan,.internal
 **Important**:
 
 - Requires Node.js `>= 24.14`; the Docker image satisfies this.
-- Proxy credentials go in the URL: `http://user:pass@proxy.internal:3128`. Percent-encode any reserved character in the username or password (`#` &rarr; `%23`, `/` &rarr; `%2F`, `?` &rarr; `%3F`, `@` &rarr; `%40`, `:` &rarr; `%3A`); an unencoded one changes where the URL ends. The same applies to a secret substituted into a monitor's **Proxy URL** &mdash; store the value already encoded.
+- Proxy credentials go in the URL: `http://user:pass@proxy.internal:3128`. Percent-encode any reserved character in the username or password (`#` &rarr; `%23`, `/` &rarr; `%2F`, `?` &rarr; `%3F`, `@` &rarr; `%40`, `:` &rarr; `%3A`); an unencoded one changes where the URL ends. The same applies to a secret substituted into a monitor's **Proxy URL**: store the value already encoded.
 - `NO_PROXY` accepts exact hosts, `host:port`, `.suffix`, `*.host`, and IPv4 ranges (`10.0.0.1-10.0.0.255`). CIDR is not supported. Put LAN Prometheus servers and Docker daemons here. Triggers, Resend and OIDC go through `fetch`, whose `NO_PROXY` matcher can differ from the monitors' on unusual entries; stick to hostnames and `.suffix` forms.
 - An API or Prometheus monitor can set its own **Proxy URL** (for example `http://user:$PROXY_PASS@proxy.internal:3128`, with `$SECRET` substitution), which overrides these variables for that monitor.
 - A monitor error of `Failed to establish tunnel to host:443 via …` means the proxy refused the connection: check the proxy credentials, or add the host to `NO_PROXY`.
+
+### KENER_METRICS_TOKEN {#kener-metrics-token}
+
+**Purpose**: Turns on `/metrics`, Prometheus metrics about the instance, for a scrape that sends `Authorization: Bearer <token>`.
+
+**Default**: unset, and `/metrics` does not exist.
+
+```bash
+KENER_METRICS_TOKEN=$(openssl rand -hex 32)
+```
+
+See [Metrics](/docs/v4/setup/deployment#metrics) for what it serves.
 
 ### KENER_SSE_MAX_CONNECTIONS {#kener-sse-max-connections}
 
@@ -301,6 +349,18 @@ DOCKER_HOST=tcp://docker-socket-proxy:2375
 
 - Kener reads `unix://` and `tcp://` addresses. Set `DOCKER_TLS_VERIFY=1` or `DOCKER_TLS=1` to start on `tls`. Any other value logs one warning and keeps the socket.
 - Only the dashboard form uses it. Saved monitors and monitors created through the API keep the connection they were given.
+
+### KENER_ALLOW_PRIVATE_WEBHOOKS {#kener-allow-private-webhooks}
+
+**Purpose**: Let [event webhooks](/docs/v4/event-webhooks#private-endpoints) and webhook, Discord and Slack [triggers](/docs/v4/alerting/triggers#private-endpoints) send to loopback, link-local and private addresses. Without it, Kener refuses them.
+
+**Default**: unset (refused)
+
+**Example**:
+
+```bash
+KENER_ALLOW_PRIVATE_WEBHOOKS=true
+```
 
 ## Integration Variables {#integration-variables}
 

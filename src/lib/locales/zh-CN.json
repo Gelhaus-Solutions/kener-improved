@@ -1,6 +1,8 @@
 {
   "name": "简体中文",
   "mappings": {
+    "%date: %status": "%date：%status",
+    "%date: %status, average latency %latency": "%date：%status，平均延迟 %latency",
     "%latency %metric latency": "%latency %metric 延迟",
     "Add": "添加",
     "Affected Monitors (%count)": "受影响的监控项 (%count)",
@@ -17,6 +19,7 @@
     "Continue": "继续",
     "Copied": "已复制",
     "Current": "当前",
+    "Daily status": "每日状态",
     "Dark": "深色模式",
     "Day": "天",
     "Day Uptime": "今日正常运行时长",
@@ -28,6 +31,7 @@
     "Didn't receive the code? Resend": "没有收到代码？重新发送",
     "Down": "宕机",
     "DOWN": "故障",
+    "DRAFT": "草稿",
     "Duration": "持续时间",
     "Email address": "电子邮件",
     "Embed Monitor": "嵌入监控项",
@@ -109,6 +113,8 @@
     "Pinging": "检测中",
     "Please enter a valid email address": "请输入有效的电子邮件地址",
     "Please enter the 6-digit verification code": "请输入6位验证码",
+    "Publish": "发布",
+    "Published": "已发布",
     "Read less": "收起",
     "Read more": "更多",
     "READY": "就绪",

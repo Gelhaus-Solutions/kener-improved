@@ -467,7 +467,7 @@ describe("a schedule change on a recurring maintenance", () => {
     ["start_date_time", { start_date_time: seconds("2026-07-06T16:00:00Z") }, seconds("2026-07-06T16:00:00Z")],
     ["rrule", { rrule: "FREQ=DAILY;INTERVAL=2" }, seconds("2026-07-08T14:00:00Z")],
     ["duration_seconds", { duration_seconds: 7200 }, nextStart],
-  ])("replaces the next event when only %s changes", async (_field, change, wanted) => {
+  ])("moves the next event in place when only %s changes", async (_field, change, wanted) => {
     const id = await createMaintenance(start, daily);
     const [before] = await eventRows(id);
 
@@ -475,7 +475,7 @@ describe("a schedule change on a recurring maintenance", () => {
 
     const [after] = await eventRows(id);
     expect(after.start_date_time).toBe(wanted);
-    expect(after.id).not.toBe(before.id);
+    expect(after.id).toBe(before.id);
   });
 
   it("does not recreate a cancelled occurrence", async () => {

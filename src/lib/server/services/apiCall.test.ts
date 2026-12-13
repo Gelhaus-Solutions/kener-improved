@@ -171,3 +171,63 @@ describe("I6: a secret must not reach an unencrypted transport", () => {
     expect(() => options.beforeRedirect!({ href: "https://api.example.com/moved" })).not.toThrow();
   });
 });
+
+describe("KENER-76: HTTP version, TLS pinning and client certificates", () => {
+  const saved = { ...process.env };
+  afterEach(() => {
+    process.env = { ...saved };
+  });
+  beforeEach(() => {
+    for (const key of ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "NO_PROXY", "no_proxy"]) {
+      delete process.env[key];
+    }
+  });
+
+  const monitor = (overrides: Record<string, unknown> = {}): ApiMonitor =>
+    ({
+      tag: "api-mtls",
+      type_data: { url: "https://api.example.com/health", method: "GET", ...overrides },
+    }) as ApiMonitor;
+  const label = "PRIVATE KEY";
+  const key = `-----BEGIN ${label}-----\nMIIB\n-----END ${label}-----`;
+  const optionsOfLastCall = () => mockedAxios.mock.calls[0][1] as Record<string, any>;
+
+  it("puts the pinned TLS versions and the resolved client certificate on the https agent", async () => {
+    process.env.TEST_CLIENT_CERT = "-----BEGIN CERTIFICATE-----\\nMIIC\\n-----END CERTIFICATE-----";
+    process.env.TEST_CLIENT_KEY = key;
+    await new ApiCall(
+      monitor({
+        tls_min_version: "TLSv1.3",
+        tls_max_version: "TLSv1.3",
+        client_cert: "$TEST_CLIENT_CERT",
+        client_key: "$TEST_CLIENT_KEY",
+      }),
+    ).execute();
+    const agent = optionsOfLastCall().httpsAgent.options;
+    expect(agent).toMatchObject({ minVersion: "TLSv1.3", maxVersion: "TLSv1.3", rejectUnauthorized: true, key });
+    expect(agent.cert).toBe("-----BEGIN CERTIFICATE-----\nMIIC\n-----END CERTIFICATE-----");
+    expect(optionsOfLastCall()).not.toHaveProperty("httpVersion");
+  });
+
+  it("sends HTTP/2 through axios's HTTP/2 transport with the same TLS settings and no proxy", async () => {
+    await new ApiCall(monitor({ http_version: "2", tls_min_version: "TLSv1.2", allowSelfSignedCert: true })).execute();
+    const o = optionsOfLastCall();
+    expect(o.httpVersion).toBe(2);
+    expect(o.proxy).toBe(false);
+    expect(o.http2Options).toEqual({ rejectUnauthorized: false, minVersion: "TLSv1.2" });
+  });
+
+  it("records an ERROR and sends nothing for an unset certificate or HTTP/2 behind an environment proxy", async () => {
+    const unset = await new ApiCall(monitor({ client_cert: "$NOPE_CERT", client_key: "$NOPE_KEY" })).execute();
+    expect(unset).toMatchObject({
+      status: "DOWN",
+      type: "ERROR",
+      error_message: "client_cert names $NOPE_CERT, which is not set",
+    });
+
+    process.env.HTTPS_PROXY = "http://proxy.internal:3128";
+    const proxied = await new ApiCall(monitor({ http_version: "2" })).execute();
+    expect(proxied).toMatchObject({ status: "DOWN", type: "ERROR" });
+    expect(mockedAxios).not.toHaveBeenCalled();
+  });
+});

@@ -71,7 +71,22 @@ async function serializeMaintenanceEvent(id: string): Promise<Record<string, unk
     status: event.status,
     start_date_time: event.start_date_time,
     end_date_time: event.end_date_time,
-    url: base ? `${base}/maintenances/${event.maintenance_id}` : null,
+    url: base ? `${base}/maintenances/${event.id}` : null,
+  };
+}
+
+async function serializeMaintenanceUpdate(id: string): Promise<Record<string, unknown> | null> {
+  const update = await db.getMaintenanceUpdateById(Number(id));
+  if (!update) return null;
+  const base = await siteUrl();
+  return {
+    id: update.id,
+    maintenance_id: update.maintenance_id,
+    maintenance_event_id: update.maintenance_event_id,
+    update_text: update.update_text,
+    event_status: update.event_status,
+    posted_at: update.posted_at,
+    url: base ? `${base}/maintenances/${update.maintenance_event_id}` : null,
   };
 }
 
@@ -89,7 +104,8 @@ async function serializeMaintenance(id: string): Promise<Record<string, unknown>
     // needs the recurrence, not just the next occurrence.
     rrule: maintenance.rrule,
     duration_seconds: maintenance.duration_seconds,
-    url: base ? `${base}/maintenances/${maintenance.id}` : null,
+    // docs/adr/0002: the public route reads a bare id as an event id
+    url: base ? `${base}/maintenances/${maintenance.id}?type=maintenance` : null,
   };
 }
 
@@ -132,6 +148,7 @@ const SERIALIZERS: Record<string, Serializer> = {
   incident: serializeIncident,
   maintenance_event: serializeMaintenanceEvent,
   maintenance: serializeMaintenance,
+  maintenance_update: serializeMaintenanceUpdate,
   monitor: serializeMonitor,
   monitor_alert: serializeMonitorAlert,
 };

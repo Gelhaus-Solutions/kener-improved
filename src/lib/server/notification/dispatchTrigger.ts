@@ -57,6 +57,13 @@ export interface TriggerDispatchResult {
    * behind it on the same config.
    */
   unsupported: boolean;
+  /**
+   * The address check refused the URL (a private or loopback address, or one
+   * that does not resolve). Permanent like an unsupported type: the URL points at
+   * the same place on every retry, until the trigger or
+   * `KENER_ALLOW_PRIVATE_WEBHOOKS` changes.
+   */
+  refused: boolean;
   /** Whatever the sender returned, for a caller that shows it to a human. */
   response: unknown;
 }
@@ -83,7 +90,7 @@ export async function dispatchTrigger(
   variables: Record<string, string | number | boolean>,
 ): Promise<TriggerDispatchResult> {
   const started = Date.now();
-  const base = { skipped: false, unsupported: false, response: null as unknown };
+  const base = { skipped: false, unsupported: false, refused: false, response: null as unknown };
   const done = (r: Partial<TriggerDispatchResult>): TriggerDispatchResult => ({
     ok: false,
     error: null,
@@ -115,17 +122,35 @@ export async function dispatchTrigger(
         // than by throwing, so a try/catch on its own would record each one as a
         // success. This line is why a dead Slack webhook is visible at all.
         const error = response?.error ?? null;
-        return done({ ok: !error, error, request_headers: { url: meta.url }, response });
+        return done({
+          ok: !error,
+          error,
+          refused: response?.refused === true,
+          request_headers: { url: meta.url },
+          response,
+        });
       }
       case "discord": {
         const response = await sendDiscord(meta.discord_body, variables, meta.url);
         const error = response?.error ?? null;
-        return done({ ok: !error, error, request_headers: { url: meta.url }, response });
+        return done({
+          ok: !error,
+          error,
+          refused: response?.refused === true,
+          request_headers: { url: meta.url },
+          response,
+        });
       }
       case "slack": {
         const response = await sendSlack(meta.slack_body, variables, meta.url);
         const error = response?.error ?? null;
-        return done({ ok: !error, error, request_headers: { url: meta.url }, response });
+        return done({
+          ok: !error,
+          error,
+          refused: response?.refused === true,
+          request_headers: { url: meta.url },
+          response,
+        });
       }
       default:
         return done({ error: `Unsupported trigger type "${trigger.trigger_type}"`, unsupported: true });

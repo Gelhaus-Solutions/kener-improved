@@ -18,6 +18,7 @@
   import { formatDistanceToNow } from "date-fns";
   import LocalTime from "$lib/components/LocalTime.svelte";
   import GC from "$lib/global-constants";
+  import { t } from "$lib/stores/i18n";
   import { resolve } from "$app/paths";
   import clientResolver from "$lib/client/resolver.js";
   // State
@@ -229,6 +230,9 @@
                     <SirenIcon class="size-3" />
                     {incident.state}
                   </Badge>
+                  {#if incident.status === GC.DRAFT}
+                    <Badge variant="outline">{$t("DRAFT")}</Badge>
+                  {/if}
                 </div>
               </Table.Cell>
               <Table.Cell>

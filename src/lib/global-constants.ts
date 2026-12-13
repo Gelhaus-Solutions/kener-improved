@@ -63,7 +63,10 @@ export default {
   NO: "NO",
   TRIGGERED: "TRIGGERED",
   CRITICAL: "CRITICAL",
+  OPEN: "OPEN",
   CLOSED: "CLOSED",
+  // KENER-159. An incident only the dashboard sees until someone publishes it.
+  DRAFT: "DRAFT",
   WARNING: "WARNING",
   defaultNumeratorStr: "up + maintenance + degraded",
   defaultDenominatorStr: "up + down + degraded + maintenance",

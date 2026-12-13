@@ -239,7 +239,7 @@ docker run -d \
 ```
 
 > [!IMPORTANT]
-> Your `.env` must still set `KENER_BASE_PATH=/status` so the runtime knows the base path. The pre-built image only embeds it at build time for SvelteKit — both are required.
+> Your `.env` must still set `KENER_BASE_PATH=/status` so the runtime knows the base path. The pre-built image only embeds it at build time for SvelteKit; both are required.
 
 ## Node.js deployment (without Docker) {#nodejs-deployment-without-docker}
 
@@ -298,7 +298,37 @@ curl -fsS https://your-domain/healthcheck?strict=1
 ```
 
 > [!WARNING]
-> Do not point a restart-on-failure healthcheck (Docker `HEALTHCHECK`, Railway) at `?strict=1` — restarting Kener can not fix a dead database and will loop for the whole outage.
+> Do not point a restart-on-failure healthcheck (Docker `HEALTHCHECK`, Railway) at `?strict=1`: restarting Kener can not fix a dead database and will loop for the whole outage.
+
+For Kubernetes and similar orchestrators, `/healthz` answers 200 while the process runs (the liveness probe) and `/readyz` answers 503 while the database or Redis is unreachable (the readiness probe).
+
+## Metrics {#metrics}
+
+With `KENER_METRICS_TOKEN` set, `/metrics` serves Prometheus metrics about the instance itself to a scrape that sends the token. Without it, the path does not exist.
+
+```yaml
+scrape_configs:
+    - job_name: kener
+      scheme: https
+      metrics_path: /metrics
+      authorization:
+          credentials_file: /etc/prometheus/kener-token
+      static_configs:
+          - targets: ["your-domain"]
+```
+
+| Metric                                                                                        | Alert when                                                |
+| :-------------------------------------------------------------------------------------------- | :-------------------------------------------------------- |
+| `kener_monitor_last_sample_age_seconds{org_id, monitor_tag}`                                  | above a few check intervals: the monitor stopped checking |
+| `kener_probe_agent_last_seen_age_seconds{org_id, agent, region_id, status}`                   | above 300 for an active agent                             |
+| `kener_queue_jobs{queue, state}` and `kener_queue_oldest_waiting_age_seconds{queue}`          | waiting jobs keep growing or grow old                     |
+| `kener_rollup_watermark_lag_seconds{org_id, grain, region_id}` and `kener_rollup_dirty_hours` | the lag keeps growing                                     |
+| `kener_event_deliveries{org_id, consumer, status}`                                            | `DEAD` or `FAILED` grows                                  |
+| `kener_dependency_up{dependency}`                                                             | 0                                                         |
+| `kener_db_pool_connections{pool, state}`                                                      | `pending` stays above 0                                   |
+| `kener_metrics_source_up{source}`                                                             | 0: that part of the scrape could not be read              |
+
+The metrics cover every organisation on the instance, so the token belongs to whoever runs it, not to an organisation.
 
 ## Next steps {#next-steps}
 

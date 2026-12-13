@@ -77,6 +77,10 @@ repositories. Every one of them is the insert-returning pattern, and
 you touch those functions; do not do a sweep for its own sake, because each one
 is a merge conflict on the next upstream sync.
 
+## Logging
+
+Server code logs through `log` from `src/lib/server/log.ts` (`log.error("what failed", { error, delivery_id })`), not `console.*`. Move a file's `console.*` calls over when you touch it; no sweep, since each one is a conflict on the next upstream sync.
+
 ## Documentation writing skill
 
 When the user asks to write or edit documentation, follow the skill file:

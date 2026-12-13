@@ -100,13 +100,37 @@ export function maintenanceToVariables(
   return {
     title: `${subjectPrefix}: ${event.title}`,
     event_type: "maintenances",
-    cta_url: siteUrl + "maintenances/" + event.maintenance_id,
+    // The public route reads its id as an event id unless told otherwise
+    cta_url: siteUrl + "maintenances/" + event.id,
     cta_text: "View Maintenance Details",
     update_id: `maintenance_${event.id}_${updateIdSuffix}`,
     update_subject: `${subjectPrefix}: ${event.title}`,
     update_text: template,
     is_maintenance: true,
   };
+}
+
+/**
+ * The mail for a progress post on one maintenance occurrence (KENER-160): the
+ * post takes the place of the description, above the usual window table. One
+ * function for the legacy push and the subscribers consumer, so the two cannot
+ * drift apart.
+ */
+export function maintenanceUpdateToVariables(
+  event: MaintenanceEventRecordDetailed,
+  updateText: string,
+  updateId: number,
+  monitorNames: string,
+  siteUrl: string = "",
+): SubscriptionVariableMap {
+  return maintenanceToVariables(
+    { ...event, description: updateText },
+    monitorNames,
+    "**has an update**",
+    `update_${updateId}`,
+    "Maintenance Update",
+    siteUrl,
+  );
 }
 
 /**

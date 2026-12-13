@@ -142,26 +142,6 @@ export interface AggregatedMonitoringData {
   min_latency: number | null;
 }
 
-// ============ monitor_alerts table ============
-export interface MonitorAlert {
-  id: number;
-  monitor_tag: string;
-  monitor_status: string;
-  alert_status: string;
-  health_checks: number;
-  incident_number: number;
-  created_at: DbTimestamp;
-  updated_at: DbTimestamp;
-}
-
-export interface MonitorAlertInsert {
-  monitor_tag: string;
-  monitor_status: string;
-  alert_status: string;
-  health_checks: number;
-  config_id?: number;
-}
-
 // ============ site_data table ============
 export interface SiteData {
   id: number;
@@ -410,6 +390,7 @@ export interface UserRecord {
   is_active: number;
   is_verified: number;
   auth_provider: "local" | "oidc";
+  oidc_issuer: string | null;
   oidc_sub: string | null;
   role_ids: string[]; // Array of role IDs
   created_at: DbTimestamp;
@@ -425,6 +406,7 @@ export interface UserRecordInsert {
   is_verified?: number;
   is_owner?: string;
   auth_provider?: "local" | "oidc";
+  oidc_issuer?: string | null;
   oidc_sub?: string | null;
 }
 
@@ -436,6 +418,7 @@ export interface UserRecordPublic {
   is_verified: number;
   is_owner: string;
   auth_provider: "local" | "oidc";
+  oidc_issuer: string | null;
   oidc_sub: string | null;
   role_ids: string[];
   created_at: DbTimestamp;
@@ -666,7 +649,8 @@ export interface IncidentCommentRecord {
 
 // ============ Filter types ============
 export interface IncidentFilter {
-  status?: string;
+  /** One status, or several (KENER-159: the dashboard's open list is OPEN and DRAFT). */
+  status?: string | string[];
   start?: number;
   end?: number;
   state?: string;
@@ -942,6 +926,27 @@ export interface MaintenanceEventRecordInsert {
   status?: "SCHEDULED" | "READY" | "ONGOING" | "COMPLETED" | "CANCELLED";
 }
 
+// ============ Maintenance Update (KENER-160) ============
+export interface MaintenanceUpdateRecord {
+  id: number;
+  maintenance_id: number;
+  maintenance_event_id: number;
+  update_text: string;
+  /** The occurrence's status when the update was posted. */
+  event_status: string;
+  posted_at: number;
+  created_at: DbTimestamp;
+  updated_at: DbTimestamp;
+}
+
+export interface MaintenanceUpdateRecordInsert {
+  maintenance_id: number;
+  maintenance_event_id: number;
+  update_text: string;
+  event_status: string;
+  posted_at: number;
+}
+
 // ============ Maintenance Filter ============
 export interface MaintenanceFilter {
   id?: number;
@@ -988,6 +993,8 @@ export interface MaintenanceEventsMonitorList {
 export type AlertForType = "STATUS" | "LATENCY" | "UPTIME" | "SLO_BURN_RATE" | "CERT_EXPIRY";
 export type AlertSeverityType = "CRITICAL" | "WARNING";
 export type YesNoType = "YES" | "NO";
+/** KENER-159. What an alert does about an incident: nothing, a draft only the dashboard sees, or a published one. */
+export type CreateIncidentMode = YesNoType | "DRAFT";
 
 export interface MonitorAlertConfigRecord {
   id: number;
@@ -997,7 +1004,7 @@ export interface MonitorAlertConfigRecord {
   failure_threshold: number;
   success_threshold: number;
   alert_description: string | null;
-  create_incident: YesNoType;
+  create_incident: CreateIncidentMode;
   is_active: YesNoType;
   severity: AlertSeverityType;
   /** F1b. Set only when alert_for is SLO_BURN_RATE. */
@@ -1017,7 +1024,7 @@ export interface MonitorAlertConfigInsert {
   failure_threshold: number;
   success_threshold: number;
   alert_description?: string | null;
-  create_incident?: YesNoType;
+  create_incident?: CreateIncidentMode;
   is_active?: YesNoType;
   severity?: AlertSeverityType;
   sla_target_id?: number | null;
@@ -1033,7 +1040,7 @@ export interface MonitorAlertConfigUpdate {
   failure_threshold?: number;
   success_threshold?: number;
   alert_description?: string | null;
-  create_incident?: YesNoType;
+  create_incident?: CreateIncidentMode;
   is_active?: YesNoType;
   severity?: AlertSeverityType;
   sla_target_id?: number | null;
@@ -1093,7 +1100,7 @@ export interface MonitorAlertConfigCreateInput {
   failure_threshold: number;
   success_threshold: number;
   alert_description?: string | null;
-  create_incident?: YesNoType;
+  create_incident?: CreateIncidentMode;
   is_active?: YesNoType;
   severity?: AlertSeverityType;
   trigger_ids?: number[];
@@ -1113,7 +1120,7 @@ export interface MonitorAlertConfigUpdateInput {
   failure_threshold?: number;
   success_threshold?: number;
   alert_description?: string | null;
-  create_incident?: YesNoType;
+  create_incident?: CreateIncidentMode;
   is_active?: YesNoType;
   severity?: AlertSeverityType;
   trigger_ids?: number[];

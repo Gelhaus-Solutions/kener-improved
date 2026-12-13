@@ -74,6 +74,10 @@
                     {
                       "title": "Standby Instance",
                       "content": "v4/setup/standby"
+                    },
+                    {
+                      "title": "Backup and Restore",
+                      "content": "v4/setup/backup-restore"
                     }
                   ]
                 },
@@ -230,6 +234,10 @@
                         {
                           "title": "RRULE Patterns",
                           "content": "v4/maintenances/rrule-patterns"
+                        },
+                        {
+                          "title": "Calendar Feed",
+                          "content": "v4/maintenances/calendar"
                         }
                       ]
                     },

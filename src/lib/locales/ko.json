@@ -1,6 +1,8 @@
 {
   "name": "Korean",
   "mappings": {
+    "%date: %status": "%date: %status",
+    "%date: %status, average latency %latency": "%date: %status, 평균 지연 시간 %latency",
     "%latency %metric latency": "%latency %metric 대기 시간",
     "Add": "추가",
     "Affected Monitors (%count)": "영향을 받는 모니터(%count)",
@@ -17,6 +19,7 @@
     "Continue": "계속하다",
     "Copied": "복사됨",
     "Current": "현재",
+    "Daily status": "일별 상태",
     "Dark": "어두운",
     "Day": "낮",
     "Day Uptime": "일일 가동 시간",
@@ -28,6 +31,7 @@
     "Didn't receive the code? Resend": "코드를 받지 못하셨나요? 재전송",
     "Down": "중단",
     "DOWN": "장애",
+    "DRAFT": "초안",
     "Duration": "지속",
     "Email address": "이메일 주소",
     "Embed Monitor": "모니터 내장",
@@ -109,6 +113,8 @@
     "Pinging": "핑잉",
     "Please enter a valid email address": "유효한 이메일 주소를 입력하세요.",
     "Please enter the 6-digit verification code": "인증번호 6자리를 입력해주세요",
+    "Publish": "게시",
+    "Published": "게시됨",
     "Read less": "덜 읽으세요",
     "Read more": "더 읽어보세요",
     "READY": "준비됨",

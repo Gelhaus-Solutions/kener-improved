@@ -377,7 +377,9 @@ export class IncidentsRepository extends BaseRepository {
   ): Promise<IncidentRecord[]> {
     let query = this.table("incidents").select("*").whereRaw("1=1");
     if (filter && filter.status) {
-      query = query.andWhere("status", filter.status);
+      query = Array.isArray(filter.status)
+        ? query.whereIn("status", filter.status)
+        : query.andWhere("status", filter.status);
     }
     if (filter && filter.start && direction === "after") {
       query = query.andWhere("start_date_time", ">=", filter.start);
@@ -498,7 +500,9 @@ export class IncidentsRepository extends BaseRepository {
     let query = this.table("incidents").select("*").whereRaw("1=1");
 
     if (filter && filter.status) {
-      query = query.andWhere("status", filter.status);
+      query = Array.isArray(filter.status)
+        ? query.whereIn("status", filter.status)
+        : query.andWhere("status", filter.status);
     }
     if (filter && filter.start) {
       query = query.andWhere("start_date_time", ">=", filter.start);
@@ -566,6 +570,7 @@ export class IncidentsRepository extends BaseRepository {
    */
   async getIncidentsForMetrics(start: number, end: number, limit: number): Promise<IncidentRecord[]> {
     return await this.table("incidents")
+      .whereNot("incidents.status", GC.DRAFT)
       .where("incident_type", "INCIDENT")
       .andWhere("start_date_time", ">=", start)
       .andWhere("start_date_time", "<", end)
@@ -598,10 +603,17 @@ export class IncidentsRepository extends BaseRepository {
     return byIncident;
   }
 
-  async getIncidentsCount(filter: { status?: string } | null): Promise<CountResult | undefined> {
+  async getIncidentsCount(
+    filter: { status?: string | string[]; state?: string } | null,
+  ): Promise<CountResult | undefined> {
     let query = this.table("incidents").count("* as count");
     if (filter && filter.status) {
-      query = query.where("status", filter.status);
+      query = Array.isArray(filter.status)
+        ? query.whereIn("status", filter.status)
+        : query.where("status", filter.status);
+    }
+    if (filter && filter.state) {
+      query = query.where("state", filter.state);
     }
     return await query.first<CountResult>();
   }
@@ -612,6 +624,7 @@ export class IncidentsRepository extends BaseRepository {
     end_date: number,
   ): Promise<CountResult | undefined> {
     return await this.table("incidents")
+      .whereNot("incidents.status", GC.DRAFT)
       .count("* as count")
       .where("incident_type", incident_type)
       .andWhere("start_date_time", ">=", start_date)
@@ -878,6 +891,7 @@ export class IncidentsRepository extends BaseRepository {
     incidentType: string,
   ): Promise<IncidentRecord[]> {
     return await this.table("incidents")
+      .whereNot("incidents.status", GC.DRAFT)
       .distinct("incidents.*")
       .join("incident_monitors", "incidents.id", "incident_monitors.incident_id")
       .whereIn("incident_monitors.monitor_tag", monitorTags)
@@ -892,6 +906,7 @@ export class IncidentsRepository extends BaseRepository {
 
   async getOngoingIncidentsForMonitorList(timestamp: number, monitorTags: string[]): Promise<IncidentForMonitorList[]> {
     const rows = await this.table("incidents")
+      .whereNot("incidents.status", GC.DRAFT)
       .select(
         "incidents.id",
         "incidents.title",
@@ -963,6 +978,7 @@ export class IncidentsRepository extends BaseRepository {
   > {
     if (monitorTags.length === 0) return [];
     return await this.table("incidents")
+      .whereNot("incidents.status", GC.DRAFT)
       .select(
         "incidents.id",
         "incidents.title",
@@ -983,6 +999,7 @@ export class IncidentsRepository extends BaseRepository {
 
   async geAllGlobalOngoingIncidents(timestamp: number, tags?: string[]): Promise<IncidentForMonitorList[]> {
     const query = this.table("incidents")
+      .whereNot("incidents.status", GC.DRAFT)
       .select(
         "incidents.id",
         "incidents.title",
@@ -1091,6 +1108,7 @@ export class IncidentsRepository extends BaseRepository {
 
     // First get distinct incident IDs with limit
     const incidentIds = await this.table("incidents")
+      .whereNot("incidents.status", GC.DRAFT)
       .distinct("incidents.id")
       .leftJoin("incident_monitors", "incidents.id", "incident_monitors.incident_id")
       .leftJoin("monitors", "incident_monitors.monitor_tag", "monitors.tag")
@@ -1186,6 +1204,7 @@ export class IncidentsRepository extends BaseRepository {
     monitorTags: string[],
   ): Promise<CountResult | undefined> {
     return await this.table("incidents")
+      .whereNot("incidents.status", GC.DRAFT)
       .countDistinct("incidents.id as count")
       .join("incident_monitors", "incidents.id", "incident_monitors.incident_id")
       .whereIn("incident_monitors.monitor_tag", monitorTags)
@@ -1535,11 +1554,7 @@ export class IncidentsRepository extends BaseRepository {
     // keeps a whole-instance sweep from loading every alert ever raised.
     const pendingQuery = this.table("incidents")
       .where((q) =>
-        q
-          .whereNull("detected_at")
-          .orWhereNull("identified_at")
-          .orWhereNull("mitigated_at")
-          .orWhereNull("resolved_at"),
+        q.whereNull("detected_at").orWhereNull("identified_at").orWhereNull("mitigated_at").orWhereNull("resolved_at"),
       )
       .select("id");
     if (incidentId !== undefined) pendingQuery.where("id", incidentId);

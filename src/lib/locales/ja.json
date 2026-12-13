@@ -1,6 +1,8 @@
 {
   "name": "Japanese",
   "mappings": {
+    "%date: %status": "%date: %status",
+    "%date: %status, average latency %latency": "%date: %status、平均レイテンシ %latency",
     "%latency %metric latency": "%latency %metric レイテンシー",
     "Add": "追加",
     "Affected Monitors (%count)": "影響を受けるモニター (%count)",
@@ -17,6 +19,7 @@
     "Continue": "続く",
     "Copied": "コピーされました",
     "Current": "現在",
+    "Daily status": "日別ステータス",
     "Dark": "暗い",
     "Day": "日",
     "Day Uptime": "一日の稼働時間",
@@ -28,6 +31,7 @@
     "Didn't receive the code? Resend": "コードを受け取っていませんか?",
     "Down": "停止",
     "DOWN": "障害",
+    "DRAFT": "下書き",
     "Duration": "間隔",
     "Email address": "電子メールアドレス",
     "Embed Monitor": "埋め込みモニター",
@@ -109,6 +113,8 @@
     "Pinging": "ピンピング",
     "Please enter a valid email address": "有効なメールアドレスを入力してください",
     "Please enter the 6-digit verification code": "6桁の認証コードを入力してください",
+    "Publish": "公開",
+    "Published": "公開済み",
     "Read less": "読む量を減らす",
     "Read more": "続きを読む",
     "READY": "準備完了",
