@@ -7,6 +7,7 @@ import rollupScheduler from "./schedulers/rollupScheduler.js";
 import slaScheduler from "./schedulers/slaScheduler.js";
 import certificateScheduler from "./schedulers/certificateScheduler.js";
 import reportScheduler from "./schedulers/reportScheduler.js";
+import upstreamScheduler from "./schedulers/upstreamScheduler.js";
 import eventRelayQueue from "./queues/eventRelayQueue.js";
 import backfillQueue from "./queues/backfillQueue.js";
 import { registerAllConsumers } from "./events/consumers/index.js";
@@ -79,6 +80,8 @@ async function startPrimaryWork(): Promise<void> {
   // renders from: the hourly tick enqueues due schedules and sweeps expired
   // artifacts, and neither is work the web process should duplicate.
   await reportScheduler.start();
+  // KENER-73. Scheduler process only: it fetches other people's status pages.
+  await upstreamScheduler.start();
   // Consumers must be registered before the relay starts, or the first pass
   // publishes events with no delivery rows and they are never reconsidered.
   // What each one is allowed to do is not decided here: it is read per event

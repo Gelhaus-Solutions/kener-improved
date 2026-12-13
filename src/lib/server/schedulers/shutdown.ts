@@ -9,6 +9,7 @@ import rollupScheduler from "./rollupScheduler";
 import slaScheduler from "./slaScheduler";
 import certificateScheduler from "./certificateScheduler";
 import reportScheduler from "./reportScheduler";
+import upstreamScheduler from "./upstreamScheduler";
 import standbyPuller from "../standby/pull";
 
 export default async () => {
@@ -20,5 +21,6 @@ export default async () => {
   await slaScheduler.shutdown();
   await certificateScheduler.shutdown();
   await reportScheduler.shutdown();
+  await upstreamScheduler.shutdown();
   await standbyPuller.shutdown();
 };
