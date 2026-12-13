@@ -12,6 +12,7 @@ vi.mock("./schedulers/rollupScheduler.js", () => service("rollupScheduler"));
 vi.mock("./schedulers/slaScheduler.js", () => service("slaScheduler"));
 vi.mock("./schedulers/certificateScheduler.js", () => service("certificateScheduler"));
 vi.mock("./schedulers/reportScheduler.js", () => service("reportScheduler"));
+vi.mock("./schedulers/upstreamScheduler.js", () => service("upstreamScheduler"));
 vi.mock("./queues/eventRelayQueue.js", () => service("eventRelayQueue"));
 vi.mock("./queues/backfillQueue.js", () => service("backfillQueue"));
 vi.mock("./probes/wsServer.js", () => service("probeWsServer"));
@@ -35,6 +36,7 @@ const PRIMARY_WORK = [
   "slaScheduler",
   "certificateScheduler",
   "reportScheduler",
+  "upstreamScheduler",
   "consumers",
   "eventRelayQueue",
   "backfillQueue",

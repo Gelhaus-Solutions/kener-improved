@@ -142,6 +142,23 @@ async function serializeMonitorAlert(id: string): Promise<Record<string, unknown
   };
 }
 
+async function serializeUpstreamIncident(id: string): Promise<Record<string, unknown> | null> {
+  const incident = await db.getUpstreamIncidentById(Number(id));
+  if (!incident) return null;
+  const provider = await db.getUpstreamProviderById(incident.provider_id);
+  return {
+    id: incident.id,
+    provider_id: incident.provider_id,
+    provider_name: provider?.name ?? null,
+    name: incident.name,
+    status: incident.status,
+    impact: incident.impact,
+    started_at: Number(incident.started_at),
+    resolved_at: incident.resolved_at === null ? null : Number(incident.resolved_at),
+    url: incident.shortlink,
+  };
+}
+
 type Serializer = (id: string) => Promise<Record<string, unknown> | null>;
 
 const SERIALIZERS: Record<string, Serializer> = {
@@ -151,6 +168,7 @@ const SERIALIZERS: Record<string, Serializer> = {
   maintenance_update: serializeMaintenanceUpdate,
   monitor: serializeMonitor,
   monitor_alert: serializeMonitorAlert,
+  upstream_incident: serializeUpstreamIncident,
 };
 
 /**
