@@ -58,6 +58,8 @@ export const TENANT_TABLES: ReadonlySet<string> = new Set([
   "regions",
   "subscriber_subscriptions",
   "component_dependencies",
+  "upstream_providers",
+  "upstream_incidents",
   // G4. Per-page custom domains. A tenant table, unlike `org_domains`, which is
   // how the org is *found* and therefore cannot be scoped by one: by the time
   // anything reads `page_domains` for management the org is already established.

@@ -10,6 +10,7 @@ const SLOW_TRANSACTION_MS = 250;
 // Import all repositories
 import { MonitoringRepository } from "./repositories/monitoring.js";
 import { MonitorsRepository } from "./repositories/monitors.js";
+import { UpstreamRepository } from "./repositories/upstream.js";
 import { AlertsRepository } from "./repositories/alerts.js";
 import { UsersRepository } from "./repositories/users.js";
 import { SiteDataRepository } from "./repositories/site-data.js";
@@ -74,6 +75,7 @@ class DbImpl {
   private incidents!: IncidentsRepository;
   private dependencies!: DependenciesRepository;
   private rollups!: RollupsRepository;
+  private upstream!: UpstreamRepository;
   private sla!: SlaRepository;
   private reports!: ReportsRepository;
   private postmortems!: PostmortemsRepository;
@@ -106,6 +108,20 @@ class DbImpl {
   deleteDependency!: DependenciesRepository["deleteDependency"];
   getRollupSetting!: DependenciesRepository["getRollupSetting"];
   upsertRollupSetting!: DependenciesRepository["upsertRollupSetting"];
+
+  // ============ Upstream status (B8) ============
+  getUpstreamProviders!: UpstreamRepository["getUpstreamProviders"];
+  getUpstreamProviderById!: UpstreamRepository["getUpstreamProviderById"];
+  insertUpstreamProvider!: UpstreamRepository["insertUpstreamProvider"];
+  updateUpstreamProvider!: UpstreamRepository["updateUpstreamProvider"];
+  setUpstreamProviderPollState!: UpstreamRepository["setUpstreamProviderPollState"];
+  deleteUpstreamProvider!: UpstreamRepository["deleteUpstreamProvider"];
+  getUpstreamIncidents!: UpstreamRepository["getUpstreamIncidents"];
+  getUpstreamIncidentsOverlapping!: UpstreamRepository["getUpstreamIncidentsOverlapping"];
+  getUpstreamIncidentByExternalId!: UpstreamRepository["getUpstreamIncidentByExternalId"];
+  getUpstreamIncidentById!: UpstreamRepository["getUpstreamIncidentById"];
+  insertUpstreamIncident!: UpstreamRepository["insertUpstreamIncident"];
+  updateUpstreamIncident!: UpstreamRepository["updateUpstreamIncident"];
 
   // F6b. Named for what they are rather than shortened, because `getRollups`
   // and `getRollupSetting` are already one letter apart and mean unrelated
@@ -771,6 +787,20 @@ class DbImpl {
     this.deleteDependency = this.dependencies.deleteDependency.bind(this.dependencies);
     this.getRollupSetting = this.dependencies.getRollupSetting.bind(this.dependencies);
     this.upsertRollupSetting = this.dependencies.upsertRollupSetting.bind(this.dependencies);
+
+    this.upstream = new UpstreamRepository(this.knex);
+    this.getUpstreamProviders = this.upstream.getUpstreamProviders.bind(this.upstream);
+    this.getUpstreamProviderById = this.upstream.getUpstreamProviderById.bind(this.upstream);
+    this.insertUpstreamProvider = this.upstream.insertUpstreamProvider.bind(this.upstream);
+    this.updateUpstreamProvider = this.upstream.updateUpstreamProvider.bind(this.upstream);
+    this.setUpstreamProviderPollState = this.upstream.setUpstreamProviderPollState.bind(this.upstream);
+    this.deleteUpstreamProvider = this.upstream.deleteUpstreamProvider.bind(this.upstream);
+    this.getUpstreamIncidents = this.upstream.getUpstreamIncidents.bind(this.upstream);
+    this.getUpstreamIncidentsOverlapping = this.upstream.getUpstreamIncidentsOverlapping.bind(this.upstream);
+    this.getUpstreamIncidentByExternalId = this.upstream.getUpstreamIncidentByExternalId.bind(this.upstream);
+    this.getUpstreamIncidentById = this.upstream.getUpstreamIncidentById.bind(this.upstream);
+    this.insertUpstreamIncident = this.upstream.insertUpstreamIncident.bind(this.upstream);
+    this.updateUpstreamIncident = this.upstream.updateUpstreamIncident.bind(this.upstream);
 
     this.rollups = new RollupsRepository(this.knex);
     this.getRollupState = this.rollups.getRollupState.bind(this.rollups);
