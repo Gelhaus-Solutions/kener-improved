@@ -18,6 +18,11 @@ function sources(overrides: Partial<MetricsSources> = {}): MetricsSources {
       { org_id: 1, monitor_tag: "api", last_sample_at: NOW - 60 },
       { org_id: 1, monitor_tag: "new", last_sample_at: null },
     ],
+    samples: async () => [
+      { org_id: 1, monitor_tag: "api", status: "DOWN", samples: 3, timed: 1, latency_sum: 900, latency_max: 900 },
+      { org_id: 1, monitor_tag: "api", status: "UP", samples: 12, timed: 12, latency_sum: 1200, latency_max: 180 },
+      { org_id: 1, monitor_tag: "push", status: "UP", samples: 15, timed: 0, latency_sum: 0, latency_max: null },
+    ],
     probeAgents: async () => [
       { org_id: 1, name: "fra-1", region_id: 2, status: "ACTIVE", last_seen_at: NOW - 400 },
       { org_id: 1, name: "never", region_id: 3, status: "ACTIVE", last_seen_at: null },
@@ -97,6 +102,18 @@ describe("collectMetrics", () => {
     expect(lineOf(text, 'kener_dependency_up{dependency="redis"}')).toMatch(/ 0$/);
     expect(lineOf(text, 'kener_event_deliveries{org_id="1",consumer="webhooks",status="DEAD"}')).toMatch(/ 4$/);
     expect(lineOf(text, 'kener_db_pool_connections{pool="web",state="used"}')).toMatch(/ 2$/);
+  });
+
+  it("counts each monitor's recent samples by status, and its latency over the samples that carried one", async () => {
+    const text = renderPrometheus(await collectMetrics(sources()));
+
+    expect(lineOf(text, 'kener_monitor_samples{org_id="1",monitor_tag="api",status="DOWN"}')).toMatch(/ 3$/);
+    expect(lineOf(text, 'kener_monitor_samples{org_id="1",monitor_tag="api",status="UP"}')).toMatch(/ 12$/);
+    expect(lineOf(text, 'kener_monitor_latency_avg_ms{org_id="1",monitor_tag="api"}')).toMatch(/ 161\.53846/);
+    expect(lineOf(text, 'kener_monitor_latency_max_ms{org_id="1",monitor_tag="api"}')).toMatch(/ 900$/);
+    expect(lineOf(text, 'kener_monitor_samples{org_id="1",monitor_tag="push",status="UP"}')).toMatch(/ 15$/);
+    expect(text).not.toContain('kener_monitor_latency_avg_ms{org_id="1",monitor_tag="push"}');
+    expect(text).toContain("# HELP kener_monitor_samples Samples of each monitor in the last 15 minutes");
   });
 
   it("reports a failing source as down and still answers with the others", async () => {

@@ -1,4 +1,9 @@
 import type { Metric } from "./prometheus.js";
+import type { RecentSampleStat } from "../db/repositories/monitoring.js";
+
+/** How far back the per-monitor sample counts and latencies reach. */
+export const SAMPLE_WINDOW_SECONDS = 900;
+const WINDOW = `${SAMPLE_WINDOW_SECONDS / 60} minutes`;
 
 /** I2o. What the instance reads to describe itself. Each source may fail alone; the scrape still answers. */
 export interface MetricsSources {
@@ -7,6 +12,8 @@ export interface MetricsSources {
   dependencies(): Promise<{ database: boolean; redis: boolean }>;
   queues(): Promise<Array<{ queue: string; counts: Record<string, number>; oldestWaitingAt: number | null }>>;
   monitors(): Promise<Array<{ org_id: number; monitor_tag: string; last_sample_at: number | null }>>;
+  /** Merged-region samples of the last SAMPLE_WINDOW_SECONDS, per monitor and status. */
+  samples(): Promise<RecentSampleStat[]>;
   probeAgents(): Promise<
     Array<{ org_id: number; name: string; region_id: number; status: string; last_seen_at: number | null }>
   >;
@@ -49,10 +56,11 @@ const age = (now: number, at: number | null | undefined): number | null =>
 
 export async function collectMetrics(sources: MetricsSources): Promise<Metric[]> {
   const now = sources.now();
-  const [dependencies, queues, monitors, probeAgents, deliveries, rollups] = await Promise.all([
+  const [dependencies, queues, monitors, samples, probeAgents, deliveries, rollups] = await Promise.all([
     settle(() => sources.dependencies()),
     settle(() => sources.queues()),
     settle(() => sources.monitors()),
+    settle(() => sources.samples()),
     settle(() => sources.probeAgents()),
     settle(() => sources.deliveries()),
     settle(() => sources.rollups()),
@@ -64,7 +72,7 @@ export async function collectMetrics(sources: MetricsSources): Promise<Metric[]>
     pools = undefined;
   }
 
-  const read = { dependencies, queues, monitors, probe_agents: probeAgents, deliveries, rollups, pools };
+  const read = { dependencies, queues, monitors, samples, probe_agents: probeAgents, deliveries, rollups, pools };
   const metrics: Metric[] = [
     gauge(
       "kener_metrics_source_up",
@@ -115,6 +123,51 @@ export async function collectMetrics(sources: MetricsSources): Promise<Metric[]>
       gauge("kener_monitors_without_samples", "Active monitors that have never reported a sample.", [
         { value: monitors.filter((m) => m.last_sample_at === null).length },
       ]),
+    );
+  }
+
+  if (samples) {
+    const latency = new Map<
+      string,
+      { org_id: number; monitor_tag: string; timed: number; sum: number; max: number | null }
+    >();
+    for (const row of samples) {
+      const key = `${row.org_id}\u0000${row.monitor_tag}`;
+      const entry = latency.get(key) ?? {
+        org_id: row.org_id,
+        monitor_tag: row.monitor_tag,
+        timed: 0,
+        sum: 0,
+        max: null,
+      };
+      entry.timed += row.timed;
+      entry.sum += row.latency_sum;
+      if (row.latency_max !== null) entry.max = Math.max(entry.max ?? row.latency_max, row.latency_max);
+      latency.set(key, entry);
+    }
+    const timed = [...latency.values()].filter((entry) => entry.timed > 0);
+    metrics.push(
+      gauge(
+        "kener_monitor_samples",
+        `Samples of each monitor in the last ${WINDOW}, by status, as the status page counts them.`,
+        samples.map(({ org_id, monitor_tag, status, samples: value }) => ({
+          labels: { org_id, monitor_tag, status },
+          value,
+        })),
+      ),
+      gauge(
+        "kener_monitor_latency_avg_ms",
+        `Mean latency of each monitor's samples in the last ${WINDOW}; absent when none carried one.`,
+        timed.map(({ org_id, monitor_tag, sum, timed: count }) => ({
+          labels: { org_id, monitor_tag },
+          value: sum / count,
+        })),
+      ),
+      gauge(
+        "kener_monitor_latency_max_ms",
+        `Highest latency of each monitor's samples in the last ${WINDOW}; absent when none carried one.`,
+        timed.map(({ org_id, monitor_tag, max }) => ({ labels: { org_id, monitor_tag }, value: max ?? 0 })),
+      ),
     );
   }
 
