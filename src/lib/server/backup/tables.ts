@@ -78,6 +78,7 @@ export const BACKUP_TABLES: readonly BackupTable[] = [
   config("incident_monitors"),
   config("incident_comments"),
   config("incident_postmortems"),
+  config("incident_links"),
   config("incident_templates"),
   config("incident_roles"),
   config("monitor_alerts_v2"),
