@@ -40,6 +40,8 @@ interface NewUserInput {
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// RFC 5321 address limit. Checked before the regex, which is quadratic on long dotted input.
+const MAX_EMAIL_LENGTH = 254;
 
 const normalizeEmail = (email: string): string => email.trim().toLowerCase();
 const normalizeName = (name: string): string => name.trim().replace(/\s+/g, " ");
@@ -49,7 +51,7 @@ const validateEmailOrThrow = (email: string): string => {
   if (!normalizedEmail) {
     throw new Error("Email cannot be empty");
   }
-  if (!EMAIL_REGEX.test(normalizedEmail)) {
+  if (normalizedEmail.length > MAX_EMAIL_LENGTH || !EMAIL_REGEX.test(normalizedEmail)) {
     throw new Error("Please enter a valid email address");
   }
   return normalizedEmail;
@@ -381,6 +383,7 @@ export const ManualUpdateUserData = async (
  * moved on now returns null instead of being honoured.
  */
 export const GetLoggedInSession = async (cookies: Cookies): Promise<UserRecordPublic | null> => {
+<<<<<<< HEAD
   const resolved = await ResolveSession(cookies);
   return resolved ? resolved.user : null;
 };
@@ -388,6 +391,24 @@ export const GetLoggedInSession = async (cookies: Cookies): Promise<UserRecordPu
 /** The session itself, for callers that need its id or its MFA level. */
 export const GetLoggedInSessionFull = async (cookies: Cookies) => {
   return await ResolveSession(cookies);
+=======
+  let tokenData = cookies.get("kener-user");
+  if (!!!tokenData) {
+    return null;
+  }
+  const tokenUser = await VerifyToken(tokenData);
+  if (!tokenUser || tokenUser.type !== "session") {
+    return null;
+  }
+  const userDB = await db.getUserByEmail(tokenUser.email);
+  if (!userDB) {
+    return null;
+  }
+  if (!userDB.is_active) {
+    return null;
+  }
+  return userDB;
+>>>>>>> 292e2ad179521cc77008d46437440909fb0fd1bc
 };
 
 //given a limit return total pages
