@@ -38,9 +38,13 @@ vi.mock("$lib/server/controllers/oidcController", async (importOriginal) => ({
 
 import db from "$lib/server/db/db";
 import GC from "$lib/global-constants";
+<<<<<<< HEAD
 import { enterOrg, DEFAULT_ORG_ID } from "$lib/server/db/orgContext";
 import { defaultOrgKnex } from "$lib/server/db/repositories/testSupport";
 import { CreateSession } from "$lib/server/controllers/sessionController";
+=======
+import { GenerateSessionToken } from "$lib/server/controllers/commonController";
+>>>>>>> 292e2ad179521cc77008d46437440909fb0fd1bc
 import { GetMonitorsParsed } from "$lib/server/controllers/monitorsController";
 import { GetNowTimestampUTC, GetMinuteStartNowTimestampUTC } from "$lib/server/tool";
 import { seed as seedPermissions } from "../../../../../seeds/permissions";
@@ -733,6 +737,11 @@ beforeAll(async () => {
   await seedPermissions(knex);
   await seedRoles(knex);
   await seed();
+<<<<<<< HEAD
+=======
+  const token = await GenerateSessionToken((await db.getUserByEmail(ADMIN_EMAIL))!);
+  adminCookies = { get: (name: string) => (name === "kener-user" ? token : undefined) } as unknown as Cookies;
+>>>>>>> 292e2ad179521cc77008d46437440909fb0fd1bc
 });
 
 afterAll(async () => {
