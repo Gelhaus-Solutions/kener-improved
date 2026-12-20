@@ -19,10 +19,14 @@ const { subscriberQueue } = vi.hoisted(() => ({ subscriberQueue: { push: vi.fn()
 vi.mock("$lib/server/queues/subscriberQueue", () => ({ default: subscriberQueue }));
 
 import db from "$lib/server/db/db";
+<<<<<<< HEAD
 import { enterOrg, DEFAULT_ORG_ID } from "$lib/server/db/orgContext";
 import { defaultOrgKnex } from "$lib/server/db/repositories/testSupport";
 import { CreateSession } from "$lib/server/controllers/sessionController";
 import { InvalidateSiteDataCache } from "$lib/server/cache/siteDataCache";
+=======
+import { GenerateSessionToken } from "$lib/server/controllers/commonController";
+>>>>>>> 5a8d413bb81e63097585c35807f5945ba96e5b09
 import { GetLayoutServerData, type LayoutServerData } from "$lib/server/controllers/layoutController";
 import { GetPageDashboardData } from "$lib/server/controllers/dashboardController";
 import {
@@ -170,8 +174,12 @@ beforeAll(async () => {
         await knex("users").insert({ email, name: role, password_hash: "x", is_active: 1, is_verified: 1 }, ["id"])
       ).map((r: { id: number }) => r.id);
       await knex("users_roles").insert({ users_id: userId, roles_id: role });
+<<<<<<< HEAD
       // Fork: a signed-in viewer holds a session row, not a bare signed token.
       ({ token } = await CreateSession({ userId }));
+=======
+      token = await GenerateSessionToken((await db.getUserByEmail(email))!);
+>>>>>>> 5a8d413bb81e63097585c35807f5945ba96e5b09
     }
     cookies[viewer] = sessionCookie(token) as unknown as Cookies;
     layouts[viewer] = await GetLayoutServerData(cookies[viewer], new Request("http://localhost/"));

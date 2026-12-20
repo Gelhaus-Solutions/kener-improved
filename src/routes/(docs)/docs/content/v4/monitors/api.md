@@ -31,7 +31,11 @@ API monitors send HTTP requests and evaluate the response with JavaScript.
 | `eval`                | `string` (JS function)                         | built-in default | Receives response details                                                                                                                                      |
 
 > [!WARNING]
+<<<<<<< HEAD
 > Header, body, URL and proxy values support `$SECRET` env substitution. If the URL (or an `http://` proxy) is unencrypted, the substituted secrets are sent in cleartext: use `https://` unless the endpoint is on a trusted network.
+=======
+> Header, body, URL and proxy values support `$SECRET` env substitution: `$SECRET` reads the environment variable `KENER_VAR_SECRET` (see [custom variables](/docs/v4/setup/environment-variables#custom-variables)). If the URL (or an `http://` proxy) is unencrypted, the substituted secrets are sent in cleartext — use `https://` unless the endpoint is on a trusted network.
+>>>>>>> 5a8d413bb81e63097585c35807f5945ba96e5b09
 
 ## Default eval behavior {#default-eval}
 
