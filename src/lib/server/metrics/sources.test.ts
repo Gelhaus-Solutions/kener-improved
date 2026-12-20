@@ -23,6 +23,7 @@ vi.mock("$lib/server/redisConnector", () => ({
 import db from "$lib/server/db/db";
 import { defaultOrgKnex } from "$lib/server/db/repositories/testSupport";
 import { defaultMetricsSources as sources } from "./sources";
+import { GetNowTimestampUTC } from "$lib/server/tool";
 
 const migrations = import.meta.glob<Knex.Migration>("/migrations/*.ts", { eager: true });
 const knex = defaultOrgKnex((db as unknown as { knex: Knex }).knex);
@@ -72,6 +73,42 @@ describe("defaultMetricsSources", () => {
       { org_id: 1, monitor_tag: "metrics-api", last_sample_at: 1_800_000_000 },
       { org_id: 1, monitor_tag: "metrics-new", last_sample_at: null },
     ]);
+  });
+
+  it("groups the last fifteen minutes of merged samples by monitor and status, and nothing older or regional", async () => {
+    const now = GetNowTimestampUTC();
+    const row = (timestamp: number, status: string, latency: number | null, region_id = 0) => ({
+      monitor_tag: "metrics-new",
+      region_id,
+      timestamp,
+      status,
+      latency,
+      type: "REALTIME",
+    });
+    await knex("monitoring_data").insert([
+      row(now - 60, "UP", 10),
+      row(now - 120, "UP", 30),
+      row(now - 180, "DOWN", null),
+      row(now - 240, "DOWN", 50, 2),
+      row(now - 3600, "DOWN", 70),
+    ]);
+    try {
+      const stats = (await sources.samples()).filter((s) => s.monitor_tag === "metrics-new");
+      expect(stats.sort((a, b) => a.status.localeCompare(b.status))).toEqual([
+        {
+          org_id: 1,
+          monitor_tag: "metrics-new",
+          status: "DOWN",
+          samples: 1,
+          timed: 0,
+          latency_sum: 0,
+          latency_max: null,
+        },
+        { org_id: 1, monitor_tag: "metrics-new", status: "UP", samples: 2, timed: 2, latency_sum: 40, latency_max: 30 },
+      ]);
+    } finally {
+      await knex("monitoring_data").where({ monitor_tag: "metrics-new" }).del();
+    }
   });
 
   it("reads the probe agents", async () => {

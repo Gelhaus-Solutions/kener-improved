@@ -191,6 +191,7 @@ class DbImpl {
   getReportingRegions!: MonitoringRepository["getReportingRegions"];
   hasRecentMergedData!: MonitoringRepository["hasRecentMergedData"];
   getLatestMonitoringDataAllActive!: MonitoringRepository["getLatestMonitoringDataAllActive"];
+  getRecentSampleStats!: MonitoringRepository["getRecentSampleStats"];
   getLastHeartbeat!: MonitoringRepository["getLastHeartbeat"];
   getAggregatedMonitoringData!: MonitoringRepository["getAggregatedMonitoringData"];
   getLastStatusBefore!: MonitoringRepository["getLastStatusBefore"];
@@ -894,6 +895,7 @@ class DbImpl {
     this.getReportingRegions = this.monitoring.getReportingRegions.bind(this.monitoring);
     this.hasRecentMergedData = this.monitoring.hasRecentMergedData.bind(this.monitoring);
     this.getLatestMonitoringDataAllActive = this.monitoring.getLatestMonitoringDataAllActive.bind(this.monitoring);
+    this.getRecentSampleStats = this.monitoring.getRecentSampleStats.bind(this.monitoring);
     this.getLastHeartbeat = this.monitoring.getLastHeartbeat.bind(this.monitoring);
     this.getAggregatedMonitoringData = this.monitoring.getAggregatedMonitoringData.bind(this.monitoring);
     this.getLastStatusBefore = this.monitoring.getLastStatusBefore.bind(this.monitoring);
