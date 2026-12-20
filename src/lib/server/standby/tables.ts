@@ -70,6 +70,7 @@ export const SNAPSHOT_TABLES = [
   "incident_monitors",
   "incident_comments",
   "incident_postmortems",
+  "incident_links",
   "maintenances",
   "maintenances_events",
   "maintenance_monitors",

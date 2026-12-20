@@ -84,6 +84,33 @@ You can edit:
 
 Save changes to apply them immediately.
 
+## Related links {#related-links}
+
+Attach the postmortem, the tracker ticket or a vendor advisory. A link stays internal until it is published; published links show on the incident's public page.
+
+| Field       | Value                                                   |
+| :---------- | :------------------------------------------------------ |
+| `label`     | Required, up to 255 characters                          |
+| `url`       | Required, an absolute `http` or `https` URL             |
+| `kind`      | `POSTMORTEM`, `TICKET`, `ADVISORY` or `OTHER` (default) |
+| `is_public` | `true` shows it on the status page; defaults to `false` |
+
+| Method   | Path                                              |
+| :------- | :------------------------------------------------ |
+| `GET`    | `/api/v5/incidents/{incident_id}/links`           |
+| `POST`   | `/api/v5/incidents/{incident_id}/links`           |
+| `PATCH`  | `/api/v5/incidents/{incident_id}/links/{link_id}` |
+| `DELETE` | `/api/v5/incidents/{incident_id}/links/{link_id}` |
+
+```bash
+curl -X POST https://your-kener.com/api/v5/incidents/42/links \
+  -H "Authorization: Bearer $KENER_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"label": "Vendor advisory", "url": "https://status.vendor.example/incidents/123", "kind": "ADVISORY", "is_public": true}'
+```
+
+Reads need `incidents.read`, writes `incidents.write`. Every change emits `incident.updated` to [event webhooks](/docs/v4/event-webhooks).
+
 ## Delete incident {#delete-incident}
 
 **Affected Services:**
