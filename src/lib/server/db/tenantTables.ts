@@ -39,6 +39,8 @@ export const TENANT_TABLES: ReadonlySet<string> = new Set([
   "pages_monitors",
   "incident_monitors",
   "incident_comments",
+  // KENER-80. Who held which role on one tenant's incident.
+  "incident_roles",
   "maintenance_monitors",
   "maintenances_events",
   "monitor_alerts_config_triggers",
