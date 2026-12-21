@@ -1,14 +1,24 @@
 import type { PageServerLoad } from "./$types";
+<<<<<<< HEAD
 import { VerifyToken } from "$lib/server/controllers/commonController.js";
 import { EndSession } from "$lib/server/controllers/sessionController.js";
+=======
+import { CookieConfig, VerifyToken } from "$lib/server/controllers/commonController.js";
+>>>>>>> 5a8d413bb81e63097585c35807f5945ba96e5b09
 import db from "$lib/server/db/db.js";
 import { GetUserPasswordHashById } from "$lib/server/controllers/userController.js";
 
 export const load: PageServerLoad = async ({ url, cookies }) => {
+<<<<<<< HEAD
   // Clear any existing session. Goes through EndSession so the session row is
   // revoked too: deleting the cookie alone would leave a live session behind
   // that somebody with a copy of it could keep using.
   await EndSession(cookies, "invitation_accepted");
+=======
+  // Clear any existing session
+  const { name, ...options } = CookieConfig();
+  cookies.delete(name, options);
+>>>>>>> 5a8d413bb81e63097585c35807f5945ba96e5b09
 
   const view = url.searchParams.get("view") || "";
   const token = url.searchParams.get("token") || "";
