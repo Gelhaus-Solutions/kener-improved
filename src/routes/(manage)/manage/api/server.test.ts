@@ -21,9 +21,13 @@ const { listContainers } = vi.hoisted(() => ({ listContainers: vi.fn(async () =>
 vi.mock("$lib/server/docker", async (importOriginal) => ({ ...(await importOriginal<object>()), listContainers }));
 
 import db from "$lib/server/db/db";
+<<<<<<< HEAD
 import { enterOrg, DEFAULT_ORG_ID } from "$lib/server/db/orgContext";
 import { defaultOrgKnex } from "$lib/server/db/repositories/testSupport";
 import { CreateSession } from "$lib/server/controllers/sessionController";
+=======
+import { GenerateSessionToken } from "$lib/server/controllers/commonController";
+>>>>>>> 5a8d413bb81e63097585c35807f5945ba96e5b09
 import { seed as seedPermissions } from "../../../../../seeds/permissions";
 import { seed as seedRoles } from "../../../../../seeds/roles";
 import { POST } from "./+server";
@@ -156,10 +160,14 @@ beforeAll(async () => {
     await knex("users").insert({ email, name: role, password_hash: "x", is_active: 1, is_verified: 1 });
     const user = (await db.getUserByEmail(email))!;
     await knex("users_roles").insert({ users_id: user.id, roles_id: role });
+<<<<<<< HEAD
     // Fork: an admin request needs a session row and membership of the org it acts
     // in, and a session that cleared a second factor ("idp" stands in for one).
     await knex("org_members").insert({ user_id: user.id, org_id: DEFAULT_ORG_ID });
     const { token } = await CreateSession({ userId: user.id, activeOrgId: DEFAULT_ORG_ID, mfaLevel: "idp" });
+=======
+    const token = await GenerateSessionToken(user);
+>>>>>>> 5a8d413bb81e63097585c35807f5945ba96e5b09
     cookies[role] = { get: (name: string) => (name === "kener-user" ? token : undefined) } as unknown as Cookies;
   }
   const monitor = { status: "ACTIVE", is_hidden: "NO", default_status: "UP", cron: "* * * * *" };

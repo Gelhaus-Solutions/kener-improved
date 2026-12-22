@@ -1,6 +1,10 @@
 {
   "name": "kener",
+<<<<<<< HEAD
   "version": "4.1.5",
+=======
+  "version": "4.2.3",
+>>>>>>> 5a8d413bb81e63097585c35807f5945ba96e5b09
   "type": "module",
   "private": false,
   "license": "MIT",
@@ -96,8 +100,14 @@
     "concurrently": "^9.2.5",
     "cross-env": "^10.1.0",
     "date-picker-svelte": "^2.17.0",
+    "glob": "^14.0.3",
     "layerchart": "^2.0.0-next.43",
+<<<<<<< HEAD
     "postcss": "^8.5.32",
+=======
+    "npm-run-all": "^4.1.5",
+    "postcss": "^8.5.6",
+>>>>>>> 5a8d413bb81e63097585c35807f5945ba96e5b09
     "postcss-load-config": "^6.0.1",
     "prettier": "^3.10.1",
     "prettier-plugin-svelte": "^3.5.2",
@@ -165,8 +175,12 @@
     "figlet": "^1.12.0",
     "flexsearch": "^0.8.212",
     "front-matter": "^4.0.2",
+<<<<<<< HEAD
     "gamedig": "^5.3.3",
     "glob": "^14.0.6",
+=======
+    "gamedig": "^5.3.2",
+>>>>>>> 5a8d413bb81e63097585c35807f5945ba96e5b09
     "heic-convert": "^2.1.0",
     "highlight.js": "^11.12.0",
     "ioredis": "^5.11.1",
@@ -186,6 +200,7 @@
     "mysql2": "^3.24.6",
     "nanoid": "^5.1.16",
     "node-cache": "^5.1.2",
+<<<<<<< HEAD
     "nodemailer": "^10.5.0",
     "npm-run-all": "^4.1.5",
     "openid-client": "^6.9.0",
@@ -194,6 +209,12 @@
     "pg": "^8.23.1",
     "pg-pool": "^3.14.0",
     "pg-query-stream": "^4.17.1",
+=======
+    "nodemailer": "^10.3.1",
+    "openid-client": "^6.8.4",
+    "pg": "^8.16.3",
+    "pg-pool": "^3.10.1",
+>>>>>>> 5a8d413bb81e63097585c35807f5945ba96e5b09
     "ping": "^1.0.0",
     "qrcode": "^1.5.4",
     "quickjs-emscripten-core": "^0.32.0",
