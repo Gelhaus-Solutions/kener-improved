@@ -933,6 +933,7 @@ export class MonitoringRepository extends BaseRepository {
         SUM(CASE WHEN status = 'DEGRADED' THEN 1 ELSE 0 END) AS count_of_degraded,
         SUM(CASE WHEN status = 'MAINTENANCE' THEN 1 ELSE 0 END) AS count_of_maintenance,
         AVG(latency) AS avg_latency,
+        COUNT(latency) AS latency_count,
 				MAX(latency) AS max_latency,
 				MIN(latency) AS min_latency
       FROM monitoring_data
@@ -977,6 +978,7 @@ export class MonitoringRepository extends BaseRepository {
       countOfDegraded: Number(row.count_of_degraded) || 0,
       countOfMaintenance: Number(row.count_of_maintenance) || 0,
       avgLatency: Number(row.avg_latency) || 0,
+      latencyCount: Number(row.latency_count) || 0,
       maxLatency: Number(row.max_latency) || 0,
       minLatency: Number(row.min_latency) || 0,
     }));
@@ -1015,6 +1017,7 @@ export class MonitoringRepository extends BaseRepository {
         SUM(CASE WHEN status = 'DEGRADED' THEN 1 ELSE 0 END) AS count_of_degraded,
         SUM(CASE WHEN status = 'MAINTENANCE' THEN 1 ELSE 0 END) AS count_of_maintenance,
         AVG(latency) AS avg_latency,
+        COUNT(latency) AS latency_count,
         MAX(latency) AS max_latency,
         MIN(latency) AS min_latency
       FROM monitoring_data
@@ -1051,6 +1054,7 @@ export class MonitoringRepository extends BaseRepository {
       countOfDegraded: Number(row.count_of_degraded) || 0,
       countOfMaintenance: Number(row.count_of_maintenance) || 0,
       avgLatency: Number(row.avg_latency) || 0,
+      latencyCount: Number(row.latency_count) || 0,
       maxLatency: Number(row.max_latency) || 0,
       minLatency: Number(row.min_latency) || 0,
     }));
@@ -1075,6 +1079,7 @@ export class MonitoringRepository extends BaseRepository {
           .limit(lastX);
       })
       .select(
+<<<<<<< HEAD
         this.knexUnscoped.raw("SUM(CASE WHEN status = 'UP' THEN 1 ELSE 0 END) AS count_of_up"),
         this.knexUnscoped.raw("SUM(CASE WHEN status = 'DOWN' THEN 1 ELSE 0 END) AS count_of_down"),
         this.knexUnscoped.raw("SUM(CASE WHEN status = 'DEGRADED' THEN 1 ELSE 0 END) AS count_of_degraded"),
@@ -1082,6 +1087,16 @@ export class MonitoringRepository extends BaseRepository {
         this.knexUnscoped.raw("AVG(latency) AS avg_latency"),
         this.knexUnscoped.raw("MAX(latency) AS max_latency"),
         this.knexUnscoped.raw("MIN(latency) AS min_latency"),
+=======
+        this.knex.raw("SUM(CASE WHEN status = 'UP' THEN 1 ELSE 0 END) AS count_of_up"),
+        this.knex.raw("SUM(CASE WHEN status = 'DOWN' THEN 1 ELSE 0 END) AS count_of_down"),
+        this.knex.raw("SUM(CASE WHEN status = 'DEGRADED' THEN 1 ELSE 0 END) AS count_of_degraded"),
+        this.knex.raw("SUM(CASE WHEN status = 'MAINTENANCE' THEN 1 ELSE 0 END) AS count_of_maintenance"),
+        this.knex.raw("AVG(latency) AS avg_latency"),
+        this.knex.raw("COUNT(latency) AS latency_count"),
+        this.knex.raw("MAX(latency) AS max_latency"),
+        this.knex.raw("MIN(latency) AS min_latency"),
+>>>>>>> 4d665c7dbaff1c50c53c97b97fb8b6e3e7864f48
       )
       .from("last_records")
       .first();
@@ -1093,6 +1108,7 @@ export class MonitoringRepository extends BaseRepository {
       countOfDegraded: Number(result?.count_of_degraded) || 0,
       countOfMaintenance: Number(result?.count_of_maintenance) || 0,
       avgLatency: Number(result?.avg_latency) || 0,
+      latencyCount: Number(result?.latency_count) || 0,
       maxLatency: Number(result?.max_latency) || 0,
       minLatency: Number(result?.min_latency) || 0,
     };

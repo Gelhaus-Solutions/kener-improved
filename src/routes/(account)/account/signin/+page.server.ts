@@ -6,12 +6,16 @@ import {
   GetUserPasswordHashById,
   CreateFirstUser,
 } from "$lib/server/controllers/userController";
+<<<<<<< HEAD
 import { VerifyPassword } from "$lib/server/controllers/commonController";
 import { CreateSession, DefaultOrgForUser } from "$lib/server/controllers/sessionController";
 import { runWithOrg } from "$lib/server/db/orgContext";
 import db from "$lib/server/db/db";
 import { RequiresMfa } from "$lib/server/controllers/mfaController";
 import { IssueMfaChallenge } from "$lib/server/controllers/mfaChallenge";
+=======
+import { VerifyPassword, GenerateSessionToken, CookieConfig } from "$lib/server/controllers/commonController";
+>>>>>>> 4d665c7dbaff1c50c53c97b97fb8b6e3e7864f48
 import { GetOidcSettings } from "$lib/server/controllers/oidcController";
 import serverResolve from "$lib/server/resolver.js";
 import GC from "$lib/global-constants";
@@ -159,6 +163,7 @@ export const actions: Actions = {
       );
     }
 
+<<<<<<< HEAD
     // A correct password is not a sign-in when a second factor is enrolled. No
     // session is minted here: the user gets a five-minute challenge instead, and
     // only a valid code turns that into a session. Minting first and checking
@@ -186,6 +191,10 @@ export const actions: Actions = {
       ip: safeClientAddress(event),
       userAgent: request.headers.get("user-agent"),
     });
+=======
+    const token = await GenerateSessionToken(userDB);
+    const cookieConfig = CookieConfig();
+>>>>>>> 4d665c7dbaff1c50c53c97b97fb8b6e3e7864f48
     cookies.set(cookieConfig.name, token, {
       path: cookieConfig.path,
       maxAge: cookieConfig.maxAge,
@@ -227,6 +236,7 @@ export const actions: Actions = {
       return fail(500, { error: "Failed to create user", values: { name, email } });
     }
 
+<<<<<<< HEAD
     // Same capture as the login path: the first session on a new instance is
     // still a session somebody may later need to recognise on their device list.
     const { token, cookieConfig } = await CreateSession({
@@ -236,6 +246,10 @@ export const actions: Actions = {
       ip: safeClientAddress(event),
       userAgent: request.headers.get("user-agent"),
     });
+=======
+    const token = await GenerateSessionToken(userDB);
+    const cookieConfig = CookieConfig();
+>>>>>>> 4d665c7dbaff1c50c53c97b97fb8b6e3e7864f48
     cookies.set(cookieConfig.name, token, {
       path: cookieConfig.path,
       maxAge: cookieConfig.maxAge,

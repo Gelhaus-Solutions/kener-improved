@@ -2,7 +2,10 @@ import type { MaintenanceEventRecordDetailed, MonitorAlertConfigRecord, MonitorA
 import type { AlertVariableMap, SiteDataForNotification, SubscriptionVariableMap } from "./types.js";
 import GC from "../../global-constants.js";
 import type { SiteDataTransformed } from "../controllers/siteDataController.js";
+<<<<<<< HEAD
 import { formatInTimeZone } from "date-fns-tz";
+=======
+>>>>>>> 4d665c7dbaff1c50c53c97b97fb8b6e3e7864f48
 import mdToHTML from "../..//marked.js";
 import serverResolver from "../resolver.js";
 import { parseDbTimestamp } from "../tool.js";
@@ -72,9 +75,17 @@ function formatMaintenanceMarkdown(
   event: MaintenanceEventRecordDetailed,
   statusMessage: string,
 ): string {
+<<<<<<< HEAD
   // The quoted 'UTC' is a literal, not a format token, so the label cannot drift
   // away from the zone actually used above it.
   const dateFormat = "PPpp 'UTC'";
+=======
+  // Pin to UTC: the server timezone is not the reader's, so say which zone the time is in.
+  // Intl with timeZone:"UTC" ignores the host zone, so it is correct even on a DST server
+  // (formatInTimeZone goes through host-local date setters and can shift the spring-forward hour).
+  const utcFormat = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", dateStyle: "medium", timeStyle: "medium" });
+  const fmt = (ts: number) => utcFormat.format(new Date(ts * 1000)) + " UTC";
+>>>>>>> 4d665c7dbaff1c50c53c97b97fb8b6e3e7864f48
   let update = `Maintenance **${event.title}** ${statusMessage}\n\n`;
   if (!!event.description) {
     update = update + `${event.description}\n\n`;
@@ -83,8 +94,13 @@ function formatMaintenanceMarkdown(
   update = update + `| Setting | Value |\n`;
   update = update + `| :--- | :--- |\n`;
   update = update + `| **Monitors** | ${monitorNames} |\n`;
+<<<<<<< HEAD
   update = update + `| **Start Time** | ${formatInTimeZone(event.start_date_time * 1000, "UTC", dateFormat)} |\n`;
   update = update + `| **End Time** | ${formatInTimeZone(event.end_date_time * 1000, "UTC", dateFormat)} |\n`;
+=======
+  update = update + `| **Start Time** | ${fmt(event.start_date_time)} |\n`;
+  update = update + `| **End Time** | ${fmt(event.end_date_time)} |\n`;
+>>>>>>> 4d665c7dbaff1c50c53c97b97fb8b6e3e7864f48
   return mdToHTML(update);
 }
 
