@@ -25,6 +25,7 @@ export const GET: RequestHandler = async ({ request, locals }) => {
   }
 
   // auto mode
+<<<<<<< HEAD
   //
   // G4. Built from the host this sitemap was fetched on, falling back to the
   // configured `siteURL`. A sitemap listing another domain's URLs is worse than
@@ -32,8 +33,13 @@ export const GET: RequestHandler = async ({ request, locals }) => {
   // may ignore the file entirely.
   const siteURL = publicBaseUrlFromRequest(request, (await GetSiteDataByKey("siteURL")) as string | null);
   if (!siteURL) {
+=======
+  const savedSiteURL = (await GetSiteDataByKey("siteURL")) as string | null;
+  if (!savedSiteURL) {
+>>>>>>> 13352d565ef8aef9e1cdaef4fc847b1462f3b98d
     return new Response("Not found", { status: 404 });
   }
+  const siteURL = savedSiteURL.replace(/\/+$/, "");
 
   const locs: string[] = [];
 

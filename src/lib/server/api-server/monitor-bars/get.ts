@@ -6,7 +6,12 @@ import { GetMinuteStartNowTimestampUTC } from "$lib/server/tool";
 import type { StatusType } from "$lib/types/status";
 import GC from "$lib/global-constants";
 import type { MonitorBarResponse } from "$lib/server/api-server/monitor-bar/get";
-import { buildMonitorBarResponseFromRawData, parseIntParam } from "$lib/server/api-server/monitor-bar/shared";
+import {
+  buildMonitorBarResponseFromRawData,
+  getDayStarts,
+  parseIntParam,
+  queryByDay,
+} from "$lib/server/api-server/monitor-bar/shared";
 import {
   AttachSslCacheFields,
   GetLatestMonitoringDataAllActive,
@@ -24,7 +29,7 @@ interface MonitorBarsResponse {
 }
 
 /**
- * GET /dashboard-apis/monitor-bars?tags=tag1,tag2&days=90&endOfDayTodayAtTz=xxx
+ * GET /dashboard-apis/monitor-bars?tags=tag1,tag2&days=90&endOfDayTodayAtTz=xxx&timezone=America/New_York
  * Returns monitor-bar payloads for multiple tags in one request.
  */
 export default async function get(req: APIServerRequest): Promise<Response> {
@@ -55,9 +60,10 @@ export default async function get(req: APIServerRequest): Promise<Response> {
     return error(400, { message: `Maximum ${MAX_TAGS} tags are allowed` });
   }
 
-  const startTime = endOfDayTodayAtTz - days * 24 * 60 * 60;
+  const dayStarts = getDayStarts(days, endOfDayTodayAtTz, req.query.get("timezone"));
   const canSeeHidden = await CanSeeHiddenMonitors(await GetLoggedInSession(req.cookies));
 
+<<<<<<< HEAD
   // Resolve first, because everything below needs *physical* tags while the
   // caller may have asked with per-org slugs (KENER-127). The page hands the
   // browser `monitorTag`, which is the slug, and this endpoint used to match on
@@ -75,6 +81,14 @@ export default async function get(req: APIServerRequest): Promise<Response> {
   const [latestDataAll, aggregatedData] = await Promise.all([
     GetLatestMonitoringDataAllActive(physicalTags),
     GetStatusCountsByIntervalGroupedByMonitor(physicalTags, startTime, 86400, days),
+=======
+  const [monitors, latestDataAll, aggregatedData] = await Promise.all([
+    db.getMonitors({ tags, status: GC.ACTIVE, is_hidden: canSeeHidden ? undefined : GC.NO }),
+    GetLatestMonitoringDataAllActive(tags),
+    queryByDay(dayStarts, (start, dayLength, runDays) =>
+      GetStatusCountsByIntervalGroupedByMonitor(tags, start, dayLength, runDays),
+    ),
+>>>>>>> 13352d565ef8aef9e1cdaef4fc847b1462f3b98d
   ]);
 
   const latestStatusByTag = new Map<string, StatusType>(
@@ -96,6 +110,7 @@ export default async function get(req: APIServerRequest): Promise<Response> {
       countOfDegraded: row.countOfDegraded,
       countOfMaintenance: row.countOfMaintenance,
       avgLatency: row.avgLatency,
+      latencyCount: row.latencyCount,
       maxLatency: row.maxLatency,
       minLatency: row.minLatency,
     });
@@ -104,6 +119,7 @@ export default async function get(req: APIServerRequest): Promise<Response> {
 
   const responseData: Record<string, MonitorBarResponse> = {};
   const monitorResults = await Promise.all(
+<<<<<<< HEAD
     tags.map(async (requested) => {
       const monitor = resolved.get(requested);
       if (!monitor) return null;
@@ -119,6 +135,22 @@ export default async function get(req: APIServerRequest): Promise<Response> {
       );
       return { tag: requested, payload };
     }),
+=======
+    tags
+      .filter((tag) => existingTags.has(tag))
+      .map(async (tag) => {
+        const monitor = monitorByTag.get(tag);
+        if (!monitor) return null;
+        const payload = buildMonitorBarResponseFromRawData(
+          monitor,
+          aggregatedByTag.get(tag) || [],
+          dayStarts,
+          latestStatusByTag.get(tag) || GC.NO_DATA,
+          monitor.monitor_type === "SSL" ? await AttachSslCacheFields(latestDataByTag.get(tag)) : null,
+        );
+        return { tag, payload };
+      }),
+>>>>>>> 13352d565ef8aef9e1cdaef4fc847b1462f3b98d
   );
 
   for (const result of monitorResults) {

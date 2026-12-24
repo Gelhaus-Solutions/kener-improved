@@ -713,6 +713,37 @@ export class MaintenancesRepository extends BaseRepository {
     return this.groupMaintenancesByIdForMonitorList(rows);
   }
 
+  /** Events of the same maintenance that are also upcoming and come first. */
+  private earlierUpcomingEvent(timestamp: number) {
+    const start = this.knex.ref("maintenances_events.start_date_time");
+    const id = this.knex.ref("maintenances_events.id");
+    return this.knex("maintenances_events as earlier")
+      .select(1)
+      .where("earlier.maintenance_id", this.knex.ref("maintenances_events.maintenance_id"))
+      .whereIn("earlier.status", [GC.SCHEDULED, GC.READY])
+      .andWhere("earlier.start_date_time", ">", timestamp)
+      .andWhere((before) =>
+        before
+          .where("earlier.start_date_time", "<", start)
+          .orWhere((tie) => tie.where("earlier.start_date_time", "=", start).andWhere("earlier.id", "<", id)),
+      );
+  }
+
+  /**
+   * Joins for the public maintenance lists: each event with its visible monitors, or global.
+   */
+  private visibleMaintenanceEvents(monitorTags: string[]) {
+    return this.knex("maintenances_events")
+      .join("maintenances", "maintenances_events.maintenance_id", "maintenances.id")
+      .leftJoin("maintenance_monitors", "maintenances_events.maintenance_id", "maintenance_monitors.maintenance_id")
+      .leftJoin("monitors", "maintenance_monitors.monitor_tag", "monitors.tag")
+      .where(function () {
+        this.where((tagged) =>
+          tagged.whereIn("maintenance_monitors.monitor_tag", monitorTags).andWhere("monitors.is_hidden", "NO"),
+        ).orWhere("maintenances.is_global", "YES");
+      });
+  }
+
   /**
    * Get past/completed maintenance events for a list of monitors
    * Returns maintenance events that ended within the specified days
@@ -724,7 +755,24 @@ export class MaintenancesRepository extends BaseRepository {
     daysInPast: number,
   ): Promise<MaintenanceEventsMonitorList[]> {
     const pastTimestamp = timestamp - daysInPast * 24 * 60 * 60;
+<<<<<<< HEAD
     const rows = await this.table("maintenances_events")
+=======
+    // The limit sits in a derived table so it counts events, not joined monitor rows.
+    const picked = this.visibleMaintenanceEvents(monitorTags)
+      .select("maintenances_events.id", "maintenances_events.end_date_time")
+      .andWhere("maintenances_events.end_date_time", "<", timestamp)
+      .andWhere("maintenances_events.end_date_time", ">=", pastTimestamp)
+      .whereIn("maintenances_events.status", [GC.COMPLETED])
+      .groupBy("maintenances_events.id", "maintenances_events.end_date_time")
+      .orderBy("maintenances_events.end_date_time", "desc")
+      .orderBy("maintenances_events.id", "desc")
+      .limit(limit)
+      .as("picked");
+
+    const rows = await this.visibleMaintenanceEvents(monitorTags)
+      .join(picked, "picked.id", "maintenances_events.id")
+>>>>>>> 13352d565ef8aef9e1cdaef4fc847b1462f3b98d
       .select(
         "maintenances_events.id",
         "maintenances.title",
@@ -741,19 +789,8 @@ export class MaintenancesRepository extends BaseRepository {
         "maintenances_events.updated_at",
         "maintenances.is_global as is_global",
       )
-      .join("maintenances", "maintenances_events.maintenance_id", "maintenances.id")
-      .leftJoin("maintenance_monitors", "maintenances_events.maintenance_id", "maintenance_monitors.maintenance_id")
-      .leftJoin("monitors", "maintenance_monitors.monitor_tag", "monitors.tag")
-      .where(function () {
-        this.where((tagged) =>
-          tagged.whereIn("maintenance_monitors.monitor_tag", monitorTags).andWhere("monitors.is_hidden", "NO"),
-        ).orWhere("maintenances.is_global", "YES");
-      })
-      .andWhere("maintenances_events.end_date_time", "<", timestamp)
-      .andWhere("maintenances_events.end_date_time", ">=", pastTimestamp)
-      .whereIn("maintenances_events.status", [GC.COMPLETED])
       .orderBy("maintenances_events.end_date_time", "desc")
-      .limit(limit);
+      .orderBy("maintenances_events.id", "desc");
 
     return this.groupMaintenancesByIdForMonitorList(rows);
   }
@@ -768,8 +805,31 @@ export class MaintenancesRepository extends BaseRepository {
     limit: number,
     daysInFuture: number,
   ): Promise<MaintenanceEventsMonitorList[]> {
+    if (limit <= 0) {
+      return [];
+    }
+
     const futureTimestamp = timestamp + daysInFuture * 24 * 60 * 60;
+<<<<<<< HEAD
     const rows = await this.table("maintenances_events")
+=======
+    // The limit sits in a derived table so it counts events, not joined monitor rows.
+    const picked = this.visibleMaintenanceEvents(monitorTags)
+      .select("maintenances_events.id", "maintenances_events.start_date_time")
+      .andWhere("maintenances.status", GC.ACTIVE)
+      .whereIn("maintenances_events.status", [GC.SCHEDULED, GC.READY])
+      .andWhere("maintenances_events.start_date_time", ">", timestamp)
+      .andWhere("maintenances_events.start_date_time", "<=", futureTimestamp)
+      .whereNotExists(this.earlierUpcomingEvent(timestamp))
+      .groupBy("maintenances_events.id", "maintenances_events.start_date_time")
+      .orderBy("maintenances_events.start_date_time", "asc")
+      .orderBy("maintenances_events.id", "asc")
+      .limit(limit)
+      .as("picked");
+
+    const rows = await this.visibleMaintenanceEvents(monitorTags)
+      .join(picked, "picked.id", "maintenances_events.id")
+>>>>>>> 13352d565ef8aef9e1cdaef4fc847b1462f3b98d
       .select(
         "maintenances_events.id",
         "maintenances.title",
@@ -787,20 +847,8 @@ export class MaintenancesRepository extends BaseRepository {
         "maintenances_events.status as status",
         "maintenances.is_global as is_global",
       )
-      .join("maintenances", "maintenances_events.maintenance_id", "maintenances.id")
-      .leftJoin("maintenance_monitors", "maintenances_events.maintenance_id", "maintenance_monitors.maintenance_id")
-      .leftJoin("monitors", "maintenance_monitors.monitor_tag", "monitors.tag")
-      .where(function () {
-        this.where((tagged) =>
-          tagged.whereIn("maintenance_monitors.monitor_tag", monitorTags).andWhere("monitors.is_hidden", "NO"),
-        ).orWhere("maintenances.is_global", "YES");
-      })
-      .andWhere("maintenances.status", GC.ACTIVE)
-      .whereIn("maintenances_events.status", [GC.SCHEDULED, GC.READY])
-      .andWhere("maintenances_events.start_date_time", ">", timestamp)
-      .andWhere("maintenances_events.start_date_time", "<=", futureTimestamp)
       .orderBy("maintenances_events.start_date_time", "asc")
-      .limit(limit);
+      .orderBy("maintenances_events.id", "asc");
 
     return this.groupMaintenancesByIdForMonitorList(rows);
   }

@@ -6,14 +6,23 @@ vi.mock("$lib/server/db/db", () => ({
     updateMonitor: vi.fn().mockResolvedValue(1),
     getMonitorsByTag: vi.fn(),
     getMonitors: vi.fn().mockResolvedValue([]),
+    getStatusCountsByIntervalGroupedByMonitor: vi.fn(),
   },
 }));
 
+vi.mock("$lib/server/cache/cache", () => ({
+  getCache: vi.fn(),
+  setCache: vi.fn(),
+  deleteCache: vi.fn(),
+}));
+
 import db from "$lib/server/db/db";
+import { getCache } from "$lib/server/cache/cache";
 import {
   CloneMonitor,
   CreateMonitor,
   CreateUpdateMonitor,
+  GetStatusCountsByIntervalGroupedByMonitor,
   MaskMonitorSecrets,
   mergeLatestMonitoringWithSslCache,
   RestoreMonitorSecrets,
@@ -397,6 +406,7 @@ describe("monitor type_data secrets", () => {
     });
   });
 });
+<<<<<<< HEAD
 
 describe("monitor save: API protocol settings (KENER-76)", () => {
   it("refuses a client certificate or key given as PEM, on create and update", async () => {
@@ -439,5 +449,20 @@ describe("monitor save: API protocol settings (KENER-76)", () => {
       }),
     );
     expect(mockedDb.insertMonitor).toHaveBeenCalledTimes(1);
+=======
+describe("GetStatusCountsByIntervalGroupedByMonitor cache", () => {
+  it("reads the database, not rows an older version cached without latencyCount", async () => {
+    const oldRows = [{ timestamp: 1000, monitor_tag: "a" }] as never;
+    const freshRows = [{ timestamp: 1000, monitor_tag: "a", latencyCount: 2 }] as never;
+    vi.mocked(getCache).mockImplementation(
+      async (key: string) => (key === "status_counts_grouped:a,b:1000:60:10" ? oldRows : null) as never,
+    );
+    mockedDb.getStatusCountsByIntervalGroupedByMonitor.mockResolvedValue(freshRows);
+
+    const result = await GetStatusCountsByIntervalGroupedByMonitor(["b", "a"], 1000, 60, 10);
+
+    expect(mockedDb.getStatusCountsByIntervalGroupedByMonitor).toHaveBeenCalledOnce();
+    expect(result).toEqual(freshRows);
+>>>>>>> 13352d565ef8aef9e1cdaef4fc847b1462f3b98d
   });
 });

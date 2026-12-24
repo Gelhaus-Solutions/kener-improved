@@ -89,6 +89,7 @@ export const load: PageServerLoad = async ({ params, parent }) => {
   const lastSampleTimestamp = lastStatus ? lastStatus.timestamp : nowSeconds;
   const lastSampleLatency = lastStatus?.latency ?? 0;
   const sslStatus = monitor.monitor_type === "SSL" ? await AttachSslCacheFields(lastStatus) : null;
+<<<<<<< HEAD
 
   // The status, however, is derived exactly as the status page derives it:
   // declared incidents and maintenances first, then C3's dependency rollup.
@@ -96,6 +97,20 @@ export const load: PageServerLoad = async ({ params, parent }) => {
   // the graph had moved read one way on the status page and another on its own -
   // and there was no way for a visitor to find out which was true.
   const dependencyView = await getMonitorDependencyView(monitor.tag, nowSeconds);
+=======
+  //use uptime calculator tool to parse
+  let item: TimestampStatusCount = {
+    ts: lastStatus ? lastStatus.timestamp : GetNowTimestampUTC(),
+    countOfUp: lastStatus && lastStatus.status === GC.UP ? 1 : 0,
+    countOfDown: lastStatus && lastStatus.status === GC.DOWN ? 1 : 0,
+    countOfDegraded: lastStatus && lastStatus.status === GC.DEGRADED ? 1 : 0,
+    countOfMaintenance: lastStatus && lastStatus.status === GC.MAINTENANCE ? 1 : 0,
+    avgLatency: lastStatus && lastStatus.latency ? lastStatus.latency : 0,
+    latencyCount: lastStatus && lastStatus.latency ? 1 : 0,
+    maxLatency: lastStatus && lastStatus.latency ? lastStatus.latency : 0,
+    minLatency: lastStatus && lastStatus.latency ? lastStatus.latency : 0,
+  };
+>>>>>>> 13352d565ef8aef9e1cdaef4fc847b1462f3b98d
 
   //get status summary
   let extendedTags: string[] = [];

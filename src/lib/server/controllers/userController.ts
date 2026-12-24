@@ -8,9 +8,13 @@ import { GetAllSiteData } from "./controller.js";
 import { siteDataToVariables } from "../notification/notification_utils.js";
 import sendEmail from "../notification/email_notification.js";
 import { GetGeneralEmailTemplateById } from "./generalTemplateController.js";
+<<<<<<< HEAD
 import { currentOrgIdOrDefault, runAcrossOrgs } from "../db/orgContext.js";
 import { roleIdFor } from "../db/provisionOrg.js";
 import { IsInstanceSuperadmin } from "./instanceController.js";
+=======
+import { permissions } from "../../allPerms.js";
+>>>>>>> 13352d565ef8aef9e1cdaef4fc847b1462f3b98d
 
 export interface UserUpdateInput {
   userID: number;
@@ -40,6 +44,8 @@ interface NewUserInput {
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// RFC 5321 address limit. Checked before the regex, which is quadratic on long dotted input.
+const MAX_EMAIL_LENGTH = 254;
 
 const normalizeEmail = (email: string): string => email.trim().toLowerCase();
 const normalizeName = (name: string): string => name.trim().replace(/\s+/g, " ");
@@ -49,7 +55,7 @@ const validateEmailOrThrow = (email: string): string => {
   if (!normalizedEmail) {
     throw new Error("Email cannot be empty");
   }
-  if (!EMAIL_REGEX.test(normalizedEmail)) {
+  if (normalizedEmail.length > MAX_EMAIL_LENGTH || !EMAIL_REGEX.test(normalizedEmail)) {
     throw new Error("Please enter a valid email address");
   }
   return normalizedEmail;
@@ -254,9 +260,15 @@ export const UpdatePassword = async (data: PasswordUpdateInput): Promise<number>
 };
 
 export const ManualUpdateUserData = async (
+<<<<<<< HEAD
   forUserId: number,
   data: ManualUserUpdateInput,
   actingUser?: { is_owner?: string } | null,
+=======
+  caller: Caller,
+  forUserId: number,
+  data: ManualUserUpdateInput,
+>>>>>>> 13352d565ef8aef9e1cdaef4fc847b1462f3b98d
 ): Promise<number | void> => {
   let forUser = await db.getUserById(forUserId);
   if (!forUser) {
@@ -315,6 +327,7 @@ export const ManualUpdateUserData = async (
         throw new Error(`Role "${roleId}" is not active`);
       }
     }
+<<<<<<< HEAD
     const result = await db.updateUserRoles(forUser.id, data.role_ids);
     // Their permissions just changed, so every session they hold must stop
     // being honoured. One write, and it also catches a session created while
@@ -353,6 +366,37 @@ export const ManualUpdateUserData = async (
   } else if (data.updateType == "password") {
     if (!data.password || !data.passwordPlain) throw new Error("Password is required");
     const result = await UpdatePassword({
+=======
+    requireHeldPermissions(
+      caller,
+      [...(await db.getUserPermissionIdsAllRoles(forUser.id)), ...(await rolePermissionIds(data.role_ids))],
+      "manualUpdate role",
+      forUser.id,
+    );
+    return await db.updateUserRoles(forUser.id, data.role_ids);
+  } else if (data.updateType == "is_active") {
+    if (data.is_active === undefined) throw new Error("is_active is required");
+    // Owner cannot be deactivated
+    if (forUser.is_owner === "YES" && Number(data.is_active) !== 1) {
+      throw new Error("Owner account cannot be deactivated");
+    }
+    requireHeldPermissions(
+      caller,
+      await db.getUserPermissionIdsAllRoles(forUser.id),
+      "manualUpdate is_active",
+      forUser.id,
+    );
+    return await db.updateUserIsActive(forUser.id, data.is_active);
+  } else if (data.updateType == "password") {
+    if (!data.password || !data.passwordPlain) throw new Error("Password is required");
+    if (forUser.id !== caller.id) {
+      if (forUser.is_owner === "YES") {
+        refuse(caller, "manualUpdate password", forUser.id, "Only the owner can set the owner's password");
+      }
+      RequireEveryPermission(caller, "manualUpdate password", forUser.id);
+    }
+    return await UpdatePassword({
+>>>>>>> 13352d565ef8aef9e1cdaef4fc847b1462f3b98d
       userID: forUser.id,
       newPassword: data.password,
       newPlainPassword: data.passwordPlain,
@@ -381,6 +425,7 @@ export const ManualUpdateUserData = async (
  * moved on now returns null instead of being honoured.
  */
 export const GetLoggedInSession = async (cookies: Cookies): Promise<UserRecordPublic | null> => {
+<<<<<<< HEAD
   const resolved = await ResolveSession(cookies);
   return resolved ? resolved.user : null;
 };
@@ -388,6 +433,24 @@ export const GetLoggedInSession = async (cookies: Cookies): Promise<UserRecordPu
 /** The session itself, for callers that need its id or its MFA level. */
 export const GetLoggedInSessionFull = async (cookies: Cookies) => {
   return await ResolveSession(cookies);
+=======
+  let tokenData = cookies.get("kener-user");
+  if (!!!tokenData) {
+    return null;
+  }
+  const tokenUser = await VerifyToken(tokenData);
+  if (!tokenUser || tokenUser.type !== "session") {
+    return null;
+  }
+  const userDB = await db.getUserByEmail(tokenUser.email);
+  if (!userDB) {
+    return null;
+  }
+  if (!userDB.is_active) {
+    return null;
+  }
+  return userDB;
+>>>>>>> 13352d565ef8aef9e1cdaef4fc847b1462f3b98d
 };
 
 //given a limit return total pages
@@ -399,7 +462,7 @@ export const GetTotalUserPages = async (limit: number): Promise<number> => {
 };
 
 //send invitation email to user for account creation
-export const SendInvitationEmail = async (email: string, role_ids: string[], name: string) => {
+export const SendInvitationEmail = async (caller: Caller, email: string, role_ids: string[], name: string) => {
   if (!role_ids || role_ids.length === 0) {
     throw new Error("At least one role is required");
   }
@@ -417,6 +480,7 @@ export const SendInvitationEmail = async (email: string, role_ids: string[], nam
 
   const normalizedEmail = validateEmailOrThrow(email);
   const normalizedName = validateNameOrThrow(name);
+  requireHeldPermissions(caller, await rolePermissionIds(role_ids), "createNewUser", normalizedEmail);
 
   // Check if user with this email already exists
   const existingUser = await db.getUserByEmail(normalizedEmail);
@@ -471,13 +535,14 @@ export const SendInvitationEmail = async (email: string, role_ids: string[], nam
 };
 
 //resend invitation email to existing user with blank password
-export const ResendInvitationEmail = async (email: string) => {
+export const ResendInvitationEmail = async (caller: Caller, email: string) => {
   const normalizedEmail = validateEmailOrThrow(email);
 
   const user = await db.getUserByEmail(normalizedEmail);
   if (!user) {
     throw new Error("User not found");
   }
+  requireHeldPermissions(caller, await db.getUserPermissionIdsAllRoles(user.id), "resendInvitation", user.id);
 
   const passwordData = await db.getUserPasswordHashById(user.id);
   if (passwordData && passwordData.password_hash !== "") {
@@ -605,7 +670,11 @@ export const CreateRole = async (data: { role_id: string; name: string }): Promi
   return created;
 };
 
-export const UpdateRole = async (roleId: string, data: { name?: string; status?: string }): Promise<RoleRecord> => {
+export const UpdateRole = async (
+  caller: Caller,
+  roleId: string,
+  data: { name?: string; status?: string },
+): Promise<RoleRecord> => {
   if (!roleId) {
     throw new Error("Role ID is required");
   }
@@ -633,10 +702,13 @@ export const UpdateRole = async (roleId: string, data: { name?: string; status?:
     if (data.status !== "ACTIVE" && data.status !== "INACTIVE") {
       throw new Error("Status must be ACTIVE or INACTIVE");
     }
-    updates.status = data.status;
+    if (data.status !== existing.status) {
+      requireHeldPermissions(caller, await rolePermissionIds([roleId]), "updateRole", roleId);
+      updates.status = data.status;
+    }
   }
 
-  if (Object.keys(updates).length === 0) {
+  if (data.name === undefined && data.status === undefined) {
     throw new Error("No valid fields to update");
   }
 
@@ -650,6 +722,7 @@ export const UpdateRole = async (roleId: string, data: { name?: string; status?:
 };
 
 export const DeleteRole = async (
+  caller: Caller,
   roleId: string,
   options: { action: "migrate"; targetRoleId: string } | { action: "remove" },
 ): Promise<{ success: true }> => {
@@ -665,6 +738,7 @@ export const DeleteRole = async (
   if (existing.readonly === 1) {
     throw new Error("Readonly roles cannot be deleted");
   }
+  requireHeldPermissions(caller, await rolePermissionIds([roleId]), "deleteRole", roleId);
 
   // Captured before anything moves. After `migrateUsersRole` or the cascade,
   // there is no longer a membership list to read, and these are exactly the
@@ -686,6 +760,12 @@ export const DeleteRole = async (
     if (targetRole.status !== "ACTIVE") {
       throw new Error("Cannot migrate users to an inactive role");
     }
+    requireHeldPermissions(
+      caller,
+      ["roles.assign_users", ...(await rolePermissionIds([targetRoleId]))],
+      "deleteRole migrate",
+      roleId,
+    );
     await db.migrateUsersRole(roleId, targetRoleId);
   }
 
@@ -715,7 +795,7 @@ export const GetRolePermissions = async (roleId: string) => {
   return await db.getRolePermissions(roleId);
 };
 
-export const UpdateRolePermissions = async (roleId: string, permissionIds: string[]) => {
+export const UpdateRolePermissions = async (caller: Caller, roleId: string, permissionIds: string[]) => {
   const role = await db.getRoleById(roleId);
   if (!role) {
     throw new Error(`Role "${roleId}" not found`);
@@ -728,6 +808,7 @@ export const UpdateRolePermissions = async (roleId: string, permissionIds: strin
   const current = await db.getRolePermissions(roleId);
   const currentIds = new Set(current.map((p) => p.permissions_id));
   const desiredIds = new Set(permissionIds);
+  requireHeldPermissions(caller, [...currentIds, ...desiredIds], "updateRolePermissions", roleId);
 
   // Add new permissions
   for (const pid of permissionIds) {
@@ -778,7 +859,7 @@ export const GetRoleUsers = async (roleId: string) => {
   return await db.getUsersByRoleId(roleId);
 };
 
-export const AddUserToRole = async (roleId: string, userId: number) => {
+export const AddUserToRole = async (caller: Caller, roleId: string, userId: number) => {
   const role = await db.getRoleById(roleId);
   if (!role) {
     throw new Error(`Role "${roleId}" not found`);
@@ -786,6 +867,7 @@ export const AddUserToRole = async (roleId: string, userId: number) => {
   if (role.status !== "ACTIVE") {
     throw new Error(`Role "${roleId}" is not active`);
   }
+  requireHeldPermissions(caller, await rolePermissionIds([roleId]), "addUserToRole", userId);
   // Check if user already in role
   const users = await db.getUsersByRoleId(roleId);
   if (users.some((u) => u.id === userId)) {
@@ -796,13 +878,14 @@ export const AddUserToRole = async (roleId: string, userId: number) => {
   return { success: true };
 };
 
-export const RemoveUserFromRole = async (roleId: string, userId: number) => {
+export const RemoveUserFromRole = async (caller: Caller, roleId: string, userId: number) => {
   if (roleId === "admin") {
     const user = await db.getUserById(userId);
     if (user && user.is_owner === "YES") {
       throw new Error("The owner cannot be removed from the admin role");
     }
   }
+  requireHeldPermissions(caller, await db.getUserPermissionIdsAllRoles(userId), "removeUserFromRole", userId);
   await db.removeUserFromRole(roleId, userId);
   await BumpUserEpoch(userId);
   return { success: true };
@@ -821,3 +904,48 @@ export const RequirePermission = (userPermissions: Set<string>, permissionId: st
     throw new Error("You do not have permission to perform this action");
   }
 };
+
+export interface Caller {
+  id: number;
+  permissions: Set<string>;
+}
+
+export class PermissionDeniedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PermissionDeniedError";
+  }
+}
+
+const ALL_PERMISSION_IDS = permissions.map((p) => p.id);
+
+const refuse = (caller: Caller, action: string, targetId: string | number, message: string): never => {
+  console.warn(`Refused ${action}: caller ${caller.id}, target ${JSON.stringify(targetId)}`);
+  throw new PermissionDeniedError(message);
+};
+
+const requireHeldPermissions = (
+  caller: Caller,
+  needed: Iterable<string>,
+  action: string,
+  targetId: string | number,
+): void => {
+  const missing = [...new Set(needed)].filter((id) => !caller.permissions.has(id));
+  if (missing.length > 0) {
+    refuse(
+      caller,
+      action,
+      targetId,
+      `You do not have permission to perform this action. Missing permissions: ${missing.join(", ")}`,
+    );
+  }
+};
+
+export const RequireAdvancedPermission = (caller: Caller, action: string, targetId: string): void =>
+  requireHeldPermissions(caller, ["advanced.write"], action, targetId);
+
+export const RequireEveryPermission = (caller: Caller, action: string, targetId: string | number): void =>
+  requireHeldPermissions(caller, ALL_PERMISSION_IDS, action, targetId);
+
+const rolePermissionIds = async (roleIds: string[]): Promise<string[]> =>
+  (await Promise.all(roleIds.map((id) => db.getRolePermissions(id)))).flat().map((p) => p.permissions_id);
