@@ -1328,7 +1328,7 @@ export const GetStatusCountsByIntervalGroupedByMonitor = async (
   // spent on the wrong side of the switch. See `cache/rollupCache.ts` for what
   // is wrong with it and what replaced it.
   const sortedTags = [...monitorTags].sort();
-  const cacheKey = `status_counts_grouped:${sortedTags.join(",")}:${startTimestamp}:${intervalInSeconds}:${numberOfPoints}`;
+  const cacheKey = `status_counts_grouped:v2:${sortedTags.join(",")}:${startTimestamp}:${intervalInSeconds}:${numberOfPoints}`;
   const cached = await getCache<Array<TimestampStatusCountByMonitor>>(cacheKey);
   if (cached) {
     return cached;

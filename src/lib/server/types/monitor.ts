@@ -95,6 +95,7 @@ export interface HeartbeatMonitorTypeData {
   downRemainingMinutes: number;
   degradedRemainingMinutes: number;
   secretString: string;
+<<<<<<< HEAD
   /**
    * B11. The schedule the job is expected to keep, as a cron pattern. Empty or
    * absent keeps the original interval behaviour, so existing monitors are
@@ -105,6 +106,9 @@ export interface HeartbeatMonitorTypeData {
   cronTimezone?: string;
   /** B11. Minutes past the expected time before a run counts as late. */
   graceMinutes?: number;
+=======
+  disableDegraded?: boolean;
+>>>>>>> af77acbf3632aa17662399d66fc5248b7bb1c9e7
 }
 
 export interface GroupMonitorMember {

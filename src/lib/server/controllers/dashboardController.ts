@@ -252,12 +252,62 @@ export interface PageDashboardData {
   metaPageDescription?: string;
 }
 
+<<<<<<< HEAD
 // `BuildPageStatus` lived here and collapsed the latest sample of every monitor
 // into one headline. It is gone: the same collapse now happens in
 // `incidents/pageStatus.ts`, over each component's *derived* status rather than
 // its raw sample, so an operator declaring a Partial Outage is reflected in the
 // headline and in the API answer identically. See ADR 0007 for the collapse
 // itself, which is unchanged.
+=======
+const BuildPageStatus = (latestData: Array<{ status?: string | null; latency?: number | null }>, nowTs: number) => {
+  let upsInLatestData = 0;
+  let downsInLatestData = 0;
+  let degradedsInLatestData = 0;
+  let maintenancesInLatestData = 0;
+  let latencySum = 0;
+  let maxLatency = 0;
+  let minLatency = Infinity;
+
+  for (const data of latestData) {
+    if (data.status === GC.UP) {
+      upsInLatestData++;
+    } else if (data.status === GC.DOWN) {
+      downsInLatestData++;
+    } else if (data.status === GC.DEGRADED) {
+      degradedsInLatestData++;
+    } else if (data.status === GC.MAINTENANCE) {
+      maintenancesInLatestData++;
+    }
+
+    const latency = data.latency || 0;
+    latencySum += latency;
+    if (latency > maxLatency) {
+      maxLatency = latency;
+    }
+    if (latency < minLatency) {
+      minLatency = latency;
+    }
+  }
+
+  const item: TimestampStatusCount = {
+    ts: nowTs,
+    countOfUp: upsInLatestData,
+    countOfDown: downsInLatestData,
+    countOfDegraded: degradedsInLatestData,
+    countOfMaintenance: maintenancesInLatestData,
+    avgLatency: latencySum / (latestData.length || 1),
+    latencyCount: latestData.length,
+    maxLatency,
+    minLatency: minLatency === Infinity ? 0 : minLatency,
+  };
+
+  return {
+    statusSummary: GetStatusSummary(item),
+    statusClass: GetStatusBgColor(item),
+  };
+};
+>>>>>>> af77acbf3632aa17662399d66fc5248b7bb1c9e7
 
 export const BuildNotificationPayload = (
   ongoingIncidents: IncidentForMonitorListWithComments[],
