@@ -42,7 +42,9 @@ The default mode. Set:
 - `degradedRemainingMinutes` (default `5`)
 - `downRemainingMinutes` (default `10`)
 
-`downRemainingMinutes` must be greater than `degradedRemainingMinutes`.
+`downRemainingMinutes` must be greater than `degradedRemainingMinutes`, unless you skip **DEGRADED** as described below.
+
+To go from **UP** straight to **DOWN**, turn on **Skip DEGRADED** in the admin UI, or set `type_data.disableDegraded` to `true` through the API. It is off by default. When it is on, only `downRemainingMinutes` counts, and it must be at least `1`. Kener keeps your `degradedRemainingMinutes` value for when you turn it off again.
 
 ## Expected schedule {#expected-schedule}
 
@@ -90,7 +92,15 @@ Otherwise, in order:
     - `diff > degradedRemainingMinutes` → **DEGRADED**
     - otherwise → **UP**
 
+<<<<<<< HEAD
 Latency is the reported `duration_ms` when the job sent one, and otherwise the elapsed time since the last heartbeat (ms).
+=======
+- `diff > downRemainingMinutes` → **DOWN**
+- `diff > degradedRemainingMinutes` and `disableDegraded` is not `true` → **DEGRADED**
+- otherwise → **UP**
+
+Latency is recorded as elapsed time since the last heartbeat (ms).
+>>>>>>> af77acbf3632aa17662399d66fc5248b7bb1c9e7
 
 ## Example {#example}
 

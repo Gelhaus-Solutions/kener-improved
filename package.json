@@ -1,6 +1,10 @@
 {
   "name": "kener",
+<<<<<<< HEAD
   "version": "4.1.5",
+=======
+  "version": "4.3.3",
+>>>>>>> af77acbf3632aa17662399d66fc5248b7bb1c9e7
   "type": "module",
   "private": false,
   "license": "MIT",
@@ -36,8 +40,14 @@
     "build-with-docs": "node scripts/build-sveltekit.js --with-docs && node scripts/build-server.js",
     "build:sveltekit": "vite build",
     "build:server": "node scripts/build-server.js",
+<<<<<<< HEAD
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && npm run check:scripts",
     "check:scripts": "tsc -p tsconfig.scripts.json --noEmit",
+=======
+    "build:sqlite": "npm --prefix node_modules/better-sqlite3 run build-release && npm run check:sqlite",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "check:sqlite": "node -e \"try { require('better-sqlite3')(':memory:').close() } catch (error) { console.error(error.message); process.exitCode = 1 }\"",
+>>>>>>> af77acbf3632aa17662399d66fc5248b7bb1c9e7
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "configure": "node build.js",
     "dev": "npm-run-all --parallel devschedule development",
@@ -45,7 +55,9 @@
     "devschedule": "vite-node src/lib/server/startup.ts",
     "generate-readme": "node scripts/generate-readme.js",
     "index-docs": "vite-node scripts/index-docs.ts",
+    "init:env": "node scripts/init-env.js",
     "migrate": "vite-node scripts/fix-migration-ext.ts && npx knex migrate:latest",
+    "postinstall": "node -e \"require('dotenv').config({ quiet: true }); if (!['postgresql://', 'mysql://'].some(prefix => process.env.DATABASE_URL?.startsWith(prefix))) process.exit(1)\" || npm run check:sqlite || npm run build:sqlite",
     "predev": "npm run seed",
     "prepare": "svelte-kit sync || echo ''",
     "preseed": "vite-node scripts/fix-migration-ext.ts && npx knex migrate:latest",
@@ -96,8 +108,14 @@
     "concurrently": "^9.2.5",
     "cross-env": "^10.1.0",
     "date-picker-svelte": "^2.17.0",
+    "glob": "^14.0.3",
     "layerchart": "^2.0.0-next.43",
+<<<<<<< HEAD
     "postcss": "^8.5.32",
+=======
+    "npm-run-all": "^4.1.5",
+    "postcss": "^8.5.6",
+>>>>>>> af77acbf3632aa17662399d66fc5248b7bb1c9e7
     "postcss-load-config": "^6.0.1",
     "prettier": "^3.10.1",
     "prettier-plugin-svelte": "^3.5.2",
@@ -122,6 +140,9 @@
   },
   "engines": {
     "node": ">=24.14.0"
+  },
+  "allowScripts": {
+    "better-sqlite3": false
   },
   "dependencies": {
     "@babel/runtime": "^7.29.14",
@@ -151,10 +172,17 @@
     "axios": "^1.21.1",
     "badge-maker": "^5.0.2",
     "bcrypt": "^6.0.0",
+<<<<<<< HEAD
     "better-sqlite3": "^12.11.1",
     "bits-ui": "^2.21.0",
     "bullmq": "^5.81.5",
     "cheerio": "^1.2.0",
+=======
+    "better-sqlite3": "^13.2.0",
+    "bits-ui": "^2.14.4",
+    "bullmq": "^5.66.2",
+    "cheerio": "^1.1.2",
+>>>>>>> af77acbf3632aa17662399d66fc5248b7bb1c9e7
     "croner": "^9.1.0",
     "date-fns": "^4.4.0",
     "date-fns-tz": "^3.2.0",
@@ -165,8 +193,12 @@
     "figlet": "^1.12.0",
     "flexsearch": "^0.8.212",
     "front-matter": "^4.0.2",
+<<<<<<< HEAD
     "gamedig": "^5.3.3",
     "glob": "^14.0.6",
+=======
+    "gamedig": "^5.3.2",
+>>>>>>> af77acbf3632aa17662399d66fc5248b7bb1c9e7
     "heic-convert": "^2.1.0",
     "highlight.js": "^11.12.0",
     "ioredis": "^5.11.1",
@@ -186,6 +218,7 @@
     "mysql2": "^3.24.6",
     "nanoid": "^5.1.16",
     "node-cache": "^5.1.2",
+<<<<<<< HEAD
     "nodemailer": "^10.5.0",
     "npm-run-all": "^4.1.5",
     "openid-client": "^6.9.0",
@@ -194,6 +227,12 @@
     "pg": "^8.23.1",
     "pg-pool": "^3.14.0",
     "pg-query-stream": "^4.17.1",
+=======
+    "nodemailer": "^10.3.1",
+    "openid-client": "^6.8.4",
+    "pg": "^8.16.3",
+    "pg-pool": "^3.10.1",
+>>>>>>> af77acbf3632aa17662399d66fc5248b7bb1c9e7
     "ping": "^1.0.0",
     "qrcode": "^1.5.4",
     "quickjs-emscripten-core": "^0.32.0",

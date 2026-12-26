@@ -2,8 +2,13 @@ import { json, error } from "@sveltejs/kit";
 import type { APIServerRequest } from "$lib/server/types/api-server";
 import { CanSeeHiddenMonitors, GetLoggedInSession } from "$lib/server/controllers/userController";
 import db from "$lib/server/db/db";
+<<<<<<< HEAD
 import { BeginningOfDay, GetMinuteStartNowTimestampUTC, GetMinuteStartTimestampUTC } from "$lib/server/tool";
 import { ResolveVisiblePublicMonitor } from "../../controllers/publicMonitorResolver.js";
+=======
+import { GetMonitorsParsed } from "../../controllers/monitorsController";
+import { ParseDayRange } from "../dayRange";
+>>>>>>> af77acbf3632aa17662399d66fc5248b7bb1c9e7
 import { ParseLatency } from "$lib/clientTools";
 
 interface DayDetailRequest {
@@ -26,7 +31,8 @@ function lttbDownsample(data: MinuteData[], targetPoints: number): MinuteData[] 
   }
 
   const sampled: MinuteData[] = [];
-  const bucketSize = (data.length - 2) / (targetPoints - 2);
+  // Multiply before dividing: a fractional bucket size can round one bucket short.
+  const bucketAt = (n: number) => Math.floor((n * (data.length - 2)) / (targetPoints - 2)) + 1;
 
   // Always keep first point
   sampled.push(data[0]);
@@ -35,12 +41,12 @@ function lttbDownsample(data: MinuteData[], targetPoints: number): MinuteData[] 
 
   for (let i = 0; i < targetPoints - 2; i++) {
     // Calculate bucket boundaries
-    const bucketStart = Math.floor((i + 1) * bucketSize) + 1;
-    const bucketEnd = Math.min(Math.floor((i + 2) * bucketSize) + 1, data.length - 1);
+    const bucketStart = bucketAt(i);
+    const bucketEnd = Math.min(bucketAt(i + 1), data.length - 1);
 
     // Calculate average point of next bucket (for triangle calculation)
     const nextBucketStart = bucketEnd;
-    const nextBucketEnd = Math.min(Math.floor((i + 3) * bucketSize) + 1, data.length);
+    const nextBucketEnd = Math.min(bucketAt(i + 2), data.length);
 
     let avgX = 0;
     let avgY = 0;
@@ -103,14 +109,7 @@ export default async function post(req: APIServerRequest): Promise<Response> {
     return error(400, { message: "tag is required" });
   }
 
-  const startOfDayTodayAtTz = req.body.startOfDayTodayAtTz
-    ? parseInt(req.body.startOfDayTodayAtTz || "0", 10)
-    : BeginningOfDay();
-
-  const nowAtTz =
-    GetMinuteStartTimestampUTC(
-      req.body.nowAtTz ? parseInt(req.body.nowAtTz || "0", 10) : GetMinuteStartNowTimestampUTC(),
-    ) + 60;
+  const { start: startOfDayTodayAtTz, end: nowAtTz } = ParseDayRange(req.body);
 
   // Visible, not merely existing (KENER-126), hidden ones included for a reader
   // whose role has monitors.read (upstream #697). Only `monitor.tag` is used

@@ -24,6 +24,7 @@
   import { onMount } from "svelte";
   import { resolve } from "$app/paths";
   import clientResolver from "$lib/client/resolver.js";
+  import { permissions } from "$lib/allPerms.js";
   import { page } from "$app/state";
   import { API_KEY_SCOPES, WILDCARD_SCOPE, parseScopes } from "$lib/apiScopes.js";
 
@@ -40,6 +41,8 @@
     rotated_from: number | null;
     revoked_at: number | null;
   }
+
+  let canIssueKeys = $derived(permissions.every((p) => page.data.userPermissions?.includes(p.id)));
 
   // State
   let apiKeys = $state<ApiKey[]>([]);
@@ -320,8 +323,13 @@
   <!-- Breadcrumb -->
 
   <!-- Header with Create Button -->
-  <div class="flex items-center justify-end">
-    <Button onclick={() => (showCreateDialog = true)}>
+  <div class="flex items-center justify-end gap-4">
+    {#if !canIssueKeys}
+      <p class="text-muted-foreground text-sm">
+        To create a key or turn one back on, you must hold every permission, as the admin role does.
+      </p>
+    {/if}
+    <Button disabled={!canIssueKeys} onclick={() => (showCreateDialog = true)}>
       <Plus class="h-4 w-4" />
       Create New API Key
     </Button>
@@ -431,7 +439,11 @@
                     </span>
                     <Switch
                       checked={apiKey.status === "ACTIVE"}
+<<<<<<< HEAD
                       disabled={!!apiKey.revoked_at}
+=======
+                      disabled={apiKey.status !== "ACTIVE" && !canIssueKeys}
+>>>>>>> af77acbf3632aa17662399d66fc5248b7bb1c9e7
                       onCheckedChange={() => updateStatus(apiKey)}
                     />
                   </div>

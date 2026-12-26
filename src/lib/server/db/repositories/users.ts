@@ -243,6 +243,7 @@ export class UsersRepository extends BaseRepository {
   }
 
   async updateUserRoles(id: number, roleIds: string[]): Promise<void> {
+<<<<<<< HEAD
     await this.table("users_roles").where("users_id", id).delete();
     if (roleIds.length > 0) {
       const inserts = roleIds.map((roleId) => ({
@@ -254,6 +255,21 @@ export class UsersRepository extends BaseRepository {
       await this.table("users_roles").insert(inserts);
     }
     await this.table("users").where({ id }).update({ updated_at: this.knexUnscoped.fn.now() });
+=======
+    await this.knex.transaction(async (trx) => {
+      await trx("users_roles").where("users_id", id).delete();
+      if (roleIds.length > 0) {
+        const inserts = roleIds.map((roleId) => ({
+          users_id: id,
+          roles_id: roleId,
+          created_at: trx.fn.now(),
+          updated_at: trx.fn.now(),
+        }));
+        await trx("users_roles").insert(inserts);
+      }
+      await trx("users").where({ id }).update({ updated_at: trx.fn.now() });
+    });
+>>>>>>> af77acbf3632aa17662399d66fc5248b7bb1c9e7
   }
 
   async updateUserIsActive(id: number, is_active: number): Promise<number> {
@@ -426,8 +442,18 @@ export class UsersRepository extends BaseRepository {
   }
 
   async migrateUsersRole(fromRoleId: string, toRoleId: string): Promise<void> {
+<<<<<<< HEAD
     // Find users who already have the target role to avoid duplicate PK
     const usersWithTarget = this.table("users_roles").where("roles_id", toRoleId).select("users_id");
+=======
+    // Find users who already have the target role to avoid duplicate PK.
+    // MySQL 8 only accepts the updated table in a subquery through a derived table that DISTINCT keeps separate.
+    const targetHolders = this.knex("users_roles")
+      .where("roles_id", toRoleId)
+      .distinct("users_id")
+      .as("target_holders");
+    const usersWithTarget = this.knex.select("users_id").from(targetHolders);
+>>>>>>> af77acbf3632aa17662399d66fc5248b7bb1c9e7
 
     // Update users who don't already have the target role
     await this.table("users_roles").where("roles_id", fromRoleId).whereNotIn("users_id", usersWithTarget).update({
@@ -523,6 +549,15 @@ export class UsersRepository extends BaseRepository {
       .join("roles_permissions", function () {
         this.on("roles_permissions.roles_id", "roles.id").andOn("roles_permissions.status", knex.raw("?", ["ACTIVE"]));
       })
+      .where("users_roles.users_id", userId)
+      .distinct("roles_permissions.permissions_id as id")
+      .select();
+    return rows.map((r: { id: string }) => r.id);
+  }
+
+  async getUserPermissionIdsAllRoles(userId: number): Promise<string[]> {
+    const rows = await this.knex("users_roles")
+      .join("roles_permissions", "roles_permissions.roles_id", "users_roles.roles_id")
       .where("users_roles.users_id", userId)
       .distinct("roles_permissions.permissions_id as id")
       .select();
