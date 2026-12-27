@@ -58,7 +58,12 @@
     "Incident Updates": "事件更新",
     "Incidents": "事件",
     "Included Monitors (%count)": "包括的監控項 (%count)",
+<<<<<<< HEAD
     "Inherited from %monitors": "繼承自 %monitors",
+=======
+    "Private monitors (%count)": "私人監控項 (%count)",
+    "Sign in to see them.": "登入後即可查看。",
+>>>>>>> fa1ffd13c8619d61856bf488247cfbb0503fac39
     "INVESTIGATING": "調查中",
     "Last Updated": "最後更新",
     "Latency": "延遲",

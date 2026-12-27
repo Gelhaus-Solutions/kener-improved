@@ -58,7 +58,12 @@
     "Incident Updates": "به روز رسانی حادثه",
     "Incidents": "حوادث",
     "Included Monitors (%count)": "Included Monitors (%count)",
+<<<<<<< HEAD
     "Inherited from %monitors": "به ارث رسیده از %monitors",
+=======
+    "Private monitors (%count)": "مانیتورهای خصوصی (%count)",
+    "Sign in to see them.": "برای دیدن آن‌ها وارد شوید.",
+>>>>>>> fa1ffd13c8619d61856bf488247cfbb0503fac39
     "INVESTIGATING": "INVESTIGATING",
     "Last Updated": "آخرین به روز رسانی",
     "Latency": "تأخیر",

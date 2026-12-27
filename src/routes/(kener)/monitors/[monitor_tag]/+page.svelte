@@ -291,8 +291,12 @@
     monitorTag={data.monitorTag}
     maxDays={data.maxDays}
     groupTags={data.extendedTags || []}
+<<<<<<< HEAD
     dependsOnTags={data.dependsOnTags || []}
     partOfTags={data.partOfTags || []}
+=======
+    groupHiddenCount={data.groupHiddenCount}
+>>>>>>> fa1ffd13c8619d61856bf488247cfbb0503fac39
     groupMemberDisplay={data.groupMemberDisplay}
     class="mb-4"
   />

@@ -67,7 +67,12 @@
     "Incident Updates": "Incident Updates",
     "Incidents": "Incidents",
     "Included Monitors (%count)": "Included Monitors (%count)",
+<<<<<<< HEAD
     "Inherited from %monitors": "Inherited from %monitors",
+=======
+    "Private monitors (%count)": "Private monitors (%count)",
+    "Sign in to see them.": "Sign in to see them.",
+>>>>>>> fa1ffd13c8619d61856bf488247cfbb0503fac39
     "Issued By": "Issued By",
     "INVESTIGATING": "INVESTIGATING",
     "Expires At": "Expires At",

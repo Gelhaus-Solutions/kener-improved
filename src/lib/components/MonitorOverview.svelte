@@ -33,6 +33,7 @@
     /** C3: what is built from this monitor, or needs it. Already filtered to what is public. */
     partOfTags?: string[];
     groupMemberDisplay?: GroupMemberDisplay;
+    groupHiddenCount?: number;
   }
 
   let {
@@ -40,9 +41,14 @@
     class: className = "",
     maxDays = 90,
     groupTags = [],
+<<<<<<< HEAD
     dependsOnTags = [],
     partOfTags = [],
     groupMemberDisplay
+=======
+    groupMemberDisplay,
+    groupHiddenCount = 0
+>>>>>>> fa1ffd13c8619d61856bf488247cfbb0503fac39
   }: Props = $props();
 
   // State
@@ -182,17 +188,20 @@
   let latencyChartLabel = $derived(metricLabels[latencyMetric] ?? metricLabels.average);
 
   // Fetch data with days parameter
+  let latestRequest = 0;
   async function fetchData(days: number) {
+    const request = ++latestRequest;
     loading = true;
     error = null;
 
     try {
-      overviewData = await requestMonitorBar(monitorTag, days, endOfDayTodayAtTz);
+      const data = await requestMonitorBar(monitorTag, days, endOfDayTodayAtTz, $selectedTimezone);
+      if (request === latestRequest) overviewData = data;
     } catch (e) {
       console.error("Failed to fetch monitor data:", e);
-      error = e instanceof Error ? e.message : "Failed to load data";
+      if (request === latestRequest) error = e instanceof Error ? e.message : "Failed to load data";
     } finally {
-      loading = false;
+      if (request === latestRequest) loading = false;
     }
   }
 
@@ -311,10 +320,16 @@
         </div>
       </div>
       <!-- Add group GroupMonitorPopover here -->
-      {#if groupTags.length > 0}
+      {#if groupTags.length + groupHiddenCount > 0}
         <div class="flex justify-center">
-          <GroupMonitorPopover tags={groupTags} days={selectedDays} {endOfDayTodayAtTz} display={groupMemberDisplay}>
-            {$t("Included Monitors (%count)", { count: String(groupTags.length) })}
+          <GroupMonitorPopover
+            tags={groupTags}
+            hiddenCount={groupHiddenCount}
+            days={selectedDays}
+            {endOfDayTodayAtTz}
+            display={groupMemberDisplay}
+          >
+            {$t("Included Monitors (%count)", { count: String(groupTags.length + groupHiddenCount) })}
             {#if groupMemberDisplay !== "INLINE"}
               <ArrowUp class="size-3" />
             {/if}

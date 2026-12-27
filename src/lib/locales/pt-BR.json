@@ -58,7 +58,12 @@
     "Incident Updates": "Atualizações de incidentes",
     "Incidents": "Incidentes",
     "Included Monitors (%count)": "Included Monitors (%count)",
+<<<<<<< HEAD
     "Inherited from %monitors": "Herdado de %monitors",
+=======
+    "Private monitors (%count)": "Monitores privados (%count)",
+    "Sign in to see them.": "Faça login para vê-los.",
+>>>>>>> fa1ffd13c8619d61856bf488247cfbb0503fac39
     "INVESTIGATING": "INVESTIGATING",
     "Last Updated": "Última atualização",
     "Latency": "Latência",

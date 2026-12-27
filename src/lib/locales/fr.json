@@ -59,7 +59,12 @@
     "Incident Updates": "Mises à jour des incidents",
     "Incidents": "Incidents",
     "Included Monitors (%count)": "Moniteurs inclus (%count)",
+<<<<<<< HEAD
     "Inherited from %monitors": "Hérité de %monitors",
+=======
+    "Private monitors (%count)": "Moniteurs privés (%count)",
+    "Sign in to see them.": "Connectez-vous pour les voir.",
+>>>>>>> fa1ffd13c8619d61856bf488247cfbb0503fac39
     "INSECURE": "NON SÉCURISÉ",
     "INVESTIGATING": "ANALYSE EN COURS",
     "Issued By": "Émis par",

@@ -8,9 +8,13 @@
 import * as client from "openid-client";
 import { GenerateRandomHexString } from "../tool.js";
 import db from "$lib/server/db/db";
+<<<<<<< HEAD
 import { getOrgContext, runAcrossOrgs } from "$lib/server/db/orgContext";
 import { CookieConfig } from "./commonController.js";
 import { CreateSession } from "./sessionController.js";
+=======
+import { GenerateSessionToken, CookieConfig } from "./commonController.js";
+>>>>>>> fa1ffd13c8619d61856bf488247cfbb0503fac39
 import type { OidcSettings } from "$lib/types/site.js";
 import type { UserRecordPublic } from "../types/db.js";
 import { GetSiteDataByKey } from "./siteDataController.js";
@@ -316,7 +320,6 @@ export async function FindOrCreateOidcUser(
       auth_provider: GC.AUTH_PROVIDER_OIDC,
       oidc_issuer: oidcData.issuer,
       oidc_sub: oidcData.sub,
-      is_active: 1,
       is_verified: 1,
     });
 
@@ -421,12 +424,18 @@ export async function GenerateOidcSession(
   token: string;
   cookieConfig: ReturnType<typeof CookieConfig>;
 }> {
+<<<<<<< HEAD
   const { token, cookieConfig } = await CreateSession({
     userId: user.id,
     ip: context.ip ?? null,
     userAgent: context.userAgent ?? null,
     mfaLevel: context.mfaLevel,
   });
+=======
+  const stored = await db.getUserPasswordHashById(user.id);
+  const token = await GenerateSessionToken(user, stored?.password_hash ?? "", stored?.session_version ?? 0);
+  const cookieConfig = CookieConfig();
+>>>>>>> fa1ffd13c8619d61856bf488247cfbb0503fac39
   return { token, cookieConfig };
 }
 

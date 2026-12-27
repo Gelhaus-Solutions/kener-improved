@@ -67,7 +67,12 @@
     "Incident Updates": "Aktualizace incidentů",
     "Incidents": "Incidenty",
     "Included Monitors (%count)": "Zahrnuté monitory (%count)",
+<<<<<<< HEAD
     "Inherited from %monitors": "Převzato z %monitors",
+=======
+    "Private monitors (%count)": "Soukromé monitory (%count)",
+    "Sign in to see them.": "Pro zobrazení se přihlaste.",
+>>>>>>> fa1ffd13c8619d61856bf488247cfbb0503fac39
     "INVESTIGATING": "VYŠETŘOVÁNÍ",
     "Last Updated": "Naposledy aktualizováno",
     "Latency": "Latence",

@@ -1,10 +1,16 @@
 import db from "../db/db.js";
 import { GetMinuteStartNowTimestampUTC, BeginningOfMinute, BeginningOfDay } from "../tool.js";
 import { GetPageByPathWithMonitors, GetLatestMonitoringDataAllActive } from "./controller.js";
+<<<<<<< HEAD
 import { GetMonitorsParsed } from "./monitorsController.js";
 import { getPageStatus, type LatestStatus, type PageStatus } from "../incidents/pageStatus.js";
 import { publicSloSurfacesFor, type PublicSlo } from "../services/sloPublic.js";
 import { ResolveGroupMemberDisplay } from "../../clientTools";
+=======
+import { GetMonitors, GetMonitorsParsed } from "./monitorsController.js";
+import { GroupMembersForViewer, MemberTags } from "../groupMembers.js";
+import { GetStatusSummary, GetStatusBgColor, ResolveGroupMemberDisplay } from "../../clientTools";
+>>>>>>> fa1ffd13c8619d61856bf488247cfbb0503fac39
 
 import type {
   IncidentRecord,
@@ -199,6 +205,7 @@ export interface PageDashboardData {
   upcomingMaintenances: MaintenanceEventsMonitorList[];
   monitorTags: string[];
   monitorGroupMembersByTag: Record<string, string[]>;
+<<<<<<< HEAD
   /**
    * G2: each monitor's `category_name`, keyed by the same tag as `monitorTags`.
    *
@@ -245,6 +252,10 @@ export interface PageDashboardData {
   pageSlos: PublicSlo[];
   categorySlos: Record<string, PublicSlo[]>;
   monitorSlos: Record<string, PublicSlo[]>;
+=======
+  /** Hidden members per group that this viewer cannot see. Their tags are left out of monitorGroupMembersByTag. */
+  monitorGroupHiddenCountByTag: Record<string, number>;
+>>>>>>> fa1ffd13c8619d61856bf488247cfbb0503fac39
   monitorGroupMemberDisplayByTag: Record<string, GroupMemberDisplay>;
   pageDetails: PageRecordTyped;
   socialPagePreviewImage?: string;
@@ -252,12 +263,62 @@ export interface PageDashboardData {
   metaPageDescription?: string;
 }
 
+<<<<<<< HEAD
 // `BuildPageStatus` lived here and collapsed the latest sample of every monitor
 // into one headline. It is gone: the same collapse now happens in
 // `incidents/pageStatus.ts`, over each component's *derived* status rather than
 // its raw sample, so an operator declaring a Partial Outage is reflected in the
 // headline and in the API answer identically. See ADR 0007 for the collapse
 // itself, which is unchanged.
+=======
+const BuildPageStatus = (latestData: Array<{ status?: string | null; latency?: number | null }>, nowTs: number) => {
+  let upsInLatestData = 0;
+  let downsInLatestData = 0;
+  let degradedsInLatestData = 0;
+  let maintenancesInLatestData = 0;
+  let latencySum = 0;
+  let maxLatency = 0;
+  let minLatency = Infinity;
+
+  for (const data of latestData) {
+    if (data.status === GC.UP) {
+      upsInLatestData++;
+    } else if (data.status === GC.DOWN) {
+      downsInLatestData++;
+    } else if (data.status === GC.DEGRADED) {
+      degradedsInLatestData++;
+    } else if (data.status === GC.MAINTENANCE) {
+      maintenancesInLatestData++;
+    }
+
+    const latency = data.latency || 0;
+    latencySum += latency;
+    if (latency > maxLatency) {
+      maxLatency = latency;
+    }
+    if (latency < minLatency) {
+      minLatency = latency;
+    }
+  }
+
+  const item: TimestampStatusCount = {
+    ts: nowTs,
+    countOfUp: upsInLatestData,
+    countOfDown: downsInLatestData,
+    countOfDegraded: degradedsInLatestData,
+    countOfMaintenance: maintenancesInLatestData,
+    avgLatency: latencySum / (latestData.length || 1),
+    latencyCount: latestData.length,
+    maxLatency,
+    minLatency: minLatency === Infinity ? 0 : minLatency,
+  };
+
+  return {
+    statusSummary: GetStatusSummary(item),
+    statusClass: GetStatusBgColor(item),
+  };
+};
+>>>>>>> fa1ffd13c8619d61856bf488247cfbb0503fac39
 
 export const BuildNotificationPayload = (
   ongoingIncidents: IncidentForMonitorListWithComments[],
@@ -422,9 +483,13 @@ export const GetPageDashboardData = async (
       upcomingMaintenances: [],
       monitorTags,
       monitorGroupMembersByTag: {},
+<<<<<<< HEAD
       monitorCategoriesByTag: {},
       monitorSlugsByTag: {},
       ...emptySurfaces,
+=======
+      monitorGroupHiddenCountByTag: {},
+>>>>>>> fa1ffd13c8619d61856bf488247cfbb0503fac39
       monitorGroupMemberDisplayByTag: {},
       pageDetails: pageDetailsTyped,
       socialPagePreviewImage,
@@ -457,6 +522,7 @@ export const GetPageDashboardData = async (
       : Promise.resolve([] as MaintenanceEventsMonitorList[]),
   ]);
 
+<<<<<<< HEAD
   // Derived server-side over the components, not collapsed from raw samples
   // (C2b). The value the page prints, the value the API returns and the value a
   // `page.status_changed` webhook carries are now the same computation, which is
@@ -474,18 +540,21 @@ export const GetPageDashboardData = async (
     monitorCategoriesByTag[monitor.tag] = category.length > 0 ? category : null;
     monitorSlugsByTag[monitor.tag] = monitor.slug || monitor.tag;
   }
+=======
+  const pageStatus = BuildPageStatus(latestData, nowTs);
+  const allGroupMembersByTag: Record<string, string[]> = {};
+>>>>>>> fa1ffd13c8619d61856bf488247cfbb0503fac39
   const monitorGroupMemberDisplayByTag: Record<string, GroupMemberDisplay> = {};
 
   for (const monitor of parsedMonitors) {
     if (monitor.monitor_type !== "GROUP") continue;
 
     const groupData = monitor.type_data as GroupMonitorTypeData;
-    if (!groupData?.monitors || !Array.isArray(groupData.monitors)) continue;
-
-    monitorGroupMembersByTag[monitor.tag] = groupData.monitors.map((member) => member.tag);
-    monitorGroupMemberDisplayByTag[monitor.tag] = ResolveGroupMemberDisplay(groupData.memberDisplay);
+    allGroupMembersByTag[monitor.tag] = MemberTags(groupData);
+    monitorGroupMemberDisplayByTag[monitor.tag] = ResolveGroupMemberDisplay(groupData?.memberDisplay);
   }
 
+<<<<<<< HEAD
   // F1a. Published SLO figures, bucketed by the surface they were placed on.
   // One read for all three surfaces; see `getPublishedSlaTargets`.
   //
@@ -502,6 +571,10 @@ export const GetPageDashboardData = async (
     // category figure has nowhere to go and falls back to the page-top panel.
     hasCategorySections: settings.group_display?.mode === "category",
   });
+=======
+  const { membersByTag: monitorGroupMembersByTag, hiddenCountByTag: monitorGroupHiddenCountByTag } =
+    await GroupMembersForViewer(allGroupMembersByTag, layoutData.canSeeHiddenMonitors, GetMonitors);
+>>>>>>> fa1ffd13c8619d61856bf488247cfbb0503fac39
 
   return {
     pageStatus,
@@ -510,9 +583,13 @@ export const GetPageDashboardData = async (
     upcomingMaintenances,
     monitorTags,
     monitorGroupMembersByTag,
+<<<<<<< HEAD
     monitorCategoriesByTag,
     monitorSlugsByTag,
     ...sloSurfaces,
+=======
+    monitorGroupHiddenCountByTag,
+>>>>>>> fa1ffd13c8619d61856bf488247cfbb0503fac39
     monitorGroupMemberDisplayByTag,
     pageDetails: pageDetailsTyped,
     socialPagePreviewImage,

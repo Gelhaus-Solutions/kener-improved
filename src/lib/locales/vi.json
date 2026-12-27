@@ -62,7 +62,12 @@
     "Incident Updates": "Cập nhật sự cố",
     "Incidents": "Sự cố",
     "Included Monitors (%count)": "Mục giám sát được bao gồm (%count)",
+<<<<<<< HEAD
     "Inherited from %monitors": "Kế thừa từ %monitors",
+=======
+    "Private monitors (%count)": "Mục giám sát riêng tư (%count)",
+    "Sign in to see them.": "Đăng nhập để xem.",
+>>>>>>> fa1ffd13c8619d61856bf488247cfbb0503fac39
     "Issued By": "Cấp bởi",
     "INVESTIGATING": "ĐANG ĐIỀU TRA",
     "Expires At": "Hết hạn lúc",

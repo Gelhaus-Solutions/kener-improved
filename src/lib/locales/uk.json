@@ -59,7 +59,12 @@
     "Incident Updates": "Оновлення інцидентів",
     "Incidents": "Інциденти",
     "Included Monitors (%count)": "Включені монітори (%count)",
+<<<<<<< HEAD
     "Inherited from %monitors": "Успадковано від %monitors",
+=======
+    "Private monitors (%count)": "Приватні монітори (%count)",
+    "Sign in to see them.": "Увійдіть, щоб побачити їх.",
+>>>>>>> fa1ffd13c8619d61856bf488247cfbb0503fac39
     "INVESTIGATING": "ДОСЛІДЖЕННЯ",
     "Last Updated": "Останнє оновлення",
     "Latency": "Затримка",

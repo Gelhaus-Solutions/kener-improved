@@ -240,6 +240,7 @@ export interface TimestampStatusCount {
   countOfDegraded: number;
   countOfMaintenance: number;
   avgLatency: number;
+  latencyCount: number;
   maxLatency: number;
   minLatency: number;
 }
@@ -402,7 +403,6 @@ export interface UserRecordInsert {
   name: string;
   password_hash: string;
   role_ids: string[]; // Array of role IDs
-  is_active?: number;
   is_verified?: number;
   is_owner?: string;
   auth_provider?: "local" | "oidc";

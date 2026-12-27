@@ -58,7 +58,12 @@
     "Incident Updates": "Olay Güncellemeleri",
     "Incidents": "Olaylar",
     "Included Monitors (%count)": "Included Monitors (%count)",
+<<<<<<< HEAD
     "Inherited from %monitors": "%monitors kaynağından devralındı",
+=======
+    "Private monitors (%count)": "Özel Monitörler (%count)",
+    "Sign in to see them.": "Görmek için giriş yapın.",
+>>>>>>> fa1ffd13c8619d61856bf488247cfbb0503fac39
     "INVESTIGATING": "ARAŞTIRILIYOR",
     "Last Updated": "Son Güncelleme",
     "Latency": "Gecikme",

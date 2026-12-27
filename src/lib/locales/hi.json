@@ -58,7 +58,12 @@
     "Incident Updates": "घटना अपडेट",
     "Incidents": "घटनाएँ",
     "Included Monitors (%count)": "शामिल मॉनिटर (%count)",
+<<<<<<< HEAD
     "Inherited from %monitors": "%monitors से लिया गया",
+=======
+    "Private monitors (%count)": "निजी मॉनिटर (%count)",
+    "Sign in to see them.": "उन्हें देखने के लिए साइन इन करें।",
+>>>>>>> fa1ffd13c8619d61856bf488247cfbb0503fac39
     "INVESTIGATING": "जाँच कर रहे हैं",
     "Last Updated": "अंतिम अपडेट",
     "Latency": "लेटेंसी",

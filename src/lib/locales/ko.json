@@ -58,7 +58,12 @@
     "Incident Updates": "사고 업데이트",
     "Incidents": "사건",
     "Included Monitors (%count)": "Included Monitors (%count)",
+<<<<<<< HEAD
     "Inherited from %monitors": "%monitors 에서 상속됨",
+=======
+    "Private monitors (%count)": "비공개 모니터 (%count)",
+    "Sign in to see them.": "보려면 로그인하세요.",
+>>>>>>> fa1ffd13c8619d61856bf488247cfbb0503fac39
     "INVESTIGATING": "INVESTIGATING",
     "Last Updated": "마지막 업데이트",
     "Latency": "숨어 있음",
