@@ -39,11 +39,13 @@
   let { data } = $props();
   const alertConfigId = $derived(data.alert_config_id);
   const isNew = $derived(alertConfigId === "new");
+  const canReadTriggers = $derived(data.userPermissions.includes("triggers.read"));
 
   // State
   let loading = $state(true);
   let saving = $state(false);
-  let triggers = $state<TriggerRecord[]>([]);
+  // Without triggers.read, these are the linked triggers, with id and name only
+  let triggers = $state<(Pick<TriggerRecord, "id" | "name"> & Partial<TriggerRecord>)[]>([]);
   let monitors = $state<{ tag: string; name: string }[]>([]);
   let sloTargets = $state<{ id: number; name: string }[]>([]);
   let deleteDialogOpen = $state(false);
@@ -191,6 +193,8 @@
 
   // API calls
   async function loadTriggers() {
+    if (!canReadTriggers) return;
+
     try {
       const response = await fetch(clientResolver(resolve, "/manage/api"), {
         method: "POST",
@@ -276,6 +280,7 @@
           burn_window_b: config.burn_window_b ?? "6h",
           burn_threshold_b: config.burn_threshold_b ?? 6
         };
+        if (!canReadTriggers) triggers = config.triggers;
       }
     } catch (error) {
       console.error("Failed to load alert config", error);
@@ -568,6 +573,7 @@
           <p class="text-muted-foreground text-xs">{alertValueHelp}</p>
         </div>
 
+<<<<<<< HEAD
         <!--
           Thresholds. Hidden for a certificate alert, which is checked once a day
           on its own schedule and has no run of consecutive samples to count.
@@ -587,6 +593,28 @@
               <Input id="success-threshold" type="number" min="1" bind:value={form.success_threshold} />
               <p class="text-muted-foreground text-xs">Consecutive successes to resolve</p>
             </div>
+=======
+        <!-- Thresholds -->
+        <div class="grid grid-cols-2 gap-4">
+          <div class="flex flex-col gap-2">
+            <Label for="failure-threshold">Failure Threshold</Label>
+            <Input id="failure-threshold" type="number" min="1" bind:value={form.failure_threshold} />
+            <p class="text-muted-foreground text-xs">
+              {form.alert_for === GC.UPTIME
+                ? "Number of latest checks whose uptime triggers the alert"
+                : "Consecutive failures before alert"}
+            </p>
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <Label for="success-threshold">Success Threshold</Label>
+            <Input id="success-threshold" type="number" min="1" bind:value={form.success_threshold} />
+            <p class="text-muted-foreground text-xs">
+              {form.alert_for === GC.UPTIME
+                ? "Number of latest checks whose uptime must also be back to resolve"
+                : "Consecutive successes to resolve"}
+            </p>
+>>>>>>> 2abd6209dc4f44e491448a8219db3c56a77d8642
           </div>
         {/if}
 
@@ -680,11 +708,15 @@
                       <p class="text-muted-foreground text-xs">{trigger.trigger_desc}</p>
                     {/if}
                   </div>
-                  <Badge variant="outline" class="text-xs capitalize">{trigger.trigger_type}</Badge>
+                  {#if trigger.trigger_type}
+                    <Badge variant="outline" class="text-xs capitalize">{trigger.trigger_type}</Badge>
+                  {/if}
                 </label>
               {/each}
             </div>
           </div>
+        {:else if !canReadTriggers}
+          <p class="text-muted-foreground text-sm">You do not have permission to view notification triggers.</p>
         {:else}
           <p class="text-muted-foreground text-sm">
             No notification triggers available. <a

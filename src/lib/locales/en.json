@@ -9,6 +9,7 @@
     "All": "All",
     "All regions": "All regions",
     "All Systems Operational": "All Systems Operational",
+    "Average": "Average",
     "Average Latency": "Average Latency",
     "Avg Latency": "Avg Latency",
     "Back": "Back",
@@ -57,8 +58,17 @@
     "Get notified about scheduled maintenance": "Get notified about scheduled maintenance",
     "IDENTIFIED": "IDENTIFIED",
     "INSECURE": "INSECURE",
+<<<<<<< HEAD
     "Publish": "Publish",
     "Published": "Published",
+=======
+    "Latest": "Latest",
+    "Maximum": "Maximum",
+    "Minimum": "Minimum",
+    "No data available for this day": "No data available for this day",
+    "Select the value to display": "Select the value to display",
+    "Status history and trend": "Status history and trend",
+>>>>>>> 2abd6209dc4f44e491448a8219db3c56a77d8642
     "UNKNOWN": "UNKNOWN",
     "iFrame": "iFrame",
     "Impact": "Impact",
@@ -67,7 +77,12 @@
     "Incident Updates": "Incident Updates",
     "Incidents": "Incidents",
     "Included Monitors (%count)": "Included Monitors (%count)",
+<<<<<<< HEAD
     "Inherited from %monitors": "Inherited from %monitors",
+=======
+    "Private monitors (%count)": "Private monitors (%count)",
+    "Sign in to see them.": "Sign in to see them.",
+>>>>>>> 2abd6209dc4f44e491448a8219db3c56a77d8642
     "Issued By": "Issued By",
     "INVESTIGATING": "INVESTIGATING",
     "Expires At": "Expires At",
@@ -174,6 +189,7 @@
     "Updates (%count)": "Updates (%count)",
     "Uptime": "Uptime",
     "Uptime Badge": "Uptime Badge",
+    "Value": "Value",
     "Verification failed": "Verification failed",
     "Verify": "Verify",
     "Verifying": "Verifying",

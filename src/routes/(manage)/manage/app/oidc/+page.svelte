@@ -22,6 +22,7 @@
   import { onMount } from "svelte";
   import { resolve } from "$app/paths";
   import clientResolver from "$lib/client/resolver.js";
+  import { permissions } from "$lib/allPerms.js";
   import type { OidcSettings } from "$lib/types/site.js";
   import MfaPolicyCard from "$lib/components/manage/MfaPolicyCard.svelte";
 
@@ -41,6 +42,9 @@
     readonly: number;
     status: string;
   }
+
+  let { data }: { data: { userPermissions: string[] } } = $props();
+  let canEdit = $derived(permissions.every((p) => data.userPermissions.includes(p.id)));
 
   // ============ State ============
 
@@ -134,8 +138,8 @@
       } else {
         toast.success("OIDC settings saved");
       }
-    } catch {
-      toast.error("Failed to save OIDC settings");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to save OIDC settings");
     } finally {
       saving = false;
     }
@@ -272,12 +276,20 @@
       <Spinner class="h-6 w-6" />
     </div>
   {:else}
+<<<<<<< HEAD
     <!-- A2b. Sits with OIDC rather than on the generic settings screen because
          it is an authentication policy, and because the `local_only` option is
          only meaningful next to the SSO configuration it exempts. It loads its
          own data, so it is unaffected by the OIDC page's loading state. -->
     <MfaPolicyCard />
 
+=======
+    {#if !canEdit}
+      <p class="text-muted-foreground text-sm">
+        You can view these settings. To change them, you must hold every permission, as the admin role does.
+      </p>
+    {/if}
+>>>>>>> 2abd6209dc4f44e491448a8219db3c56a77d8642
     <!-- ============ OIDC Settings Card ============ -->
     <Card.Root>
       <Card.Header>
@@ -468,7 +480,7 @@
         {#if settings.enabled}
           <Button
             variant="outline"
-            disabled={testing || !settings.issuer_url || !settings.client_id}
+            disabled={testing || !canEdit || !settings.issuer_url || !settings.client_id}
             onclick={testConnection}
           >
             {#if testing}
@@ -481,7 +493,7 @@
         {:else}
           <div></div>
         {/if}
-        <Button disabled={saving} onclick={saveSettings}>
+        <Button disabled={saving || !canEdit} onclick={saveSettings}>
           {#if saving}
             <Spinner class="mr-2 h-4 w-4" />
           {:else}
@@ -530,7 +542,7 @@
                 </Select.Content>
               </Select.Root>
             </div>
-            <Button disabled={addingMapping} onclick={addMapping}>
+            <Button disabled={addingMapping || !canEdit} onclick={addMapping}>
               {#if addingMapping}
                 <Spinner class="mr-2 h-4 w-4" />
               {:else}
@@ -569,7 +581,12 @@
                       <Badge variant="outline">{getRoleName(mapping.role_id)}</Badge>
                     </Table.Cell>
                     <Table.Cell class="pr-4 text-right">
-                      <Button variant="destructive" size="sm" onclick={() => openDeleteMappingDialog(mapping)}>
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        disabled={!canEdit}
+                        onclick={() => openDeleteMappingDialog(mapping)}
+                      >
                         <TrashIcon class="h-4 w-4" />
                       </Button>
                     </Table.Cell>

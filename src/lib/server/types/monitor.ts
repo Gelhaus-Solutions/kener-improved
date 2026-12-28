@@ -6,7 +6,8 @@ import type { DockerMonitorTypeData } from "$lib/types/docker.js";
 
 export interface MonitoringResult {
   status: string;
-  latency: number;
+  /** null when the check got no reading. */
+  latency: number | null;
   type: string;
   error_message?: string;
   raw_status?: string;
@@ -95,6 +96,7 @@ export interface HeartbeatMonitorTypeData {
   downRemainingMinutes: number;
   degradedRemainingMinutes: number;
   secretString: string;
+<<<<<<< HEAD
   /**
    * B11. The schedule the job is expected to keep, as a cron pattern. Empty or
    * absent keeps the original interval behaviour, so existing monitors are
@@ -105,6 +107,9 @@ export interface HeartbeatMonitorTypeData {
   cronTimezone?: string;
   /** B11. Minutes past the expected time before a run counts as late. */
   graceMinutes?: number;
+=======
+  disableDegraded?: boolean;
+>>>>>>> 2abd6209dc4f44e491448a8219db3c56a77d8642
 }
 
 export interface GroupMonitorMember {
