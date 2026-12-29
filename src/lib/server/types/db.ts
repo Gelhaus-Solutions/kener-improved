@@ -35,7 +35,7 @@ export interface MonitoringDataInsert {
    */
   region_id?: number;
   status: string;
-  latency: number;
+  latency: number | null;
   type: string;
   error_message?: string | null;
   raw_status?: string | null;
@@ -195,6 +195,15 @@ export interface MonitorSharingOptions {
   showShareBadgeMonitor: boolean;
   showShareEmbedMonitor: boolean;
 }
+/**
+ * How a monitor's stored value is named and formatted. Without `unit` the value is a time; with it, even
+ * "", it is a plain number. /api/v4 stores it unvalidated, so read it through ResolveMonitorValueDisplay only.
+ */
+export interface MonitorValueDisplay {
+  unit?: string;
+  decimals?: number;
+  label?: string;
+}
 export interface MonitorSettings {
   uptime_formula_numerator?: string;
   uptime_formula_denominator?: string;
@@ -219,6 +228,7 @@ export interface MonitorSettings {
     mobile: number;
   };
   sharing_options?: MonitorSharingOptions;
+<<<<<<< HEAD
   /**
    * B13. Whether this monitor's public page draws the region map.
    *
@@ -231,6 +241,9 @@ export interface MonitorSettings {
    * whatever this says, because there is nothing to draw.
    */
   show_region_map?: boolean;
+=======
+  value_display?: MonitorValueDisplay;
+>>>>>>> 79e9e1d5e1a6fdb715a01f232aca81a8fae0427a
 }
 
 export interface TimestampStatusCount {
@@ -240,6 +253,7 @@ export interface TimestampStatusCount {
   countOfDegraded: number;
   countOfMaintenance: number;
   avgLatency: number;
+  latencyCount: number;
   maxLatency: number;
   minLatency: number;
 }
@@ -402,7 +416,6 @@ export interface UserRecordInsert {
   name: string;
   password_hash: string;
   role_ids: string[]; // Array of role IDs
-  is_active?: number;
   is_verified?: number;
   is_owner?: string;
   auth_provider?: "local" | "oidc";

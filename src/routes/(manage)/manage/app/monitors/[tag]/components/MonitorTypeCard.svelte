@@ -9,6 +9,7 @@
   import PlayIcon from "@lucide/svelte/icons/play";
   import type { MonitorRecord } from "$lib/server/types/db.js";
   import type { GroupMonitorTypeData, MonitoringResult } from "$lib/server/types/monitor.js";
+  import type { MonitorValueDisplay } from "$lib/server/types/db.js";
   import type { DockerConnectionDefaults } from "$lib/types/docker.js";
   import { MONITOR_TYPES, type MonitorType } from "$lib/types/monitor.js";
   import { toast } from "svelte-sonner";
@@ -19,14 +20,16 @@
     IsValidDnsResolver,
     IsValidURL,
     IsValidPort,
-    ResolveGroupMemberDisplay
+    ResolveGroupMemberDisplay,
+    FormatMonitorValue
   } from "$lib/clientTools";
   import {
     GAMEDIG_SOCKET_TIMEOUT,
     DOCKER_CONNECTION_TYPES,
     DOCKER_CHECK_TYPES,
     IsValidProxyURL,
-    IsValidHeartbeatSecret
+    IsValidHeartbeatSecret,
+    IsSqlDbType
   } from "$lib/anywhere";
   import { resolve } from "$app/paths";
   import clientResolver from "$lib/client/resolver.js";
@@ -117,11 +120,13 @@
 
   const storedHeartbeatSecret = typeData?.secretString;
   const storedProxy = typeData?.proxy;
+  // A stored URL can arrive masked as ********, which is not a URL. The server puts the real one back on save.
+  const storedUrl = typeData?.url;
   const storedConnectionString = typeData?.connectionString;
 
   let savingType = $state(false);
   let testingMonitor = $state(false);
-  let testResult = $state<MonitoringResult | null>(null);
+  let testResult = $state<(MonitoringResult & { display?: MonitorValueDisplay | null }) | null>(null);
 
   const monitorTypeLabels: Record<MonitorType, string> = {
     API: "HTTP/API",
@@ -148,7 +153,7 @@
       case "API": {
         const data = typeData as any;
         if (!data.url) return false;
-        if (!IsValidURL(data.url)) return false;
+        if (data.url !== storedUrl && !IsValidURL(data.url)) return false;
         if (!data.timeout || data.timeout < 1) return false;
         if (data.proxy && data.proxy !== storedProxy && !IsValidProxyURL(data.proxy)) return false;
         return true;
@@ -231,6 +236,7 @@
 
       case "SQL": {
         const data = typeData as any;
+        if (!IsSqlDbType(data.dbType)) return false;
         if (!data.connectionString) return false;
         if (
           data.connectionString !== storedConnectionString &&
@@ -245,8 +251,14 @@
 
       case "HEARTBEAT": {
         const data = typeData as any;
-        if (!data.degradedRemainingMinutes || data.degradedRemainingMinutes < 1) return false;
-        if (!data.downRemainingMinutes || data.downRemainingMinutes <= data.degradedRemainingMinutes) return false;
+        const down = Number(data.downRemainingMinutes);
+        if (!Number.isFinite(down)) return false;
+        if (data.disableDegraded === true) {
+          if (down < 1) return false;
+        } else {
+          const degraded = Number(data.degradedRemainingMinutes);
+          if (!(degraded >= 1) || !(down > degraded)) return false;
+        }
         if (data.secretString !== storedHeartbeatSecret && !IsValidHeartbeatSecret(data.secretString)) return false;
         return true;
       }
@@ -270,7 +282,7 @@
 
       case "PROMETHEUS": {
         const data = typeData as any;
-        if (!data.url || !IsValidURL(data.url)) return false;
+        if (!data.url || (data.url !== storedUrl && !IsValidURL(data.url))) return false;
         if (data.proxy && data.proxy !== storedProxy && !IsValidProxyURL(data.proxy)) return false;
         if (!data.query || !data.query.trim()) return false;
         for (const key of ["down", "degraded"] as const) {
@@ -471,9 +483,17 @@
                   </div>
                 </div>
                 <div class="rounded-lg border p-4 text-center">
-                  <div class="text-muted-foreground text-xs uppercase">Latency (milliseconds)</div>
+                  <div class="text-muted-foreground text-xs uppercase">
+                    {testResult.display?.unit === undefined
+                      ? `${testResult.display?.label ?? "Latency"} (milliseconds)`
+                      : (testResult.display.label ?? "Value")}
+                  </div>
                   <div class="mt-1 truncate text-2xl font-bold">
-                    {testResult.latency}
+                    {testResult.latency == null
+                      ? "-"
+                      : testResult.display?.unit !== undefined
+                        ? FormatMonitorValue(testResult.latency, testResult.display)
+                        : testResult.latency}
                   </div>
                 </div>
               </div>
