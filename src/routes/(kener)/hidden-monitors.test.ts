@@ -19,10 +19,14 @@ const { subscriberQueue } = vi.hoisted(() => ({ subscriberQueue: { push: vi.fn()
 vi.mock("$lib/server/queues/subscriberQueue", () => ({ default: subscriberQueue }));
 
 import db from "$lib/server/db/db";
+<<<<<<< HEAD
 import { enterOrg, DEFAULT_ORG_ID } from "$lib/server/db/orgContext";
 import { defaultOrgKnex } from "$lib/server/db/repositories/testSupport";
 import { CreateSession } from "$lib/server/controllers/sessionController";
 import { InvalidateSiteDataCache } from "$lib/server/cache/siteDataCache";
+=======
+import { GenerateSessionToken } from "$lib/server/controllers/commonController";
+>>>>>>> 201127efca03d45924c93c1a1b7fdb1083d38491
 import { GetLayoutServerData, type LayoutServerData } from "$lib/server/controllers/layoutController";
 import { GetPageDashboardData } from "$lib/server/controllers/dashboardController";
 import {
@@ -154,6 +158,10 @@ beforeAll(async () => {
       { maintenance_id: id, start_date_time: now - 600, end_date_time: now + 600, status: "ONGOING" },
       { maintenance_id: id, start_date_time: now + 3600, end_date_time: now + 4200, status: "SCHEDULED" },
     ]);
+    for (const event of await knex("maintenances_events").where({ maintenance_id: id })) {
+      const message = id === maintenanceId ? "Upgrade is half done" : "Billing DB vacuum is half done";
+      await db.insertMaintenanceUpdate(event.id, message, now - 60);
+    }
   }
 
   const roleOf: Record<Viewer, string | null> = {
@@ -170,8 +178,12 @@ beforeAll(async () => {
         await knex("users").insert({ email, name: role, password_hash: "x", is_active: 1, is_verified: 1 }, ["id"])
       ).map((r: { id: number }) => r.id);
       await knex("users_roles").insert({ users_id: userId, roles_id: role });
+<<<<<<< HEAD
       // Fork: a signed-in viewer holds a session row, not a bare signed token.
       ({ token } = await CreateSession({ userId }));
+=======
+      token = await GenerateSessionToken((await db.getUserByEmail(email))!, "x", 0);
+>>>>>>> 201127efca03d45924c93c1a1b7fdb1083d38491
     }
     cookies[viewer] = sessionCookie(token) as unknown as Cookies;
     layouts[viewer] = await GetLayoutServerData(cookies[viewer], new Request("http://localhost/"));
@@ -328,6 +340,8 @@ describe("hidden monitor billing-db, by viewer", () => {
     expect(data!.ongoingIncidents.map((e) => e.title)).toEqual(["Billing outage"]);
     expect(data!.ongoingMaintenances.map((e) => e.title)).toEqual(["DB upgrade"]);
     expect(data!.upcomingMaintenances.map((e) => e.title)).toEqual(["DB upgrade"]);
+    const shown = [...data!.ongoingMaintenances, ...data!.upcomingMaintenances].flatMap((e) => e.updates);
+    expect(shown.map((update) => update.message)).toEqual(["Upgrade is half done", "Upgrade is half done"]);
   });
 
   it.each(viewers)("notifications /dashboard-apis/notifications?tags=billing-db for %s", async (viewer) => {

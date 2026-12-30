@@ -8,6 +8,7 @@
     "Affected Monitors (%count)": "Mục giám sát bị ảnh hưởng (%count)",
     "All regions": "Tất cả khu vực",
     "All Systems Operational": "Hệ thống hoạt động bình thường",
+    "Average": "Trung bình",
     "Average Latency": "Độ trễ trung bình",
     "Avg Latency": "Độ trễ TB",
     "Back": "Quay lại",
@@ -53,8 +54,17 @@
     "Get notified about scheduled maintenance": "Nhận thông báo khi có lịch bảo trì",
     "IDENTIFIED": "ĐÃ XÁC ĐỊNH",
     "INSECURE": "KHÔNG AN TOÀN",
+<<<<<<< HEAD
     "Publish": "Xuất bản",
     "Published": "Đã xuất bản",
+=======
+    "Latest": "Mới nhất",
+    "Maximum": "Tối đa",
+    "Minimum": "Tối thiểu",
+    "No data available for this day": "Không có dữ liệu cho ngày này",
+    "Select the value to display": "Chọn giá trị để hiển thị",
+    "Status history and trend": "Lịch sử trạng thái và xu hướng",
+>>>>>>> 201127efca03d45924c93c1a1b7fdb1083d38491
     "UNKNOWN": "KHÔNG XÁC ĐỊNH",
     "iFrame": "iFrame",
     "Impact": "Mức ảnh hưởng",
@@ -62,7 +72,12 @@
     "Incident Updates": "Cập nhật sự cố",
     "Incidents": "Sự cố",
     "Included Monitors (%count)": "Mục giám sát được bao gồm (%count)",
+<<<<<<< HEAD
     "Inherited from %monitors": "Kế thừa từ %monitors",
+=======
+    "Private monitors (%count)": "Mục giám sát riêng tư (%count)",
+    "Sign in to see them.": "Đăng nhập để xem.",
+>>>>>>> 201127efca03d45924c93c1a1b7fdb1083d38491
     "Issued By": "Cấp bởi",
     "INVESTIGATING": "ĐANG ĐIỀU TRA",
     "Expires At": "Hết hạn lúc",
@@ -107,7 +122,11 @@
     "Objective": "Mục tiêu",
     "One-time": "Một lần",
     "Ongoing": "Đang thực hiện",
+<<<<<<< HEAD
     "Only what I choose": "Chỉ những gì tôi chọn",
+=======
+    "ONGOING": "ĐANG THỰC HIỆN",
+>>>>>>> 201127efca03d45924c93c1a1b7fdb1083d38491
     "Open events page": "Mở trang sự kiện",
     "Operational": "Hoạt động bình thường",
     "Own check": "Kiểm tra riêng",
@@ -161,6 +180,7 @@
     "Updates (%count)": "Cập nhật (%count)",
     "Uptime": "Thời gian hoạt động",
     "Uptime Badge": "Huy hiệu thời gian hoạt động",
+    "Value": "Giá trị",
     "Verification failed": "Xác minh không thành công",
     "Verify": "Xác minh",
     "Verifying": "Đang xác minh",

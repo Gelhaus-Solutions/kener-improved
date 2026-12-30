@@ -17,7 +17,7 @@ const jobNamePrefix = "monitorResponseJob";
 
 interface JobData {
   status: string;
-  latency: number;
+  latency: number | null;
   type: string;
   monitorTag: string;
   ts: number;

@@ -5,6 +5,8 @@ description: Configure core site settings and understand where they affect runti
 
 Use **Manage → Site Configurations** to control identity, navigation, monitor sharing controls, page visibility behavior, retention, and event visibility.
 
+Changing **Site URL** or **Navigation Menu** requires `settings.write` and [`advanced.write`](/docs/v4/user-management#advanced-settings). You can save **Site Name** separately with `settings.write`.
+
 ## Quick setup {#quick-setup}
 
 1. Open **Manage → Site Configurations**.
@@ -114,6 +116,8 @@ If `eventListPlacement` is not set, Kener uses `aside` when `showInlineEvents` i
 
 `globalMaintenanceNotificationSettings` controls which maintenance event lifecycle transitions send subscriber notifications.
 
+The event types below control only the status emails. They do not stop the email for a new [update](/docs/v4/maintenances/events#event-updates) on a maintenance event. Kener sends both kinds only when the maintenance is global or affects a monitor that is not hidden. See [When notifications are triggered](/docs/v4/subscriptions#when-notifications-are-triggered).
+
 ### Event types {#event-types}
 
 | Event type | Trigger                         | Default |
@@ -127,7 +131,7 @@ If `eventListPlacement` is not set, Kener uses `aside` when `showInlineEvents` i
 
 `reminder_buffer_hours` (default `1`, minimum `1`) sets how many hours before the event start time the status transitions from SCHEDULED to READY.
 
-See [Maintenance Events → Subscriber Notifications](/docs/v4/maintenances/events#subscriber-notifications) for the full lifecycle flow.
+See [Maintenance Events → Event Notifications](/docs/v4/maintenances/events#event-notifications) for the full lifecycle flow.
 
 ## Social preview and SEO {#social-preview-and-seo}
 

@@ -9,6 +9,7 @@
     "Affected Monitors (%count)": "Затронутые мониторы (%count)",
     "All regions": "Все регионы",
     "All Systems Operational": "Все системы работают",
+    "Average": "Среднее",
     "Average Latency": "Средняя задержка",
     "Avg Latency": "Средняя задержка",
     "Back": "Назад",
@@ -59,7 +60,17 @@
     "Incident Updates": "Обновления инцидентов",
     "Incidents": "Инциденты",
     "Included Monitors (%count)": "Included Monitors (%count)",
+<<<<<<< HEAD
     "Inherited from %monitors": "Унаследовано от %monitors",
+=======
+    "Latest": "Последнее",
+    "Maximum": "Максимум",
+    "Minimum": "Минимум",
+    "No data available for this day": "Нет данных за этот день",
+    "Private monitors (%count)": "Приватные мониторы (%count)",
+    "Select the value to display": "Выберите значение для отображения",
+    "Sign in to see them.": "Войдите, чтобы увидеть их.",
+>>>>>>> 201127efca03d45924c93c1a1b7fdb1083d38491
     "INVESTIGATING": "INVESTIGATING",
     "Last Updated": "Последнее обновление",
     "Latency": "Задержка",
@@ -102,7 +113,11 @@
     "Objective": "Цель",
     "One-time": "Одноразовое",
     "Ongoing": "Текущие",
+<<<<<<< HEAD
     "Only what I choose": "Только выбранное мной",
+=======
+    "ONGOING": "В ПРОЦЕССЕ",
+>>>>>>> 201127efca03d45924c93c1a1b7fdb1083d38491
     "Operational": "Работает",
     "Own check": "Собственная проверка",
     "Page": "Страница",
@@ -138,6 +153,7 @@
     "Status Badge": "Значок статуса",
     "Status Embed": "Встроенный статус",
     "Status history and latency trend": "История статусов и тренд задержки",
+    "Status history and trend": "История статусов и тренд",
     "Subscribe": "Подписаться",
     "Subscribe to Updates": "Подписаться на обновления",
     "Switching to everything discards the list above.": "Переход на «Всё» удалит список выше.",
@@ -155,6 +171,7 @@
     "Updates (%count)": "Обновления (%count)",
     "Uptime": "Время работы",
     "Uptime Badge": "Значок времени работы",
+    "Value": "Значение",
     "Verification failed": "Проверка не удалась",
     "Verify": "Verify",
     "Verifying": "Verifying",

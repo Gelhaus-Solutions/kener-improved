@@ -8,6 +8,7 @@
     "Affected Monitors (%count)": "Monitor interessati (%count)",
     "All regions": "Tutte le regioni",
     "All Systems Operational": "Tutti i sistemi sono operativi",
+    "Average": "Media",
     "Average Latency": "Latenza media",
     "Avg Latency": "Latenza media",
     "Back": "Indietro",
@@ -58,7 +59,17 @@
     "Incident Updates": "Aggiornamenti sugli incidenti",
     "Incidents": "Incidenti",
     "Included Monitors (%count)": "Included Monitors (%count)",
+<<<<<<< HEAD
     "Inherited from %monitors": "Ereditato da %monitors",
+=======
+    "Latest": "Ultimo",
+    "Maximum": "Massimo",
+    "Minimum": "Minimo",
+    "No data available for this day": "Nessun dato disponibile per questo giorno",
+    "Private monitors (%count)": "Monitor privati (%count)",
+    "Select the value to display": "Seleziona il valore da visualizzare",
+    "Sign in to see them.": "Accedi per vederli.",
+>>>>>>> 201127efca03d45924c93c1a1b7fdb1083d38491
     "INVESTIGATING": "INVESTIGATING",
     "Last Updated": "Ultimo aggiornamento",
     "Latency": "Latenza",
@@ -101,7 +112,11 @@
     "Objective": "Obiettivo",
     "One-time": "Una volta",
     "Ongoing": "In corso",
+<<<<<<< HEAD
     "Only what I choose": "Solo ciò che scelgo",
+=======
+    "ONGOING": "IN CORSO",
+>>>>>>> 201127efca03d45924c93c1a1b7fdb1083d38491
     "Operational": "Operativo",
     "Own check": "Controllo proprio",
     "Page": "Pagina",
@@ -137,6 +152,7 @@
     "Status Badge": "Badge di stato",
     "Status Embed": "Stato incorporato",
     "Status history and latency trend": "Cronologia dello stato e andamento della latenza",
+    "Status history and trend": "Cronologia dello stato e andamento",
     "Subscribe": "Iscriviti",
     "Subscribe to Updates": "Iscriviti agli aggiornamenti",
     "Switching to everything discards the list above.": "Tornare a tutto elimina l'elenco sopra.",
@@ -154,6 +170,7 @@
     "Updates (%count)": "Aggiornamenti (%count)",
     "Uptime": "Tempo di attività",
     "Uptime Badge": "Badge di operatività",
+    "Value": "Valore",
     "Verification failed": "Verifica non riuscita",
     "Verify": "Verificare",
     "Verifying": "Verifica",

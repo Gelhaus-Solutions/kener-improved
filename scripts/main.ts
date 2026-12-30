@@ -6,6 +6,7 @@ import Startup from "../src/lib/server/startup.ts";
 import shutdownSchedulers from "../src/lib/server/schedulers/shutdown.ts";
 import shutdownQueues from "../src/lib/server/queues/shutdown.ts";
 import dbInstance from "../src/lib/server/db/db.ts";
+import { migrateToLatest } from "../src/lib/server/db/migrate.ts";
 import { redisConnection } from "../src/lib/server/redisConnector.ts";
 import { GetInstanceHealth } from "../src/lib/server/standby/health.ts";
 import { MetricsResponse } from "../src/lib/server/metrics/endpoint.ts";
@@ -103,20 +104,8 @@ async function start() {
   //migrations
   async function runMigrations() {
     try {
-      // Rename old .js migration entries to .ts in the knex_migrations table
-      // so Knex can find the renamed files on disk
-      const hasTable = await db.schema.hasTable("knex_migrations");
-      if (hasTable) {
-        const oldJsMigrations = await db("knex_migrations").where("name", "like", "%.js");
-        for (const row of oldJsMigrations) {
-          const newName = row.name.replace(/\.js$/, ".ts");
-          await db("knex_migrations").where("id", row.id).update({ name: newName });
-          console.log(`Renamed migration record: ${row.name} -> ${newName}`);
-        }
-      }
-
       console.log("Running migrations...");
-      await db.migrate.latest(); // Runs migrations to the latest state
+      await migrateToLatest(db);
       console.log("Migrations completed successfully!");
     } catch (err) {
       // Fatal, deliberately. This used to log and carry on, which meant a failed

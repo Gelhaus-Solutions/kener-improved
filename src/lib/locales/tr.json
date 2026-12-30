@@ -8,6 +8,7 @@
     "Affected Monitors (%count)": "Etkilenen Monitörler (%count)",
     "All regions": "Tüm bölgeler",
     "All Systems Operational": "Tüm sistemler çalışıyor",
+    "Average": "Ortalama",
     "Average Latency": "Ortalama Gecikme",
     "Avg Latency": "Ortalama Gecikme",
     "Back": "Geri",
@@ -58,7 +59,17 @@
     "Incident Updates": "Olay Güncellemeleri",
     "Incidents": "Olaylar",
     "Included Monitors (%count)": "Included Monitors (%count)",
+<<<<<<< HEAD
     "Inherited from %monitors": "%monitors kaynağından devralındı",
+=======
+    "Latest": "En son",
+    "Maximum": "Maksimum",
+    "Minimum": "Minimum",
+    "No data available for this day": "Bu güne ait veri yok",
+    "Private monitors (%count)": "Özel Monitörler (%count)",
+    "Select the value to display": "Gösterilecek değeri seçin",
+    "Sign in to see them.": "Görmek için giriş yapın.",
+>>>>>>> 201127efca03d45924c93c1a1b7fdb1083d38491
     "INVESTIGATING": "ARAŞTIRILIYOR",
     "Last Updated": "Son Güncelleme",
     "Latency": "Gecikme",
@@ -101,7 +112,11 @@
     "Objective": "Hedef",
     "One-time": "Bir kerelik",
     "Ongoing": "devam ediyor",
+<<<<<<< HEAD
     "Only what I choose": "Yalnızca seçtiklerim",
+=======
+    "ONGOING": "DEVAM EDİYOR",
+>>>>>>> 201127efca03d45924c93c1a1b7fdb1083d38491
     "Operational": "Çalışıyor",
     "Own check": "Kendi kontrolü",
     "Page": "Sayfa",
@@ -137,6 +152,7 @@
     "Status Badge": "Durum Rozeti",
     "Status Embed": "Durum Yerleştirme",
     "Status history and latency trend": "Durum geçmişi ve gecikme eğilimi",
+    "Status history and trend": "Durum geçmişi ve eğilim",
     "Subscribe": "Abone Ol",
     "Subscribe to Updates": "Güncellemelere abone olun",
     "Switching to everything discards the list above.": "Her şeye geçmek yukarıdaki listeyi siler.",
@@ -154,6 +170,7 @@
     "Updates (%count)": "Güncellemeler (%count)",
     "Uptime": "Çalışma süresi",
     "Uptime Badge": "Çalışma Süresi Rozeti",
+    "Value": "Değer",
     "Verification failed": "Doğrulama başarısız oldu",
     "Verify": "Doğrulamak",
     "Verifying": "Doğrulanıyor",

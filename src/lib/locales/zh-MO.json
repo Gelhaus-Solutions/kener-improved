@@ -8,6 +8,7 @@
     "Affected Monitors (%count)": "受影響的監控項 (%count)",
     "All regions": "所有區域",
     "All Systems Operational": "所有系統運行正常",
+    "Average": "平均",
     "Average Latency": "平均延遲",
     "Avg Latency": "平均延遲",
     "Back": "返回",
@@ -58,7 +59,17 @@
     "Incident Updates": "事件更新",
     "Incidents": "事件",
     "Included Monitors (%count)": "包括的監控項 (%count)",
+<<<<<<< HEAD
     "Inherited from %monitors": "繼承自 %monitors",
+=======
+    "Latest": "最新",
+    "Maximum": "最大",
+    "Minimum": "最小",
+    "No data available for this day": "當天沒有可用的數據",
+    "Private monitors (%count)": "私人監控項 (%count)",
+    "Select the value to display": "選擇要顯示的數值",
+    "Sign in to see them.": "登入後即可查看。",
+>>>>>>> 201127efca03d45924c93c1a1b7fdb1083d38491
     "INVESTIGATING": "調查中",
     "Last Updated": "最後更新",
     "Latency": "延遲",
@@ -101,7 +112,11 @@
     "Objective": "目標",
     "One-time": "單次",
     "Ongoing": "進行中",
+<<<<<<< HEAD
     "Only what I choose": "僅我選擇的",
+=======
+    "ONGOING": "進行中",
+>>>>>>> 201127efca03d45924c93c1a1b7fdb1083d38491
     "Operational": "正常運行",
     "Own check": "自身檢查",
     "Page": "頁面",
@@ -137,6 +152,7 @@
     "Status Badge": "狀態徽章",
     "Status Embed": "狀態嵌入",
     "Status history and latency trend": "狀態歷史和延遲趨勢",
+    "Status history and trend": "狀態歷史和趨勢",
     "Subscribe": "訂閱",
     "Subscribe to Updates": "訂閱更新",
     "Switching to everything discards the list above.": "切換為全部會捨棄上面的清單。",
@@ -154,6 +170,7 @@
     "Updates (%count)": "更新 (%count)",
     "Uptime": "正常運行時間",
     "Uptime Badge": "正常運行時間徽章",
+    "Value": "數值",
     "Verification failed": "驗證失敗",
     "Verify": "驗證",
     "Verifying": "正在驗證",

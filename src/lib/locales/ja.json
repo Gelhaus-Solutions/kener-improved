@@ -8,6 +8,7 @@
     "Affected Monitors (%count)": "影響を受けるモニター (%count)",
     "All regions": "すべてのリージョン",
     "All Systems Operational": "すべてのシステムは正常に稼働しています",
+    "Average": "平均",
     "Average Latency": "平均レイテンシ",
     "Avg Latency": "平均レイテンシー",
     "Back": "戻る",
@@ -58,7 +59,17 @@
     "Incident Updates": "インシデントの最新情報",
     "Incidents": "事件",
     "Included Monitors (%count)": "Included Monitors (%count)",
+<<<<<<< HEAD
     "Inherited from %monitors": "%monitors から継承",
+=======
+    "Latest": "最新",
+    "Maximum": "最大",
+    "Minimum": "最小",
+    "No data available for this day": "この日のデータはありません",
+    "Private monitors (%count)": "非公開モニター (%count)",
+    "Select the value to display": "表示する値を選択",
+    "Sign in to see them.": "表示するにはサインインしてください。",
+>>>>>>> 201127efca03d45924c93c1a1b7fdb1083d38491
     "INVESTIGATING": "INVESTIGATING",
     "Last Updated": "最終更新日",
     "Latency": "レイテンシー",
@@ -101,7 +112,11 @@
     "Objective": "目標",
     "One-time": "一度",
     "Ongoing": "進行中",
+<<<<<<< HEAD
     "Only what I choose": "選んだものだけ",
+=======
+    "ONGOING": "進行中",
+>>>>>>> 201127efca03d45924c93c1a1b7fdb1083d38491
     "Operational": "稼働中",
     "Own check": "自身のチェック",
     "Page": "ページ",
@@ -137,6 +152,7 @@
     "Status Badge": "ステータスバッジ",
     "Status Embed": "ステータスの埋め込み",
     "Status history and latency trend": "ステータス履歴と遅延傾向",
+    "Status history and trend": "ステータス履歴と傾向",
     "Subscribe": "購読する",
     "Subscribe to Updates": "アップデートを購読する",
     "Switching to everything discards the list above.": "すべてに切り替えると上の一覧は破棄されます。",
@@ -154,6 +170,7 @@
     "Updates (%count)": "アップデート (%count)",
     "Uptime": "稼働時間",
     "Uptime Badge": "稼働時間バッジ",
+    "Value": "値",
     "Verification failed": "検証に失敗しました",
     "Verify": "確認する",
     "Verifying": "検証中",

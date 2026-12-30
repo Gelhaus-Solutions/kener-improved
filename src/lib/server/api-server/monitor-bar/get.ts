@@ -3,8 +3,14 @@ import type { APIServerRequest } from "$lib/server/types/api-server";
 import { ResolveVisiblePublicMonitor } from "$lib/server/controllers/publicMonitorResolver";
 import { GetMinuteStartNowTimestampUTC } from "$lib/server/tool";
 import type { StatusType } from "$lib/types/status";
+<<<<<<< HEAD
 import type { TimestampStatusCount } from "$lib/server/types/db";
 import { buildMonitorBarResponse, parseIntParam } from "./shared";
+=======
+import type { MonitorValueDisplay, TimestampStatusCount } from "$lib/server/types/db";
+import { buildMonitorBarResponse, getDayStarts, parseIntParam } from "./shared";
+import GC from "$lib/global-constants";
+>>>>>>> 201127efca03d45924c93c1a1b7fdb1083d38491
 
 const DEFAULT_DAYS = 90;
 const MAX_DAYS = 90;
@@ -49,6 +55,7 @@ export interface MonitorBarResponse {
    */
   latencyPercentiles?: LatencyPercentileSet;
   monitorType?: string;
+  display?: MonitorValueDisplay | null;
   sslExpiresAt?: number | null;
   sslTrusted?: boolean | null;
   issuerCn?: string | null;
@@ -56,7 +63,7 @@ export interface MonitorBarResponse {
 }
 
 /**
- * GET /dashboard-apis/monitor-bar?tag=xxx&days=90&endOfDayTodayAtTz=xxx
+ * GET /dashboard-apis/monitor-bar?tag=xxx&days=90&endOfDayTodayAtTz=xxx&timezone=America/New_York
  * Returns monitor info, uptime data, and calculated uptime/avgLatency for the specified days
  */
 
@@ -78,7 +85,8 @@ export default async function get(req: APIServerRequest): Promise<Response> {
   if (!monitor) {
     return error(404, { message: "Monitor not found" });
   }
-  const response = await buildMonitorBarResponse(monitor, days, endOfDayTodayAtTz);
+  const dayStarts = getDayStarts(days, endOfDayTodayAtTz, req.query.get("timezone"));
+  const response = await buildMonitorBarResponse(monitor, dayStarts);
 
   return json(response);
 }
