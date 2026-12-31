@@ -20,9 +20,13 @@ const { db } = vi.hoisted(() => {
 vi.mock("$lib/server/db/db", () => ({ default: db }));
 
 import { GetPublicCaptchaConfig, VerifyCaptchaToken } from "$lib/server/controllers/captchaController";
+<<<<<<< HEAD
 import { PATCH } from "./+server";
 import { isSealed, openOrPlain } from "$lib/server/crypto/secretBox";
 import { OIDC_SECRET_PURPOSE } from "$lib/server/controllers/oidcController";
+=======
+import { GET, PATCH } from "./+server";
+>>>>>>> c9d5a27a6e2ef23e8fa1312301d6505d8d23f511
 
 describe("PATCH /api/v4/site/{config_key}", () => {
   it("returns the saved value with the kept secret masked when the body leaves the secret out", async () => {
@@ -60,5 +64,25 @@ describe("PATCH /api/v4/site/{config_key}", () => {
     await VerifyCaptchaToken("token");
     expect.soft(fetch).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
+  });
+
+  it("saves the maintenance notification timezone and reads it back", async () => {
+    const key = "globalMaintenanceNotificationSettings";
+    const value = {
+      event_types: { created: true, reminder: true, started: true, ended: true },
+      reminder_buffer_hours: 2,
+      timezone: "Europe/Paris",
+    };
+
+    const request = new Request(`http://localhost/api/v4/site/${key}`, {
+      method: "PATCH",
+      body: JSON.stringify({ value }),
+    });
+    const response = await PATCH({ params: { config_key: key }, request } as unknown as Parameters<typeof PATCH>[0]);
+    const read = await GET({ params: { config_key: key } } as unknown as Parameters<typeof GET>[0]);
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).value).toEqual(value);
+    expect((await read.json()).value).toEqual(value);
   });
 });

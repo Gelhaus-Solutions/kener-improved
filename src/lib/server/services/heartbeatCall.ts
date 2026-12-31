@@ -1,6 +1,6 @@
 import GC from "../../global-constants.js";
 import { GetNowTimestampUTCInMs } from "../tool.js";
-import { GetLastHeartbeat as GetLastHeartbeatFromCache } from "../cache/setGet.js";
+import { AddSearchedHeartbeat, GetLastHeartbeat as GetLastHeartbeatFromCache } from "../cache/setGet.js";
 import type { HeartbeatMonitor, MonitoringResult } from "../types/monitor.js";
 import { GetLastHeartbeat as GetLastHeartbeatFromDb } from "../controllers/monitorsController.js";
 import { evaluateSchedule } from "./heartbeatSchedule.js";
@@ -42,6 +42,7 @@ class HeartbeatCall {
     const nowMs = GetNowTimestampUTCInMs();
 
     const cached = await GetLastHeartbeatFromCache(this.monitor.tag);
+<<<<<<< HEAD
     let lastHeartbeatMs: number | null = cached?.timestamp != null ? toMs(cached.timestamp) : null;
     let exitCode: number | undefined = cached?.exitCode;
     let durationMs: number | undefined = cached?.durationMs;
@@ -53,12 +54,24 @@ class HeartbeatCall {
       // that reported failure has to be recoverable from its status.
       if (lastHeartbeatMs != null && dbSignal?.status === GC.DOWN) exitCode = 1;
       if (lastHeartbeatMs != null && dbSignal?.latency) durationMs = dbSignal.latency;
+=======
+    let timestamp = cached?.timestamp ?? null;
+
+    // No entry: search the database. An entry with timestamp null says that a search found no heartbeat.
+    if (!cached) {
+      timestamp = (await GetLastHeartbeatFromDb(this.monitor.tag))?.timestamp ?? null;
+      // Not awaited: the check has its result, and a Redis that does not answer must not hold it.
+      void AddSearchedHeartbeat(this.monitor.tag, timestamp).catch((e) =>
+        console.error("Error caching the last heartbeat:", e),
+      );
+>>>>>>> c9d5a27a6e2ef23e8fa1312301d6505d8d23f511
     }
+    const lastHeartbeatMs = timestamp != null ? toMs(timestamp) : null;
 
     if (lastHeartbeatMs == null) {
       return {
         status: GC.NO_DATA,
-        latency: 0,
+        latency: null,
         type: GC.REALTIME,
         error_message: "No heartbeat received yet",
       };
@@ -130,7 +143,7 @@ class HeartbeatCall {
       };
     }
 
-    if (diffInMs > degradedThresholdMs) {
+    if (this.monitor.type_data?.disableDegraded !== true && diffInMs > degradedThresholdMs) {
       return {
         status: GC.DEGRADED,
         latency,

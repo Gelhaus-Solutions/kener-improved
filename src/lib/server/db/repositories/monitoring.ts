@@ -534,8 +534,14 @@ export class MonitoringRepository extends BaseRepository {
           .limit(lastX);
       })
       .select(
+<<<<<<< HEAD
         this.knexUnscoped.raw(
           "CASE WHEN COUNT(*) <= SUM(CASE WHEN latency > ? THEN 1 ELSE 0 END) THEN 1 ELSE 0 END as is_affected",
+=======
+        this.knex.raw(
+          // A check without a reading counts as 0 here, as it did when it was stored as 0.
+          "CASE WHEN COUNT(*) <= SUM(CASE WHEN COALESCE(latency, 0) > ? THEN 1 ELSE 0 END) THEN 1 ELSE 0 END as is_affected",
+>>>>>>> c9d5a27a6e2ef23e8fa1312301d6505d8d23f511
           [latencyThreshold],
         ),
       )
@@ -565,8 +571,13 @@ export class MonitoringRepository extends BaseRepository {
           .limit(lastX);
       })
       .select(
+<<<<<<< HEAD
         this.knexUnscoped.raw(
           "CASE WHEN COUNT(*) <= SUM(CASE WHEN latency < ? THEN 1 ELSE 0 END) THEN 1 ELSE 0 END as is_recovered",
+=======
+        this.knex.raw(
+          "CASE WHEN COUNT(*) <= SUM(CASE WHEN COALESCE(latency, 0) < ? THEN 1 ELSE 0 END) THEN 1 ELSE 0 END as is_recovered",
+>>>>>>> c9d5a27a6e2ef23e8fa1312301d6505d8d23f511
           [latencyThreshold],
         ),
       )
@@ -760,6 +771,9 @@ export class MonitoringRepository extends BaseRepository {
     type: string,
     latency: number = 0,
     deviation: number = 0,
+    carryForward: boolean = false,
+    // For a write of one minute: the fields to set. A row that exists keeps its value of the other field, unless that is NULL.
+    fields?: ("status" | "latency")[],
   ): Promise<unknown[]> {
     const count = Math.floor((end - start) / 60) + 1;
     const timestamps = Array.from({ length: count }, (_, i) => start + i * 60);
@@ -786,17 +800,46 @@ export class MonitoringRepository extends BaseRepository {
       status: newStatus,
       type,
       latency: generateLatency(),
+<<<<<<< HEAD
       ...(orgId === null ? {} : { org_id: orgId }),
+=======
+      // NULL marks a direct manual write; copies made by the scheduler carry the status they copied (#949).
+      raw_status: null,
+>>>>>>> c9d5a27a6e2ef23e8fa1312301d6505d8d23f511
     }));
+
+    const setOrKeep = (field: "status" | "latency", value: string | number) =>
+      fields?.includes(field) ? value : this.knex.raw("coalesce(??, ?)", [`monitoring_data.${field}`, value]);
+
+    // A write of only the latency does not turn an incident or maintenance row into a manual status.
+    const keepOverlay = (field: "type" | "raw_status", value: string | null) =>
+      fields?.includes("status")
+        ? value
+        : this.knex.raw("case when ?? in (?, ?) then ?? else ? end", [
+            "monitoring_data.type",
+            ...OVERLAY_TYPES,
+            `monitoring_data.${field}`,
+            value,
+          ]);
 
     const batchSize = 500;
 
     return await this.knexUnscoped.transaction(async (trx: KnexType.Transaction) => {
       const results: unknown[] = [];
 
+      // Manual writes of one monitor run one at a time, so a carry cannot overwrite a write that commits during
+      // it (#949). PostgreSQL, MySQL and MariaDB lock the monitor's row. Keep this the first statement, and use only
+      // trx here. On SQLite the web server has one connection, which already runs one transaction at a time. A read
+      // before the first write would take a shared lock, and when a second process has written to the same file
+      // (npm run dev uses two), the upsert would fail at once with SQLITE_BUSY.
+      if (this.knex.client.config.client !== "better-sqlite3") {
+        await trx("monitors").select("tag").where("tag", monitor_tag).forUpdate();
+      }
+
       for (let i = 0; i < records.length; i += batchSize) {
         const batch = records.slice(i, i + batchSize);
         // Use raw insert with ON CONFLICT to update all fields including latency
+<<<<<<< HEAD
         // `org_id` is deliberately not in the merge list: an existing row already
         // belongs to an org, and a conflict here means this window is being
         // rewritten rather than reassigned.
@@ -811,12 +854,28 @@ export class MonitoringRepository extends BaseRepository {
       // window that is already behind the watermark, so the buckets over it have
       // to be recomputed and nothing else will notice they should be.
       await markRollupDirty(trx, [{ monitor_tag, region_id: MERGED_REGION_ID, from: start, to: end }], nowTs);
+=======
+        const upsert = trx("monitoring_data").insert(batch).onConflict(["monitor_tag", "timestamp"]);
+        const result = await (fields
+          ? upsert.merge({
+              status: setOrKeep("status", newStatus),
+              latency: setOrKeep("latency", latency),
+              type: keepOverlay("type", type),
+              raw_status: keepOverlay("raw_status", null),
+            })
+          : upsert.merge(["status", "type", "latency", "raw_status"]));
+        results.push(result);
+      }
+
+      if (carryForward) await this.carryManualStatusForward(trx, monitor_tag, end, newStatus);
+>>>>>>> c9d5a27a6e2ef23e8fa1312301d6505d8d23f511
 
       return results;
     });
   }
 
   /**
+<<<<<<< HEAD
    * Deletes a window of a monitor's samples, and the rollups built from them.
    *
    * **Every region, like `background` and for the same reason.** This is the
@@ -840,6 +899,60 @@ export class MonitoringRepository extends BaseRepository {
    * minutes that no longer exist - the one failure mode where a stale rollup
    * actively lies rather than merely lagging.
    */
+=======
+   * Carry a manual status written at `after` over the later rows a NONE monitor filled in by itself
+   * (default-status fill, or a copy of the last manual status), up to the next direct manual write (#949).
+   * A copy has raw_status equal to status. A direct write has raw_status NULL, or a different one on a
+   * row written before direct writes cleared it.
+   */
+  private async carryManualStatusForward(
+    trx: KnexType.Transaction,
+    monitor_tag: string,
+    after: number,
+    status: string,
+  ): Promise<void> {
+    // Locking reads. After a plain read, MariaDB (innodb_snapshot_isolation, on by default since 11.6) refuses
+    // to update a row that the scheduler changed in the meantime.
+    const written = await trx("monitoring_data")
+      .select("latency")
+      .where({ monitor_tag, timestamp: after })
+      .first()
+      .forUpdate();
+    const latency = written?.latency ?? null;
+    const nextWrite = await trx("monitoring_data")
+      .select("timestamp")
+      .where("monitor_tag", monitor_tag)
+      .where("timestamp", ">", after)
+      .where("type", GC.MANUAL)
+      .where((direct) => direct.whereNull("raw_status").orWhere("raw_status", "<>", trx.ref("status")))
+      .orderBy("timestamp")
+      .first()
+      .forUpdate();
+    const query = trx("monitoring_data")
+      .where("monitor_tag", monitor_tag)
+      .where("timestamp", ">", after)
+      // every MANUAL row before the next direct write is a copy
+      .whereIn("type", [GC.DEFAULT_STATUS, GC.MANUAL]);
+    if (nextWrite) query.where("timestamp", "<", nextWrite.timestamp);
+    // Leave out the copies that are already right: PostgreSQL writes a new version of each row that an UPDATE matches.
+    // MySQL and MariaDB skip unchanged rows by themselves, and their <> would treat "down" and "DOWN" as equal.
+    if (this.knex.client.config.client !== "mysql2") {
+      query.where((stale) =>
+        stale
+          .where("type", "<>", GC.MANUAL)
+          .orWhere("status", "<>", status)
+          // NULL compares with nothing: find the rows that differ from the written value in either direction.
+          .orWhere((differs) =>
+            latency === null
+              ? differs.whereNotNull("latency")
+              : differs.where("latency", "<>", latency).orWhereNull("latency"),
+          ),
+      );
+    }
+    await query.update({ status, latency, type: GC.MANUAL, raw_status: status, error_message: null });
+  }
+
+>>>>>>> c9d5a27a6e2ef23e8fa1312301d6505d8d23f511
   async deleteMonitorDataByTag(tag?: string, start?: number, end?: number, status?: MonitoringStatus): Promise<number> {
     const nowTs = GetNowTimestampUTC();
 
@@ -933,6 +1046,7 @@ export class MonitoringRepository extends BaseRepository {
         SUM(CASE WHEN status = 'DEGRADED' THEN 1 ELSE 0 END) AS count_of_degraded,
         SUM(CASE WHEN status = 'MAINTENANCE' THEN 1 ELSE 0 END) AS count_of_maintenance,
         AVG(latency) AS avg_latency,
+        COUNT(latency) AS latency_count,
 				MAX(latency) AS max_latency,
 				MIN(latency) AS min_latency
       FROM monitoring_data
@@ -977,6 +1091,7 @@ export class MonitoringRepository extends BaseRepository {
       countOfDegraded: Number(row.count_of_degraded) || 0,
       countOfMaintenance: Number(row.count_of_maintenance) || 0,
       avgLatency: Number(row.avg_latency) || 0,
+      latencyCount: Number(row.latency_count) || 0,
       maxLatency: Number(row.max_latency) || 0,
       minLatency: Number(row.min_latency) || 0,
     }));
@@ -1015,6 +1130,7 @@ export class MonitoringRepository extends BaseRepository {
         SUM(CASE WHEN status = 'DEGRADED' THEN 1 ELSE 0 END) AS count_of_degraded,
         SUM(CASE WHEN status = 'MAINTENANCE' THEN 1 ELSE 0 END) AS count_of_maintenance,
         AVG(latency) AS avg_latency,
+        COUNT(latency) AS latency_count,
         MAX(latency) AS max_latency,
         MIN(latency) AS min_latency
       FROM monitoring_data
@@ -1051,6 +1167,7 @@ export class MonitoringRepository extends BaseRepository {
       countOfDegraded: Number(row.count_of_degraded) || 0,
       countOfMaintenance: Number(row.count_of_maintenance) || 0,
       avgLatency: Number(row.avg_latency) || 0,
+      latencyCount: Number(row.latency_count) || 0,
       maxLatency: Number(row.max_latency) || 0,
       minLatency: Number(row.min_latency) || 0,
     }));
@@ -1070,11 +1187,16 @@ export class MonitoringRepository extends BaseRepository {
         qb.select("status", "latency")
           .from("monitoring_data")
           .whereIn("monitor_tag", tags)
+<<<<<<< HEAD
           .where("region_id", MERGED_REGION_ID)
+=======
+          .whereIn("type", ALERT_VISIBLE_TYPES)
+>>>>>>> c9d5a27a6e2ef23e8fa1312301d6505d8d23f511
           .orderBy("timestamp", "desc")
           .limit(lastX);
       })
       .select(
+<<<<<<< HEAD
         this.knexUnscoped.raw("SUM(CASE WHEN status = 'UP' THEN 1 ELSE 0 END) AS count_of_up"),
         this.knexUnscoped.raw("SUM(CASE WHEN status = 'DOWN' THEN 1 ELSE 0 END) AS count_of_down"),
         this.knexUnscoped.raw("SUM(CASE WHEN status = 'DEGRADED' THEN 1 ELSE 0 END) AS count_of_degraded"),
@@ -1082,6 +1204,16 @@ export class MonitoringRepository extends BaseRepository {
         this.knexUnscoped.raw("AVG(latency) AS avg_latency"),
         this.knexUnscoped.raw("MAX(latency) AS max_latency"),
         this.knexUnscoped.raw("MIN(latency) AS min_latency"),
+=======
+        this.knex.raw("SUM(CASE WHEN status = 'UP' THEN 1 ELSE 0 END) AS count_of_up"),
+        this.knex.raw("SUM(CASE WHEN status = 'DOWN' THEN 1 ELSE 0 END) AS count_of_down"),
+        this.knex.raw("SUM(CASE WHEN status = 'DEGRADED' THEN 1 ELSE 0 END) AS count_of_degraded"),
+        this.knex.raw("SUM(CASE WHEN status = 'MAINTENANCE' THEN 1 ELSE 0 END) AS count_of_maintenance"),
+        this.knex.raw("AVG(latency) AS avg_latency"),
+        this.knex.raw("COUNT(latency) AS latency_count"),
+        this.knex.raw("MAX(latency) AS max_latency"),
+        this.knex.raw("MIN(latency) AS min_latency"),
+>>>>>>> c9d5a27a6e2ef23e8fa1312301d6505d8d23f511
       )
       .from("last_records")
       .first();
@@ -1093,16 +1225,30 @@ export class MonitoringRepository extends BaseRepository {
       countOfDegraded: Number(result?.count_of_degraded) || 0,
       countOfMaintenance: Number(result?.count_of_maintenance) || 0,
       avgLatency: Number(result?.avg_latency) || 0,
+      latencyCount: Number(result?.latency_count) || 0,
       maxLatency: Number(result?.max_latency) || 0,
       minLatency: Number(result?.min_latency) || 0,
     };
   }
 
+<<<<<<< HEAD
   //get the last known status for a monitor
   async getLastKnownStatus(monitor_tag: string): Promise<MonitoringData | undefined> {
     return await this.table("monitoring_data")
       .where("monitor_tag", monitor_tag)
       .where("region_id", MERGED_REGION_ID)
+=======
+  /**
+   * The row that a NONE monitor copies forward if it is MANUAL: the newest row up to `until` that is not an
+   * incident or maintenance overlay. A newer default or check row ends the manual status, and a future write
+   * waits for its minute (#1010).
+   */
+  async getLastKnownStatus(monitor_tag: string, until: number): Promise<MonitoringData | undefined> {
+    return await this.knex("monitoring_data")
+      .where("monitor_tag", monitor_tag)
+      .where("timestamp", "<=", until)
+      .whereNotIn("type", OVERLAY_TYPES)
+>>>>>>> c9d5a27a6e2ef23e8fa1312301d6505d8d23f511
       .orderBy("timestamp", "desc")
       .first();
   }

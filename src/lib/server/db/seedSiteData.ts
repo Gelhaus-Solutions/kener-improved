@@ -87,6 +87,7 @@ const seedSiteData = {
   tzToggle: "YES",
   barStyle: "PARTIAL",
   barRoundness: "SHARP",
+  barLayout: "JOINED",
   summaryStyle: "CURRENT",
   colors: {
     UP: "#67ab95",
@@ -190,6 +191,7 @@ const seedSiteData = {
       ended: true,
     },
     reminder_buffer_hours: 1,
+    timezone: "UTC",
   },
   // B1d. How several observations of one monitor become one published verdict.
   // These shipped values reproduce pre-B1d behaviour exactly: with a single

@@ -8,6 +8,7 @@
     "Affected Monitors (%count)": "영향을 받는 모니터(%count)",
     "All regions": "모든 리전",
     "All Systems Operational": "모든 시스템 정상 운영 중",
+    "Average": "평균",
     "Average Latency": "평균 지연 시간",
     "Avg Latency": "평균 지연 시간",
     "Back": "뒤쪽에",
@@ -58,7 +59,17 @@
     "Incident Updates": "사고 업데이트",
     "Incidents": "사건",
     "Included Monitors (%count)": "Included Monitors (%count)",
+<<<<<<< HEAD
     "Inherited from %monitors": "%monitors 에서 상속됨",
+=======
+    "Latest": "최신",
+    "Maximum": "최대",
+    "Minimum": "최소",
+    "No data available for this day": "이 날에는 데이터가 없습니다.",
+    "Private monitors (%count)": "비공개 모니터 (%count)",
+    "Select the value to display": "표시할 값을 선택하세요",
+    "Sign in to see them.": "보려면 로그인하세요.",
+>>>>>>> c9d5a27a6e2ef23e8fa1312301d6505d8d23f511
     "INVESTIGATING": "INVESTIGATING",
     "Last Updated": "마지막 업데이트",
     "Latency": "숨어 있음",
@@ -101,7 +112,11 @@
     "Objective": "목표",
     "One-time": "일회성",
     "Ongoing": "전진",
+<<<<<<< HEAD
     "Only what I choose": "선택한 항목만",
+=======
+    "ONGOING": "진행 중",
+>>>>>>> c9d5a27a6e2ef23e8fa1312301d6505d8d23f511
     "Operational": "정상",
     "Own check": "자체 점검",
     "Page": "페이지",
@@ -137,6 +152,7 @@
     "Status Badge": "상태 배지",
     "Status Embed": "상태 포함",
     "Status history and latency trend": "상태 기록 및 대기 시간 추세",
+    "Status history and trend": "상태 기록 및 추세",
     "Subscribe": "구독하다",
     "Subscribe to Updates": "업데이트 구독",
     "Switching to everything discards the list above.": "전체로 바꾸면 위 목록이 삭제됩니다.",
@@ -154,6 +170,7 @@
     "Updates (%count)": "업데이트(%count)",
     "Uptime": "가동 시간",
     "Uptime Badge": "가동 시간 배지",
+    "Value": "값",
     "Verification failed": "확인 실패",
     "Verify": "확인하다",
     "Verifying": "확인 중",

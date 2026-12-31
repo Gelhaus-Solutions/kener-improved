@@ -6,14 +6,19 @@ import {
   GetUserPasswordHashById,
   CreateFirstUser,
 } from "$lib/server/controllers/userController";
+<<<<<<< HEAD
 import { VerifyPassword } from "$lib/server/controllers/commonController";
 import { CreateSession, DefaultOrgForUser } from "$lib/server/controllers/sessionController";
 import { runWithOrg } from "$lib/server/db/orgContext";
 import db from "$lib/server/db/db";
 import { RequiresMfa } from "$lib/server/controllers/mfaController";
 import { IssueMfaChallenge } from "$lib/server/controllers/mfaChallenge";
+=======
+import { VerifyPassword, GenerateSessionToken, CookieConfig } from "$lib/server/controllers/commonController";
+>>>>>>> c9d5a27a6e2ef23e8fa1312301d6505d8d23f511
 import { GetOidcSettings } from "$lib/server/controllers/oidcController";
 import serverResolve from "$lib/server/resolver.js";
+import signInReturnPath from "$lib/server/signInReturnPath";
 import GC from "$lib/global-constants";
 import { auditSignIn } from "$lib/server/audit/events";
 
@@ -32,7 +37,7 @@ export const load: PageServerLoad = async ({ parent, url }) => {
   const parentData = await parent();
 
   if (!!parentData.loggedInUser && parentData.isSetupComplete) {
-    throw redirect(302, serverResolve("/manage/app/site-configurations"));
+    throw redirect(302, signInReturnPath(url.searchParams));
   }
 
   const oidcSettings = await GetOidcSettings();
@@ -54,6 +59,7 @@ export const load: PageServerLoad = async ({ parent, url }) => {
           allowLocalLogin: true,
         },
     oidcError,
+    returnPath: signInReturnPath(url.searchParams),
   };
 };
 
@@ -70,8 +76,12 @@ function safeClientAddress(event: { getClientAddress: () => string }): string | 
 }
 
 export const actions: Actions = {
+<<<<<<< HEAD
   login: async (event) => {
     const { request, cookies } = event;
+=======
+  login: async ({ request, cookies, url }) => {
+>>>>>>> c9d5a27a6e2ef23e8fa1312301d6505d8d23f511
     const oidcSettings = await GetOidcSettings();
 
     // Every rejection below goes through here, so adding a new one cannot
@@ -159,6 +169,7 @@ export const actions: Actions = {
       );
     }
 
+<<<<<<< HEAD
     // A correct password is not a sign-in when a second factor is enrolled. No
     // session is minted here: the user gets a five-minute challenge instead, and
     // only a valid code turns that into a session. Minting first and checking
@@ -186,6 +197,10 @@ export const actions: Actions = {
       ip: safeClientAddress(event),
       userAgent: request.headers.get("user-agent"),
     });
+=======
+    const token = await GenerateSessionToken(userDB, passwordStored.password_hash, passwordStored.session_version);
+    const cookieConfig = CookieConfig();
+>>>>>>> c9d5a27a6e2ef23e8fa1312301d6505d8d23f511
     cookies.set(cookieConfig.name, token, {
       path: cookieConfig.path,
       maxAge: cookieConfig.maxAge,
@@ -194,7 +209,7 @@ export const actions: Actions = {
       sameSite: cookieConfig.sameSite,
     });
 
-    throw redirect(302, serverResolve("/manage/app/site-configurations"));
+    throw redirect(302, signInReturnPath(url.searchParams));
   },
   signup: async (event) => {
     const { request, cookies } = event;
@@ -223,10 +238,12 @@ export const actions: Actions = {
     }
 
     const userDB = await GetUserByEmail(email);
-    if (!userDB) {
+    const passwordStored = userDB && (await GetUserPasswordHashById(userDB.id));
+    if (!userDB || !passwordStored) {
       return fail(500, { error: "Failed to create user", values: { name, email } });
     }
 
+<<<<<<< HEAD
     // Same capture as the login path: the first session on a new instance is
     // still a session somebody may later need to recognise on their device list.
     const { token, cookieConfig } = await CreateSession({
@@ -236,6 +253,10 @@ export const actions: Actions = {
       ip: safeClientAddress(event),
       userAgent: request.headers.get("user-agent"),
     });
+=======
+    const token = await GenerateSessionToken(userDB, passwordStored.password_hash, passwordStored.session_version);
+    const cookieConfig = CookieConfig();
+>>>>>>> c9d5a27a6e2ef23e8fa1312301d6505d8d23f511
     cookies.set(cookieConfig.name, token, {
       path: cookieConfig.path,
       maxAge: cookieConfig.maxAge,

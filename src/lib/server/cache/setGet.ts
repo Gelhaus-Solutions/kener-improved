@@ -1,6 +1,10 @@
 import type { MonitoringData } from "../types/db.js";
+<<<<<<< HEAD
 import { setCache, getCache, deleteCache } from "./cache.js";
 import { IsStandby } from "../standby/config.js";
+=======
+import { setCache, addCache, getCache, deleteCache } from "./cache.js";
+>>>>>>> c9d5a27a6e2ef23e8fa1312301d6505d8d23f511
 export async function SetLastMonitoringValue(tag: string, value: MonitoringData): Promise<void> {
   await setCache<MonitoringData>(tag + ":last_status", value, 86400); //set ttl to 1 day
 }
@@ -37,9 +41,20 @@ export async function SetLastHeartbeat(
   await setCache<LastHeartbeat>("last_heartbeat:" + tag, value, 45 * 86400); //set ttl to 45 days
 }
 
+// Keeps the result of the database search for 1 hour, so that a check does not search again each time.
+// timestamp null: the search found no heartbeat. A heartbeat that arrived during the search stays.
+export async function AddSearchedHeartbeat(tag: string, timestamp: number | null): Promise<void> {
+  await addCache<{ timestamp: number | null }>("last_heartbeat:" + tag, { timestamp }, 3600);
+}
+
 //function to get heartbeat value from cache
+<<<<<<< HEAD
 export async function GetLastHeartbeat(tag: string): Promise<LastHeartbeat | null> {
   return await getCache<LastHeartbeat>("last_heartbeat:" + tag, undefined, 45 * 86400);
+=======
+export async function GetLastHeartbeat(tag: string): Promise<{ timestamp: number | null } | null> {
+  return await getCache<{ timestamp: number | null }>("last_heartbeat:" + tag, undefined, 45 * 86400);
+>>>>>>> c9d5a27a6e2ef23e8fa1312301d6505d8d23f511
 }
 
 export async function DeleteMonitorCaches(tag: string): Promise<void> {
