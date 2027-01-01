@@ -18,7 +18,7 @@
     };
   }
 
-  let { monitor, typeData, uptimeSettings = $bindable() }: Props = $props();
+  let { monitor = $bindable(), typeData, uptimeSettings = $bindable() }: Props = $props();
 
   let savingUptimeSettings = $state(false);
 
@@ -79,6 +79,7 @@
 
     savingUptimeSettings = true;
     try {
+<<<<<<< HEAD
       // Merge with the existing monitor_settings_json rather than replacing it.
       // This card used to serialise only its own two fields, so saving an uptime
       // formula silently wiped status-history days, sharing options and the
@@ -92,11 +93,25 @@
           existingSettings = {};
         }
       }
+=======
+      let existingSettings: Record<string, unknown> = {};
+      try {
+        existingSettings = JSON.parse(monitor.monitor_settings_json || "{}");
+      } catch {
+        existingSettings = {};
+      }
+      // Merged: the other cards keep their settings in the same JSON
+      const monitorSettingsJson = JSON.stringify({ ...existingSettings, ...uptimeSettings });
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
 
       const payload = {
         ...monitor,
         type_data: JSON.stringify(typeData),
+<<<<<<< HEAD
         monitor_settings_json: JSON.stringify({ ...existingSettings, ...uptimeSettings })
+=======
+        monitor_settings_json: monitorSettingsJson
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
       };
 
       const response = await fetch(clientResolver(resolve, "/manage/api"), {
@@ -109,6 +124,7 @@
       if (result.error) {
         toast.error(result.error);
       } else {
+        monitor.monitor_settings_json = monitorSettingsJson;
         toast.success("Uptime settings saved successfully");
       }
     } catch (e) {

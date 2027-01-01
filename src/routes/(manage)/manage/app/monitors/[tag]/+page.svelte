@@ -9,6 +9,7 @@
   import type { MonitorType } from "$lib/types/monitor.js";
   import { resolve } from "$app/paths";
   import clientResolver from "$lib/client/resolver.js";
+  import { ResolveMonitorValueDisplay } from "$lib/clientTools";
   import * as Accordion from "$lib/components/ui/accordion/index.js";
   import * as ButtonGroup from "$lib/components/ui/button-group/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
@@ -33,7 +34,11 @@
   import WhyThisStatusCard from "./components/WhyThisStatusCard.svelte";
   import StatusHistoryDaysCard from "./components/StatusHistoryDaysCard.svelte";
   import MonitorSharingOptionsCard from "./components/MonitorSharingOptionsCard.svelte";
+<<<<<<< HEAD
   import MonitorRegionMapCard from "./components/MonitorRegionMapCard.svelte";
+=======
+  import ValueDisplayCard from "./components/ValueDisplayCard.svelte";
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
   import GC from "$lib/global-constants.js";
 
   let { params, data }: PageProps = $props();
@@ -45,17 +50,20 @@
   let availableMonitors = $state<MonitorRecord[]>([]);
   let subMenuOptions = $state<SiteSubMenuOptions | null>(null);
 
-  // Uptime settings state
-  let uptimeSettings = $state({
+  const defaultUptimeSettings = () => ({
     uptime_formula_numerator: "up + maintenance",
     uptime_formula_denominator: "up + maintenance + down + degraded"
   });
-
-  // Status history days state
-  let statusHistoryDays = $state({
+  const defaultStatusHistoryDays = () => ({
     desktop: GC.DEFAULT_STATUS_HISTORY_DAYS_DESKTOP as number,
     mobile: GC.DEFAULT_STATUS_HISTORY_DAYS_MOBILE as number
   });
+
+  // Uptime settings state
+  let uptimeSettings = $state(defaultUptimeSettings());
+
+  // Status history days state
+  let statusHistoryDays = $state(defaultStatusHistoryDays());
 
   // Pages state
   interface PageWithMonitors {
@@ -67,7 +75,7 @@
   let allPages = $state<PageWithMonitors[]>([]);
 
   // Monitor data
-  let monitor = $state<MonitorRecord>({
+  const emptyMonitor = (): MonitorRecord => ({
     id: 0,
     tag: "",
     name: "",
@@ -83,28 +91,38 @@
     monitor_settings_json: "",
     external_url: ""
   });
+  let monitor = $state<MonitorRecord>(emptyMonitor());
 
   // Type-specific data
   let typeData = $state<Record<string, unknown>>({});
 
   // Get pages this monitor is on
+  const valueDisplay = $derived(ResolveMonitorValueDisplay(monitor.monitor_settings_json));
   const monitorPages = $derived(allPages.filter((p) => p.monitors?.some((m) => m.monitor_tag === monitor.tag)));
 
+  // SvelteKit keeps this component when only the tag changes, so each load starts from an empty form
   async function fetchMonitor() {
+    const tag = params.tag;
+    monitor = emptyMonitor();
+    typeData = {};
+    uptimeSettings = defaultUptimeSettings();
+    statusHistoryDays = defaultStatusHistoryDays();
+    error = null;
     if (isNew) {
       loading = false;
       return;
     }
 
     loading = true;
-    error = null;
     try {
       const response = await fetch(clientResolver(resolve, "/manage/api"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "getMonitors", data: { tag: params.tag } })
+        body: JSON.stringify({ action: "getMonitors", data: { tag } })
       });
       const result = await response.json();
+      // A later navigation owns the form now
+      if (tag !== params.tag) return;
       if (result.error) {
         error = result.error;
       } else if (result.length > 0) {
@@ -158,9 +176,9 @@
         error = "Monitor not found";
       }
     } catch (e) {
-      error = e instanceof Error ? e.message : "Failed to fetch monitor";
+      if (tag === params.tag) error = e instanceof Error ? e.message : "Failed to fetch monitor";
     } finally {
-      loading = false;
+      if (tag === params.tag) loading = false;
     }
   }
 
@@ -362,22 +380,24 @@
           <GeneralSettingsCard bind:monitor {typeData} {isNew} />
         </Accordion.Content>
       </Accordion.Item>
-      {#if !isNew}
-        <Accordion.Item value="configuration">
-          <Accordion.Trigger>Configuration</Accordion.Trigger>
-          <Accordion.Content class="flex flex-col gap-4 text-balance">
-            <!-- Monitor Type Configuration Card -->
-            <MonitorTypeCard bind:monitor bind:typeData {availableMonitors} dockerDefaults={data.dockerDefaults} />
-          </Accordion.Content>
-        </Accordion.Item>
-      {/if}
+      <Accordion.Item value="configuration">
+        <Accordion.Trigger>Configuration</Accordion.Trigger>
+        <Accordion.Content class="flex flex-col gap-4 text-balance">
+          <!-- Monitor Type Configuration Card -->
+          <MonitorTypeCard bind:monitor bind:typeData {availableMonitors} dockerDefaults={data.dockerDefaults} />
+        </Accordion.Content>
+      </Accordion.Item>
       {#if !isNew}
         <Accordion.Item value="calculation">
           <Accordion.Trigger>Uptime Calculation</Accordion.Trigger>
           <Accordion.Content class="flex flex-col gap-4 text-balance">
             <!-- Uptime Calculation Card -->
+<<<<<<< HEAD
             <UptimeSettingsCard {monitor} {typeData} bind:uptimeSettings />
             <LatencyThresholdCard bind:monitor {typeData} />
+=======
+            <UptimeSettingsCard bind:monitor {typeData} bind:uptimeSettings />
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
           </Accordion.Content>
         </Accordion.Item>
       {/if}
@@ -392,10 +412,17 @@
         </Accordion.Item>
       {/if}
       {#if !isNew}
+<<<<<<< HEAD
         <Accordion.Item value="why-this-status">
           <Accordion.Trigger>Why This Status</Accordion.Trigger>
           <Accordion.Content class="flex flex-col gap-4 text-balance">
             <WhyThisStatusCard monitorTag={params.tag} />
+=======
+        <Accordion.Item value="value-display">
+          <Accordion.Trigger>Value Display</Accordion.Trigger>
+          <Accordion.Content class="flex flex-col gap-4 text-balance">
+            <ValueDisplayCard bind:monitor {typeData} />
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
           </Accordion.Content>
         </Accordion.Item>
       {/if}
@@ -405,7 +432,7 @@
           <Accordion.Content class="flex flex-col gap-4 text-balance">
             <!-- Recent Logs Card -->
 
-            <MonitorRecentLogs monitor_tag={params.tag} />
+            <MonitorRecentLogs monitor_tag={params.tag} display={valueDisplay} />
           </Accordion.Content>
         </Accordion.Item>
       {/if}
@@ -447,7 +474,7 @@
           <Accordion.Content class="flex flex-col gap-4 text-balance">
             <!-- Modify Data Card -->
 
-            <ModifyDataCard monitorTag={monitor.tag} />
+            <ModifyDataCard monitorTag={monitor.tag} display={valueDisplay} />
           </Accordion.Content>
         </Accordion.Item>
       {/if}

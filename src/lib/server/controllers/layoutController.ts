@@ -1,3 +1,5 @@
+import { IsValidCustomCSS, IsValidFontFamily } from "./validators.js";
+import type { SiteFont } from "$lib/types/site.js";
 import MobileDetect from "mobile-detect";
 import type { Cookies } from "@sveltejs/kit";
 import type { UserRecordPublic } from "$lib/server/types/db";
@@ -17,6 +19,12 @@ import { GetSwitcherPages } from "./pagesController.js";
 import { publicBaseUrlFromRequest } from "../http/publicUrl.js";
 import type { PageNavItem } from "./dashboardController.js";
 import { ResolveEventListPlacement } from "$lib/clientTools";
+import {
+  ResolveStatusBarLayout,
+  ResolveStatusBarStyle,
+  type StatusBarLayout,
+  type StatusBarStyle,
+} from "$lib/statusBarLayout";
 
 export interface LayoutServerData {
   isMobile: boolean;
@@ -91,6 +99,8 @@ export interface LayoutServerData {
   dateAndTimeFormat: SiteDateTimeFormat;
   metaSiteTitle?: string;
   metaSiteDescription?: string;
+  barLayout: StatusBarLayout;
+  barStyle: StatusBarStyle;
 }
 
 function NormalizeEventDisplaySettings(settings?: Partial<EventDisplaySettings>): EventDisplaySettings {
@@ -128,6 +138,14 @@ function NormalizeEventDisplaySettings(settings?: Partial<EventDisplaySettings>)
         ...settings?.maintenances?.upcoming,
       },
     },
+  };
+}
+
+// Validate inline styles on every render. Existing stylesheet hosts remain usable until the next save.
+export function ResolveLayoutFont(font?: SiteFont): SiteFont {
+  return {
+    family: IsValidFontFamily(font?.family) ? font.family : "",
+    cssSrc: typeof font?.cssSrc === "string" ? font.cssSrc : "",
   };
 }
 
@@ -173,7 +191,6 @@ export async function GetLayoutServerData(cookies: Cookies, request: Request): P
   const isTimezoneEnabled = !!siteData.tzToggle && siteData.tzToggle !== "NO";
   const isThemeToggleEnabled = !!siteData.themeToggle && siteData.themeToggle !== "NO";
   const defaultSiteTheme = siteData.theme || "system";
-  const font = siteData.font || { cssSrc: "", family: "" };
   const canSendEmail = IsEmailSetup();
   return {
     isMobile,
@@ -202,16 +219,18 @@ export async function GetLayoutServerData(cookies: Cookies, request: Request): P
     isTimezoneEnabled,
     isThemeToggleEnabled,
     defaultSiteTheme,
-    font,
+    font: ResolveLayoutFont(siteData.font),
     canSendEmail,
     announcement: siteData.announcement,
     eventDisplaySettings: NormalizeEventDisplaySettings(siteData.eventDisplaySettings),
     socialPreviewImage: siteData.socialPreviewImage,
-    customCSS: siteData.customCSS,
+    customCSS: IsValidCustomCSS(siteData.customCSS) ? siteData.customCSS : undefined,
     globalPageVisibilitySettings: siteData.globalPageVisibilitySettings || seedSiteData.globalPageVisibilitySettings,
     switcherPages,
     dateAndTimeFormat: siteData.dateAndTimeFormat || seedSiteData.dateAndTimeFormat,
     metaSiteTitle: siteData.metaSiteTitle,
     metaSiteDescription: siteData.metaSiteDescription,
+    barLayout: ResolveStatusBarLayout(siteData.barLayout),
+    barStyle: ResolveStatusBarStyle(siteData.barStyle),
   };
 }

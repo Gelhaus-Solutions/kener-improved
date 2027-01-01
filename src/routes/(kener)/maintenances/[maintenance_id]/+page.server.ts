@@ -7,7 +7,11 @@ import {
   GetMaintenanceUpdates,
 } from "$lib/server/controllers/maintenanceController.js";
 import db from "$lib/server/db/db";
+<<<<<<< HEAD
 import { GetVisiblePublicMonitorsByTags } from "$lib/server/controllers/publicMonitorResolver";
+=======
+import { GetNowTimestampUTC } from "$lib/server/tool";
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
 import type { MaintenanceEventRecord } from "$lib/server/db/dbimpl";
 
 export const load: PageServerLoad = async ({ params, url, parent }) => {
@@ -36,7 +40,6 @@ export const load: PageServerLoad = async ({ params, url, parent }) => {
     //
   } else {
     maintenanceId = eventIdNum;
-    //get the first maintenance event for this maintenance
   }
 
   // Fetch maintenance details with events using the maintenance_id from the event
@@ -44,8 +47,8 @@ export const load: PageServerLoad = async ({ params, url, parent }) => {
   if (!maintenance) {
     throw error(404, { message: "Maintenance not found" });
   }
-  if (!maintenanceEvent && !!maintenance.events && maintenance.events.length > 0) {
-    maintenanceEvent = maintenance.events[0];
+  if (!maintenanceEvent) {
+    maintenanceEvent = (await db.getNearestMaintenanceEvent(maintenanceId, GetNowTimestampUTC())) ?? null;
   }
 
   //if maintenanceEvent is still null, throw error
@@ -97,7 +100,11 @@ export const load: PageServerLoad = async ({ params, url, parent }) => {
       maintenance: { ...maintenance, monitors: maintenance.monitors?.filter((m) => visibleTags.has(m.monitor_tag)) },
       maintenanceEvent, // The specific event that was clicked
       affectedMonitors,
+<<<<<<< HEAD
       updates,
+=======
+      updates: await db.getMaintenanceUpdatesByEventIds([maintenanceEvent.id]),
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
     },
   };
 };

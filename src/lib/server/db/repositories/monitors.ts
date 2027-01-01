@@ -1,8 +1,10 @@
+import { isDeepStrictEqual } from "node:util";
 import type { Knex as KnexType } from "knex";
 import { BaseRepository, type MonitorFilter, type CountResult } from "./base.js";
 import { currentOrgIdOrDefault } from "../orgContext.js";
 import { slugFromTag } from "../monitorSlug.js";
 import type { MonitorRecord, MonitorRecordInsert } from "../../types/db.js";
+import { IsSqlDbType, SQL_DB_TYPE_RULE } from "../../../anywhere.js";
 
 /**
  * Clamp the Confirmation Threshold to its 1–60 invariant at the data layer, so the bound holds
@@ -14,6 +16,26 @@ function clampConfirmationThreshold(value: number | null | undefined): number {
   if (!Number.isFinite(n)) return 1;
   return Math.min(60, Math.max(1, n));
 }
+
+/** The save of an SQL monitor whose `dbType` Kener does not support. The API and the dashboard answer 400. */
+export class SqlDbTypeError extends Error {
+  constructor() {
+    super(SQL_DB_TYPE_RULE);
+    this.name = "SqlDbTypeError";
+  }
+}
+
+type TypedMonitor = Pick<MonitorRecordInsert, "monitor_type" | "type_data">;
+
+function dbTypeOf(monitor: TypedMonitor): unknown {
+  try {
+    return JSON.parse(monitor.type_data ?? "null")?.dbType;
+  } catch {
+    return undefined; // type_data that is not JSON has no dbType.
+  }
+}
+
+const hasRefusedDbType = (monitor: TypedMonitor) => monitor.monitor_type === "SQL" && !IsSqlDbType(dbTypeOf(monitor));
 
 /**
  * Repository for monitors CRUD operations
@@ -40,8 +62,14 @@ export class MonitorsRepository extends BaseRepository {
     return (org?.tag_prefix as string | undefined) ?? "";
   }
 
+  /** Throws SqlDbTypeError for an SQL monitor whose `dbType` Kener does not support. */
   async insertMonitor(data: MonitorRecordInsert): Promise<number[]> {
+<<<<<<< HEAD
     return await this.table("monitors").insert({
+=======
+    if (hasRefusedDbType(data)) throw new SqlDbTypeError();
+    return await this.knex("monitors").insert({
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
       tag: data.tag,
       // I3e. Absent from this whitelist until now, so every monitor created
       // through the admin since that migration was written with a null slug -
@@ -80,8 +108,21 @@ export class MonitorsRepository extends BaseRepository {
     });
   }
 
+  /**
+   * Throws SqlDbTypeError like insertMonitor, except when the row is already an SQL monitor with the same `dbType`:
+   * a monitor that an older version saved can still be paused, hidden and renamed. SqlCall refuses to run it.
+   */
   async updateMonitor(data: MonitorRecord): Promise<number> {
+<<<<<<< HEAD
     return await this.table("monitors")
+=======
+    if (hasRefusedDbType(data)) {
+      const stored: TypedMonitor | undefined = await this.knex("monitors").where({ id: data.id }).first();
+      const isUnchanged = stored?.monitor_type === "SQL" && isDeepStrictEqual(dbTypeOf(stored), dbTypeOf(data));
+      if (!isUnchanged) throw new SqlDbTypeError();
+    }
+    return await this.knex("monitors")
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
       .where({ id: data.id })
       .update({
         tag: data.tag,
@@ -100,7 +141,11 @@ export class MonitorsRepository extends BaseRepository {
         include_degraded_in_downtime: data.include_degraded_in_downtime,
         is_hidden: data.is_hidden,
         monitor_settings_json: data.monitor_settings_json,
+<<<<<<< HEAD
         updated_at: this.knexUnscoped.fn.now(),
+=======
+        updated_at: this.knex.fn.now(),
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
         external_url: data.external_url,
       });
   }

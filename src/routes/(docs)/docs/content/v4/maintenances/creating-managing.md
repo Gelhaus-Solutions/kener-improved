@@ -257,8 +257,13 @@ From the maintenances list:
 
 **Warning:** Changing schedule settings affects event generation:
 
+<<<<<<< HEAD
 - **One-Time:** The event that has not completed moves to the new window and keeps its link
 - **Recurring:** SCHEDULED and READY events that have not started move to the new occurrences and keep their links; the ones the new schedule has no room for are deleted
+=======
+- **One-Time:** The open event moves to the new schedule
+- **Recurring:** SCHEDULED and READY events that have not started are deleted, new events generated
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
 
 ### Editing Schedule {#editing-schedule}
 
@@ -266,8 +271,13 @@ When you edit start time, RRULE, timezone, or duration:
 
 **For One-Time Maintenances:**
 
+<<<<<<< HEAD
 1. The event that has not completed, ONGOING included, moves to the new window under the same link
 2. COMPLETED and CANCELLED events are preserved
+=======
+1. The open event (SCHEDULED, READY, or ONGOING) moves to the updated schedule and keeps its page address
+2. COMPLETED and CANCELLED events are preserved as history
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
 
 **For Recurring Maintenances:**
 
@@ -309,7 +319,8 @@ Toggle between ACTIVE and INACTIVE:
 
 - Stops new event generation
 - Existing events remain (must manually cancel/delete if needed)
-- Maintenance hidden from users
+- Leaves the lists of ongoing and upcoming maintenances on status pages and monitor pages, and the live events embed
+- Its events stay public and keep their updates. They show on their own pages, on the events page, in the RSS feed, and in the day details of a monitor. Past maintenances still list the completed ones. Delete an event to remove it from all of these
 
 **INACTIVE → ACTIVE:**
 
@@ -323,7 +334,7 @@ Click the **Delete** button at the bottom of the edit page.
 **Warning:** This action:
 
 1. Deletes the maintenance record permanently
-2. Deletes **all** associated events (past and future)
+2. Deletes **all** associated events (past and future) and their updates
 3. Cannot be undone
 
 **Confirmation Required:** You must confirm deletion before it proceeds.

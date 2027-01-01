@@ -6,6 +6,7 @@
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import type { PageNavItem } from "$lib/server/controllers/dashboardController.js";
   import { page } from "$app/state";
+  import { afterNavigate } from "$app/navigation";
 
   // G3: the public page switcher.
   //
@@ -21,10 +22,22 @@
   // list is resolved server-side through `BaseRepository.table()`, under the org
   // that `orgResolveHandle` established from the hostname.
 
+<<<<<<< HEAD
   // G4. On a hostname bound to a page, the site root *is* that page, so the
   // current entry is the bound one rather than the empty home path.
   const currentPath = $derived(page.params.page_path ?? page.data.boundPagePath ?? "");
   const pages = $derived<PageNavItem[]>(page.data.switcherPages ?? []);
+=======
+  let pages = $state<PageNavItem[]>([]);
+  let pagesLoading = $state(false);
+  let open = $state(false);
+  // The menu holds plain links, and another status page keeps this component
+  afterNavigate(() => {
+    open = false;
+  });
+  const defaultHomePage = $derived(pages.find((p) => p.page_path == ""));
+  const currentPage = $derived(pages.find((p) => p.page_path === currentPath) || defaultHomePage);
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
 
   /**
    * Where a switcher entry points.
@@ -53,9 +66,24 @@
   const hasChoice = $derived(pages.length > 1);
 </script>
 
+<<<<<<< HEAD
 {#if hasChoice}
   <div class="flex shrink-0 items-center gap-2">
     <DropdownMenu.Root>
+=======
+<div class="flex shrink-0 items-center gap-2">
+  {#if pagesLoading}
+    <Button
+      variant="outline"
+      size="sm"
+      class="bg-background/80 dark:bg-background/70 border-foreground/10 flex items-center justify-center rounded-full border text-xs shadow-none backdrop-blur-md"
+      disabled
+    >
+      <Spinner class="h-4 w-4" />
+    </Button>
+  {:else if pages.length > 0}
+    <DropdownMenu.Root bind:open>
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
       <DropdownMenu.Trigger>
         {#snippet child({ props })}
           <Button

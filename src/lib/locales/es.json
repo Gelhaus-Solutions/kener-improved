@@ -8,6 +8,7 @@
     "Affected Monitors (%count)": "Monitores afectados (%count)",
     "All regions": "Todas las regiones",
     "All Systems Operational": "Todos los sistemas en funcionamiento",
+    "Average": "Promedio",
     "Average Latency": "Latencia promedio",
     "Avg Latency": "Latencia promedio",
     "Back": "Atrás",
@@ -58,7 +59,17 @@
     "Incident Updates": "Actualizaciones de incidentes",
     "Incidents": "Incidentes",
     "Included Monitors (%count)": "Included Monitors (%count)",
+<<<<<<< HEAD
     "Inherited from %monitors": "Heredado de %monitors",
+=======
+    "Latest": "Último",
+    "Maximum": "Máximo",
+    "Minimum": "Mínimo",
+    "No data available for this day": "No hay datos disponibles para este día",
+    "Private monitors (%count)": "Monitores privados (%count)",
+    "Select the value to display": "Selecciona el valor que quieres mostrar",
+    "Sign in to see them.": "Inicia sesión para verlos.",
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
     "INVESTIGATING": "INVESTIGATING",
     "Last Updated": "Última actualización",
     "Latency": "Estado latente",
@@ -101,7 +112,11 @@
     "Objective": "Objetivo",
     "One-time": "una sola vez",
     "Ongoing": "En curso",
+<<<<<<< HEAD
     "Only what I choose": "Solo lo que elija",
+=======
+    "ONGOING": "EN CURSO",
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
     "Operational": "Operativo",
     "Own check": "Comprobación propia",
     "Page": "Página",
@@ -137,6 +152,7 @@
     "Status Badge": "Insignia de estado",
     "Status Embed": "Estado Insertar",
     "Status history and latency trend": "Historial de estado y tendencia de latencia",
+    "Status history and trend": "Historial de estado y tendencia",
     "Subscribe": "Suscribir",
     "Subscribe to Updates": "Suscríbete a las actualizaciones",
     "Switching to everything discards the list above.": "Cambiar a todo descarta la lista anterior.",
@@ -154,6 +170,7 @@
     "Updates (%count)": "Actualizaciones (%count)",
     "Uptime": "tiempo de actividad",
     "Uptime Badge": "Insignia de tiempo de actividad",
+    "Value": "Valor",
     "Verification failed": "La verificación falló",
     "Verify": "Verificar",
     "Verifying": "Verificando",

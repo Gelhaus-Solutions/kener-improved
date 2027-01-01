@@ -1,6 +1,7 @@
 import type { PageServerLoad } from "./$types";
 import { error } from "@sveltejs/kit";
 import db from "$lib/server/db/db";
+import { GroupMembersForViewer, MemberTags } from "$lib/server/groupMembers";
 import {
   GetOngoingIncidentsForMonitorList,
   GetResolvedIncidentsForMonitorList,
@@ -10,6 +11,7 @@ import {
 } from "$lib/server/controllers/dashboardController.js";
 import { GetNowTimestampUTC, UptimeCalculator } from "$lib/server/tool";
 import GC from "$lib/global-constants.js";
+<<<<<<< HEAD
 import { ParseLatency, ResolveGroupMemberDisplay, ResolveSslExpiresAtMs } from "$lib/clientTools";
 import { componentImpactSummary, componentImpactTextClass } from "$lib/server/incidents/pageStatus";
 import { getMonitorDependencyView } from "$lib/server/incidents/dependencyView";
@@ -17,6 +19,18 @@ import { AttachSslCacheFields, GetMonitorsParsed } from "$lib/server/controllers
 import { ResolvePublicMonitorTag } from "$lib/server/controllers/publicMonitorResolver";
 import { publishedSlosFor } from "$lib/server/services/sloPublic";
 import { regionMapForMonitor } from "$lib/server/regions/mapData";
+=======
+import {
+  GetStatusColor,
+  GetStatusSummary,
+  FormatMonitorValue,
+  IsReading,
+  ResolveGroupMemberDisplay,
+  ResolveMonitorValueDisplay,
+  ResolveSslExpiresAtMs,
+} from "$lib/clientTools";
+import { AttachSslCacheFields, GetMonitors, GetMonitorsParsed } from "$lib/server/controllers/monitorsController";
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
 import type { GroupMemberDisplay, GroupMonitorTypeData } from "$lib/server/types/monitor";
 import type { MonitorSettings } from "$lib/server/types/db";
 
@@ -89,6 +103,7 @@ export const load: PageServerLoad = async ({ params, parent }) => {
   const lastSampleTimestamp = lastStatus ? lastStatus.timestamp : nowSeconds;
   const lastSampleLatency = lastStatus?.latency ?? 0;
   const sslStatus = monitor.monitor_type === "SSL" ? await AttachSslCacheFields(lastStatus) : null;
+<<<<<<< HEAD
 
   // The status, however, is derived exactly as the status page derives it:
   // declared incidents and maintenances first, then C3's dependency rollup.
@@ -96,13 +111,30 @@ export const load: PageServerLoad = async ({ params, parent }) => {
   // the graph had moved read one way on the status page and another on its own -
   // and there was no way for a visitor to find out which was true.
   const dependencyView = await getMonitorDependencyView(monitor.tag, nowSeconds);
+=======
+  const monitorValueDisplay = ResolveMonitorValueDisplay(monitor.monitor_settings_json);
+  const lastReading = IsReading(lastStatus?.latency, monitorValueDisplay) ? (lastStatus?.latency as number) : null;
+  //use uptime calculator tool to parse
+  let item: TimestampStatusCount = {
+    ts: lastStatus ? lastStatus.timestamp : GetNowTimestampUTC(),
+    countOfUp: lastStatus && lastStatus.status === GC.UP ? 1 : 0,
+    countOfDown: lastStatus && lastStatus.status === GC.DOWN ? 1 : 0,
+    countOfDegraded: lastStatus && lastStatus.status === GC.DEGRADED ? 1 : 0,
+    countOfMaintenance: lastStatus && lastStatus.status === GC.MAINTENANCE ? 1 : 0,
+    avgLatency: lastReading ?? 0,
+    latencyCount: lastReading === null ? 0 : 1,
+    maxLatency: lastReading ?? 0,
+    minLatency: lastReading ?? 0,
+  };
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
 
   //get status summary
   let extendedTags: string[] = [];
-  let monitorGroupMembersByTag: Record<string, string[]> = {};
+  let groupHiddenCount = 0;
   let groupMemberDisplay: GroupMemberDisplay | undefined;
   if (monitor.monitor_type === "GROUP") {
     const groupData = monitor.type_data as GroupMonitorTypeData;
+<<<<<<< HEAD
     const memberTags = groupData.monitors.map((m) => m.tag);
     extendedTags = extendedTags.concat(memberTags);
     groupMemberDisplay = ResolveGroupMemberDisplay(groupData.memberDisplay);
@@ -130,6 +162,16 @@ export const load: PageServerLoad = async ({ params, parent }) => {
 
       monitorGroupMembersByTag[parsedMonitor.tag] = groupData.monitors.map((member) => member.tag);
     }
+=======
+    const { membersByTag, hiddenCountByTag } = await GroupMembersForViewer(
+      { [monitor_tag]: MemberTags(groupData) },
+      parentData.canSeeHiddenMonitors,
+      GetMonitors,
+    );
+    extendedTags = membersByTag[monitor_tag];
+    groupHiddenCount = hiddenCountByTag[monitor_tag];
+    groupMemberDisplay = ResolveGroupMemberDisplay(groupData?.memberDisplay);
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
   }
 
   // F1a: the published SLO panel.
@@ -173,6 +215,7 @@ export const load: PageServerLoad = async ({ params, parent }) => {
       monitorImage: monitor.image,
       monitorDescription: monitor.description,
       monitorId: monitor.id,
+<<<<<<< HEAD
       monitorLastStatus: componentImpactSummary(dependencyView.impact, dependencyView.silent),
       textClass: componentImpactTextClass(dependencyView.impact, dependencyView.silent),
       // Only when the graph is what moved the headline. Any other time the two
@@ -183,6 +226,13 @@ export const load: PageServerLoad = async ({ params, parent }) => {
       partOfTags: dependencyView.partOf.map((node) => node.monitor_tag),
       monitorLastStatusTimestamp: lastSampleTimestamp,
       monitorLastLatency: ParseLatency(lastSampleLatency),
+=======
+      monitorLastStatus: GetStatusSummary(item),
+      textClass: GetStatusColor(item),
+      monitorLastStatusTimestamp: item.ts,
+      monitorLastLatency: item.latencyCount > 0 ? FormatMonitorValue(item.avgLatency, monitorValueDisplay) : "",
+      monitorValueDisplay,
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
       monitorType: monitor.monitor_type,
       monitorSslExpiresAt: ResolveSslExpiresAtMs(sslStatus),
       monitorSslTrusted: sslStatus?.cert_trusted ?? null,
@@ -193,8 +243,12 @@ export const load: PageServerLoad = async ({ params, parent }) => {
       upcomingMaintenances,
       externalUrl: monitor.external_url,
       extendedTags,
+<<<<<<< HEAD
       monitorGroupMembersByTag,
       publishedSlos,
+=======
+      groupHiddenCount,
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
       groupMemberDisplay,
       maxDays,
       // B13 stage 1. Which probe regions are seeing this monitor, and how.

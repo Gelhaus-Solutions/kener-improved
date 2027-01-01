@@ -8,6 +8,7 @@
     "Affected Monitors (%count)": "Monitores afetados (%count)",
     "All regions": "Todas as regiões",
     "All Systems Operational": "Todos os sistemas operando",
+    "Average": "Média",
     "Average Latency": "Latência Média",
     "Avg Latency": "Latência Média",
     "Back": "Voltar",
@@ -58,7 +59,17 @@
     "Incident Updates": "Atualizações de incidentes",
     "Incidents": "Incidentes",
     "Included Monitors (%count)": "Included Monitors (%count)",
+<<<<<<< HEAD
     "Inherited from %monitors": "Herdado de %monitors",
+=======
+    "Latest": "Mais recente",
+    "Maximum": "Máximo",
+    "Minimum": "Mínimo",
+    "No data available for this day": "Não há dados disponíveis para este dia",
+    "Private monitors (%count)": "Monitores privados (%count)",
+    "Select the value to display": "Selecione o valor a exibir",
+    "Sign in to see them.": "Faça login para vê-los.",
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
     "INVESTIGATING": "INVESTIGATING",
     "Last Updated": "Última atualização",
     "Latency": "Latência",
@@ -101,7 +112,11 @@
     "Objective": "Objetivo",
     "One-time": "Único",
     "Ongoing": "Em andamento",
+<<<<<<< HEAD
     "Only what I choose": "Apenas o que eu escolher",
+=======
+    "ONGOING": "EM ANDAMENTO",
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
     "Operational": "Operacional",
     "Own check": "Verificação própria",
     "Page": "Página",
@@ -137,6 +152,7 @@
     "Status Badge": "Selo de status",
     "Status Embed": "Incorporação de status",
     "Status history and latency trend": "Histórico de status e tendência de latência",
+    "Status history and trend": "Histórico de status e tendência",
     "Subscribe": "Inscrever-se",
     "Subscribe to Updates": "Assine atualizações",
     "Switching to everything discards the list above.": "Voltar para tudo descarta a lista acima.",
@@ -154,6 +170,7 @@
     "Updates (%count)": "Atualizações (%count)",
     "Uptime": "Tempo de atividade",
     "Uptime Badge": "Selo de tempo de atividade",
+    "Value": "Valor",
     "Verification failed": "Falha na verificação",
     "Verify": "Verificar",
     "Verifying": "Verificando",

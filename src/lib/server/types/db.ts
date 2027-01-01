@@ -35,7 +35,7 @@ export interface MonitoringDataInsert {
    */
   region_id?: number;
   status: string;
-  latency: number;
+  latency: number | null;
   type: string;
   error_message?: string | null;
   raw_status?: string | null;
@@ -195,6 +195,15 @@ export interface MonitorSharingOptions {
   showShareBadgeMonitor: boolean;
   showShareEmbedMonitor: boolean;
 }
+/**
+ * How a monitor's stored value is named and formatted. Without `unit` the value is a time; with it, even
+ * "", it is a plain number. /api/v4 stores it unvalidated, so read it through ResolveMonitorValueDisplay only.
+ */
+export interface MonitorValueDisplay {
+  unit?: string;
+  decimals?: number;
+  label?: string;
+}
 export interface MonitorSettings {
   uptime_formula_numerator?: string;
   uptime_formula_denominator?: string;
@@ -219,6 +228,7 @@ export interface MonitorSettings {
     mobile: number;
   };
   sharing_options?: MonitorSharingOptions;
+<<<<<<< HEAD
   /**
    * B13. Whether this monitor's public page draws the region map.
    *
@@ -231,6 +241,9 @@ export interface MonitorSettings {
    * whatever this says, because there is nothing to draw.
    */
   show_region_map?: boolean;
+=======
+  value_display?: MonitorValueDisplay;
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
 }
 
 export interface TimestampStatusCount {
@@ -240,6 +253,7 @@ export interface TimestampStatusCount {
   countOfDegraded: number;
   countOfMaintenance: number;
   avgLatency: number;
+  latencyCount: number;
   maxLatency: number;
   minLatency: number;
 }
@@ -338,6 +352,8 @@ export interface EmailTemplateJson {
 
 export interface WebhookTemplateJson {
   webhook_body: string; // JSON string
+  /** Text that a 2xx response must contain. Without it, the status alone decides. */
+  webhook_response_contains?: string;
   headers: TriggerHeader[];
   url: string;
 }
@@ -402,7 +418,6 @@ export interface UserRecordInsert {
   name: string;
   password_hash: string;
   role_ids: string[]; // Array of role IDs
-  is_active?: number;
   is_verified?: number;
   is_owner?: string;
   auth_provider?: "local" | "oidc";
@@ -926,6 +941,7 @@ export interface MaintenanceEventRecordInsert {
   status?: "SCHEDULED" | "READY" | "ONGOING" | "COMPLETED" | "CANCELLED";
 }
 
+<<<<<<< HEAD
 // ============ Maintenance Update (KENER-160) ============
 export interface MaintenanceUpdateRecord {
   id: number;
@@ -934,11 +950,19 @@ export interface MaintenanceUpdateRecord {
   update_text: string;
   /** The occurrence's status when the update was posted. */
   event_status: string;
+=======
+// ============ maintenance_updates table ============
+export interface MaintenanceUpdateRecord {
+  id: number;
+  event_id: number;
+  message: string; // Markdown
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
   posted_at: number;
   created_at: DbTimestamp;
   updated_at: DbTimestamp;
 }
 
+<<<<<<< HEAD
 export interface MaintenanceUpdateRecordInsert {
   maintenance_id: number;
   maintenance_event_id: number;
@@ -947,6 +971,8 @@ export interface MaintenanceUpdateRecordInsert {
   posted_at: number;
 }
 
+=======
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
 // ============ Maintenance Filter ============
 export interface MaintenanceFilter {
   id?: number;
@@ -982,6 +1008,7 @@ export interface MaintenanceEventsMonitorList {
   end_date_time: number; // Unix timestamp - when the first occurrence ends
   is_global: YesNoType; // "YES" when the maintenance affects all monitors (no per-monitor rows)
   monitors: MaintenanceMonitorImpact[];
+  updates: MaintenanceUpdateRecord[]; // Newest first
   created_at: DbTimestamp;
   updated_at: DbTimestamp;
 }

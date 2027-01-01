@@ -1,5 +1,6 @@
 <script lang="ts">
   import { browser } from "$app/environment";
+  import { page } from "$app/state";
   import type { Snippet } from "svelte";
   import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
   import * as Drawer from "$lib/components/ui/drawer/index.js";
@@ -8,10 +9,17 @@
   import type { GroupMemberDisplay } from "$lib/server/types/monitor";
   import MonitorBar from "$lib/components/MonitorBar.svelte";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import Lock from "@lucide/svelte/icons/lock";
+  import { resolve } from "$app/paths";
+  import clientResolver from "$lib/client/resolver.js";
   import { t } from "$lib/stores/i18n";
+  import { selectedTimezone } from "$lib/stores/timezone";
+  import { OwnValue } from "$lib/clientTools";
 
   interface Props {
     tags: string[];
+    /** Hidden members this viewer cannot see. Only the count reaches the page. */
+    hiddenCount?: number;
     days: number;
     endOfDayTodayAtTz: number;
     display?: GroupMemberDisplay;
@@ -25,7 +33,19 @@
     title?: string;
   }
 
+<<<<<<< HEAD
   let { tags, days, endOfDayTodayAtTz, display = "DRAWER", compactMembers = false, children, title }: Props = $props();
+=======
+  let {
+    tags,
+    hiddenCount = 0,
+    days,
+    endOfDayTodayAtTz,
+    display = "DRAWER",
+    compactMembers = false,
+    children
+  }: Props = $props();
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
   const panelId = $props.id();
   let heading = $derived(title ?? $t("Included Monitors (%count)", { count: String(tags.length) }));
   let isOpen = $state(false);
@@ -36,20 +56,20 @@
       return {} as Partial<Record<string, Promise<MonitorBarResponse>>>;
     }
 
-    return Object.fromEntries(tags.map((tag) => [tag, requestMonitorBar(tag, days, endOfDayTodayAtTz)])) as Partial<
-      Record<string, Promise<MonitorBarResponse>>
-    >;
+    return Object.fromEntries(
+      tags.map((tag) => [tag, requestMonitorBar(tag, days, endOfDayTodayAtTz, $selectedTimezone)])
+    ) as Partial<Record<string, Promise<MonitorBarResponse>>>;
   });
 </script>
 
 {#snippet memberList(rowProps: { compact?: boolean; grid?: boolean } = {})}
-  {#if tags.length === 0}
+  {#if tags.length === 0 && hiddenCount === 0}
     <div class="text-muted-foreground p-4 text-sm">{$t("No monitors available.")}</div>
   {:else}
     {#each tags as tag, i (tag)}
       <div class="{i < tags.length - 1 ? 'border-b' : ''} py-2 pb-4">
-        {#if monitorBarPromiseByTag[tag]}
-          {#await monitorBarPromiseByTag[tag]}
+        {#if OwnValue(monitorBarPromiseByTag, tag)}
+          {#await OwnValue(monitorBarPromiseByTag, tag)}
             <MonitorBar {tag} {...rowProps} />
           {:then monitorBarData}
             <MonitorBar {tag} prefetchedData={monitorBarData} {...rowProps} />
@@ -61,6 +81,26 @@
         {/if}
       </div>
     {/each}
+    {#if hiddenCount > 0}
+      <div
+        class="{tags.length > 0 ? 'border-t' : ''} text-muted-foreground flex items-center gap-2 p-4 text-sm"
+        data-testid="group-hidden-members"
+      >
+        <Lock class="size-4 shrink-0" aria-hidden="true" />
+        <span>
+          {$t("Private monitors (%count)", { count: String(hiddenCount) })}
+          {#if !page.data?.loggedInUser}
+            <a
+              class="underline underline-offset-2"
+              href={clientResolver(
+                resolve,
+                `/account/signin?next=${encodeURIComponent(page.url.pathname + page.url.search)}`
+              )}>{$t("Sign in to see them.")}</a
+            >
+          {/if}
+        </span>
+      </div>
+    {/if}
   {/if}
 {/snippet}
 
@@ -110,7 +150,11 @@
       </Drawer.Trigger>
       <Drawer.Content class="max-h-[80vh]">
         <Drawer.Header>
+<<<<<<< HEAD
           <Drawer.Title>{heading}</Drawer.Title>
+=======
+          <Drawer.Title>{$t("Included Monitors (%count)", { count: String(tags.length + hiddenCount) })}</Drawer.Title>
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
         </Drawer.Header>
         <div class="scrollbar-hidden flex flex-col overflow-y-auto px-4 pb-4">
           {@render memberList()}

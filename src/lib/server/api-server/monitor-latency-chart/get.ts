@@ -4,8 +4,13 @@ import { CanSeeHiddenMonitors, GetLoggedInSession } from "$lib/server/controller
 import db from "$lib/server/db/db";
 import { ResolveVisiblePublicMonitor } from "$lib/server/controllers/publicMonitorResolver";
 import { GetMinuteStartNowTimestampUTC } from "$lib/server/tool";
+<<<<<<< HEAD
 import { readLatencySeries, snapToGrain } from "$lib/server/services/latencyPercentiles";
 import { MERGED_REGION_ID } from "$lib/server/db/regions";
+=======
+import GC from "$lib/global-constants";
+import { IsReading, ResolveMonitorValueDisplay } from "$lib/clientTools";
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
 
 /**
  * Time range definitions with aggregation intervals
@@ -58,6 +63,23 @@ export default async function get(req: APIServerRequest): Promise<Response> {
   }
 
   const now = GetMinuteStartNowTimestampUTC();
+<<<<<<< HEAD
+=======
+  const startTimestamp = now - rangeConfig.minutes * 60;
+
+  // Fetch raw monitoring data
+  const rawData = await db.getMonitoringData(monitor.tag, startTimestamp, now);
+
+  const display = ResolveMonitorValueDisplay(monitor.monitor_settings_json);
+
+  // Aggregate data by intervals
+  const aggregatedData: {
+    timestamp: number;
+    avgLatency: number | null;
+    minLatency: number | null;
+    maxLatency: number | null;
+  }[] = [];
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
   const intervalSeconds = rangeConfig.avgInterval * 60;
 
   // Snapped onto the rollup grid (B4). The range used to be `now - N minutes`,
@@ -74,10 +96,39 @@ export default async function get(req: APIServerRequest): Promise<Response> {
   const points = Math.max(1, Math.ceil(rangeConfig.minutes / rangeConfig.avgInterval));
   const startTimestamp = snapToGrain(now - rangeConfig.minutes * 60, intervalSeconds);
 
+<<<<<<< HEAD
   const regionParam = req.query.get("region");
   const regionId = regionParam !== null && regionParam !== "" ? Number(regionParam) : MERGED_REGION_ID;
   if (!Number.isFinite(regionId) || regionId < 0) {
     return error(400, { message: "region must be a non-negative integer" });
+=======
+    // Find all data points in this bucket
+    const bucketData = rawData.filter((d) => d.timestamp >= bucketStart && d.timestamp < bucketEnd);
+
+    // Calculate aggregates for latency
+    const validLatencies = bucketData.map((d) => d.latency).filter((latency) => IsReading(latency, display));
+
+    let avgLatency: number | null = null;
+    let minLatency: number | null = null;
+    let maxLatency: number | null = null;
+
+    if (validLatencies.length > 0) {
+      const mean = validLatencies.reduce((sum, l) => sum + l, 0) / validLatencies.length;
+      // A time is in whole milliseconds. A value with a unit keeps its fraction.
+      avgLatency = display?.unit === undefined ? Math.round(mean) : mean;
+      minLatency = Math.min(...validLatencies);
+      maxLatency = Math.max(...validLatencies);
+    }
+
+    aggregatedData.push({
+      timestamp: bucketStart + Math.floor(intervalSeconds / 2), // Use middle of bucket as timestamp
+      avgLatency,
+      minLatency,
+      maxLatency,
+    });
+
+    bucketStart = bucketEnd;
+>>>>>>> 647f20ce842d427c3b99e35695b11a142f0402c0
   }
 
   const series = await readLatencySeries({
