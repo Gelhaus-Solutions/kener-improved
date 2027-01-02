@@ -9,25 +9,17 @@
   import PlayIcon from "@lucide/svelte/icons/play";
   import type { MonitorRecord } from "$lib/server/types/db.js";
   import type { GroupMonitorTypeData, MonitoringResult } from "$lib/server/types/monitor.js";
+  import type { MonitorValueDisplay } from "$lib/server/types/db.js";
   import type { DockerConnectionDefaults } from "$lib/types/docker.js";
   import { MONITOR_TYPES, type MonitorType } from "$lib/types/monitor.js";
   import { toast } from "svelte-sonner";
+  import { ResolveGroupMemberDisplay, FormatMonitorValue } from "$lib/clientTools";
   import {
-    ValidateIpAddress,
-    IsValidHost,
-    IsValidNameServer,
-    IsValidDnsResolver,
-    IsValidURL,
-    IsValidPort,
-    ResolveGroupMemberDisplay
-  } from "$lib/clientTools";
-  import {
-    GAMEDIG_SOCKET_TIMEOUT,
-    DOCKER_CONNECTION_TYPES,
-    DOCKER_CHECK_TYPES,
-    IsValidProxyURL,
-    IsValidHeartbeatSecret
-  } from "$lib/anywhere";
+    GROUP_MIN_TIMEOUT_MS,
+    IsTypeSettingsValid,
+    isGroupLatencyCalculation,
+    monitorTypeLabels
+  } from "./typeSettings.js";
   import { resolve } from "$app/paths";
   import clientResolver from "$lib/client/resolver.js";
   // Type-specific components
@@ -58,15 +50,6 @@
   }
 
   let { monitor = $bindable(), typeData = $bindable(), availableMonitors, dockerDefaults }: Props = $props();
-
-  const GROUP_MIN_MONITORS = 2;
-  const GROUP_MIN_TIMEOUT_MS = 1000;
-  const GROUP_LATENCY_CALCULATION_OPTIONS = ["AVG", "MAX", "MIN"] as const;
-  type GroupLatencyCalculation = (typeof GROUP_LATENCY_CALCULATION_OPTIONS)[number];
-
-  function isGroupLatencyCalculation(value: unknown): value is GroupLatencyCalculation {
-    return typeof value === "string" && GROUP_LATENCY_CALCULATION_OPTIONS.includes(value as GroupLatencyCalculation);
-  }
 
   function createDefaultGroupTypeData(): GroupMonitorTypeData {
     return {
@@ -117,12 +100,16 @@
 
   const storedHeartbeatSecret = typeData?.secretString;
   const storedProxy = typeData?.proxy;
+  // A stored URL can arrive masked as ********, which is not a URL. The server puts the real one back on save.
+  const storedUrl = typeData?.url;
+  const storedTokenUrl = typeData?.token_request?.url;
   const storedConnectionString = typeData?.connectionString;
 
   let savingType = $state(false);
   let testingMonitor = $state(false);
-  let testResult = $state<MonitoringResult | null>(null);
+  let testResult = $state<(MonitoringResult & { display?: MonitorValueDisplay | null }) | null>(null);
 
+<<<<<<< HEAD
   const monitorTypeLabels: Record<MonitorType, string> = {
     API: "HTTP/API",
     PING: "Ping",
@@ -308,6 +295,27 @@
         return true;
     }
   });
+=======
+  const isTypeSettingsValid = $derived(
+    IsTypeSettingsValid(monitor.monitor_type, typeData, {
+      secretString: storedHeartbeatSecret,
+      proxy: storedProxy,
+      url: storedUrl,
+      tokenUrl: storedTokenUrl,
+      connectionString: storedConnectionString
+    })
+  );
+  // A new monitor is tested only with settings that Create Monitor accepts, so this check takes no stored values.
+  // The test of a saved monitor runs its saved settings, whatever the form holds.
+  const incompleteDraft = $derived(!monitor.id && !IsTypeSettingsValid(monitor.monitor_type, typeData));
+  // A new heartbeat monitor has no tag or secret on the server, so no signal can reach it yet.
+  const canTest = $derived(
+    !!monitor.monitor_type &&
+      monitor.monitor_type !== "NONE" &&
+      !incompleteDraft &&
+      (!!monitor.id || monitor.monitor_type !== "HEARTBEAT")
+  );
+>>>>>>> 5a6139c975d3685aee50145d1af7b98951ad1174
 
   async function saveTypeSettings() {
     savingType = true;
@@ -338,27 +346,48 @@
     }
   }
 
-  async function testMonitor() {
-    if (!monitor.id || monitor.monitor_type === "NONE") return;
+  function failedTest(message = "Failed to test monitor"): MonitoringResult {
+    return { error_message: message, status: "NO_DATA", latency: 0, type: "error" };
+  }
 
+  // An older test can answer after a newer one started
+  let latestTest = 0;
+
+  async function testMonitor() {
+    if (!canTest) return;
+
+    const test = ++latestTest;
+    // The page keeps this card when it moves from a saved monitor to the new one
+    const tested = monitor;
+    const isCurrent = () => test === latestTest && tested === monitor;
     testingMonitor = true;
     testResult = null;
     try {
+      const payload = monitor.id
+        ? { monitor_id: monitor.id }
+        : {
+            monitor_type: monitor.monitor_type,
+            type_data: typeData,
+            cron: monitor.cron || undefined,
+            monitor_settings_json: monitor.monitor_settings_json
+          };
       const response = await fetch(clientResolver(resolve, "/manage/api"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "testMonitor",
-          data: { monitor_id: monitor.id }
+          data: payload
         })
       });
 
       const result = await response.json();
-      testResult = result;
+      // Every check result has a status. A refused request has only `error`, and a type with no check returns null.
+      if (isCurrent()) testResult = result?.status ? result : failedTest(result?.error);
     } catch (e) {
-      testResult = { error_message: "Failed to test monitor", status: "NO_DATA", latency: 0, type: "error" };
+      if (isCurrent()) testResult = failedTest();
     } finally {
-      testingMonitor = false;
+      // A test of a monitor that the page left is over too
+      if (test === latestTest) testingMonitor = false;
     }
   }
 </script>
@@ -432,7 +461,14 @@
     >
       <Dialog.Trigger>
         {#snippet child({ props })}
-          <Button {...props} variant="secondary">
+          <Button
+            {...props}
+            variant="secondary"
+            disabled={!canTest}
+            aria-describedby={incompleteDraft || (!monitor.id && monitor.monitor_type === "HEARTBEAT")
+              ? "test-blocked"
+              : undefined}
+          >
             <PlayIcon class="size-4" />
             Test Monitor
           </Button>
@@ -471,9 +507,17 @@
                   </div>
                 </div>
                 <div class="rounded-lg border p-4 text-center">
-                  <div class="text-muted-foreground text-xs uppercase">Latency (milliseconds)</div>
+                  <div class="text-muted-foreground text-xs uppercase">
+                    {testResult.display?.unit === undefined
+                      ? `${testResult.display?.label ?? "Latency"} (milliseconds)`
+                      : (testResult.display.label ?? "Value")}
+                  </div>
                   <div class="mt-1 truncate text-2xl font-bold">
-                    {testResult.latency}
+                    {testResult.latency == null
+                      ? "-"
+                      : testResult.display?.unit !== undefined
+                        ? FormatMonitorValue(testResult.latency, testResult.display)
+                        : testResult.latency}
                   </div>
                 </div>
               </div>
@@ -520,13 +564,24 @@
       </Dialog.Content>
     </Dialog.Root>
 
-    <Button onclick={saveTypeSettings} disabled={savingType || !isTypeSettingsValid}>
-      {#if savingType}
-        <Loader class="size-4 animate-spin" />
-      {:else}
-        <SaveIcon class="size-4" />
-      {/if}
-      Save Monitor Type Settings
-    </Button>
+    {#if monitor.id}
+      <Button onclick={saveTypeSettings} disabled={savingType || !isTypeSettingsValid}>
+        {#if savingType}
+          <Loader class="size-4 animate-spin" />
+        {:else}
+          <SaveIcon class="size-4" />
+        {/if}
+        Save Monitor Type Settings
+      </Button>
+    {:else}
+      <p class="text-muted-foreground self-center text-right text-xs">
+        {#if monitor.monitor_type === "HEARTBEAT"}
+          <span id="test-blocked">You can test a heartbeat monitor after you create it.</span>
+        {:else if incompleteDraft}
+          <span id="test-blocked">To test this monitor, complete these settings.</span>
+        {/if}
+        To save these settings, click Create Monitor in General Settings.
+      </p>
+    {/if}
   </Card.Footer>
 </Card.Root>

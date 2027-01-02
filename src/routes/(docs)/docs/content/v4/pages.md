@@ -62,6 +62,7 @@ Choose one layout:
 - `compact-list`
 - `compact-grid`
 
+<<<<<<< HEAD
 ### Status filter {#status-filter}
 
 Turn on **Status Filter** to show filter chips above the components, so visitors can narrow the page to everything that is `DOWN`, `DEGRADED`, and so on.
@@ -93,6 +94,23 @@ Controls whether this page is listed in the switcher shown on public pages. On b
 > This affects navigation only. Turning it off does not make the page private: it stays reachable at its own address and anyone with the link can open it.
 
 Enable the switcher itself site-wide with `showSwitcher` in [Site Configuration](/docs/v4/setup/site-configuration), and order its entries with `pageOrderingSettings`.
+=======
+### Monitor latency display {#monitor-latency-display}
+
+Choose which values each monitor row shows. A monitor with a [value display](/docs/v4/monitors/overview#value-display) shows them in its unit.
+
+| Option    | Shows                           | Default |
+| --------- | ------------------------------- | ------- |
+| `Current` | Value of the latest check       | Off     |
+| `Average` | Average over the days displayed | On      |
+| `Minimum` | Lowest over the days displayed  | Off     |
+| `Maximum` | Highest over the days displayed | Off     |
+
+- With only `Average` on, the row shows the number without a label.
+- A value with no reading is left out. With every option off, the row shows only the uptime.
+- SSL monitors always show certificate details.
+- Members of a group use the setting of the page. A monitor's own page does not.
+>>>>>>> 5a6139c975d3685aee50145d1af7b98951ad1174
 
 Click **Save Preferences** after changes.
 

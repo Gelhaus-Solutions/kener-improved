@@ -3,8 +3,14 @@ import type { APIServerRequest } from "$lib/server/types/api-server";
 import { ResolveVisiblePublicMonitor } from "$lib/server/controllers/publicMonitorResolver";
 import { GetMinuteStartNowTimestampUTC } from "$lib/server/tool";
 import type { StatusType } from "$lib/types/status";
+<<<<<<< HEAD
 import type { TimestampStatusCount } from "$lib/server/types/db";
 import { buildMonitorBarResponse, parseIntParam } from "./shared";
+=======
+import type { MonitorValueDisplay, TimestampStatusCount } from "$lib/server/types/db";
+import { buildMonitorBarResponse, getDayStarts, parseIntParam } from "./shared";
+import GC from "$lib/global-constants";
+>>>>>>> 5a6139c975d3685aee50145d1af7b98951ad1174
 
 const DEFAULT_DAYS = 90;
 const MAX_DAYS = 90;
@@ -26,6 +32,8 @@ export interface MonitorBarResponse {
   name: string;
   description: string;
   image: string | null;
+  /** The monitor's Service URL, only when it is an http or https URL, without a user name or password. */
+  externalUrl?: string | null;
   currentStatus: StatusType;
   uptime: string;
   avgLatency: string;
@@ -34,6 +42,7 @@ export interface MonitorBarResponse {
   toTimeStamp: number;
   maxLatency: string;
   minLatency: string;
+<<<<<<< HEAD
   /**
    * The whole window's percentiles, merged from the histograms (B4).
    *
@@ -48,7 +57,12 @@ export interface MonitorBarResponse {
    * status page fetches for every monitor on the page.
    */
   latencyPercentiles?: LatencyPercentileSet;
+=======
+  /** The value of the latest check; empty when it has no reading. */
+  currentLatency: string;
+>>>>>>> 5a6139c975d3685aee50145d1af7b98951ad1174
   monitorType?: string;
+  display?: MonitorValueDisplay | null;
   sslExpiresAt?: number | null;
   sslTrusted?: boolean | null;
   issuerCn?: string | null;
@@ -56,7 +70,7 @@ export interface MonitorBarResponse {
 }
 
 /**
- * GET /dashboard-apis/monitor-bar?tag=xxx&days=90&endOfDayTodayAtTz=xxx
+ * GET /dashboard-apis/monitor-bar?tag=xxx&days=90&endOfDayTodayAtTz=xxx&timezone=America/New_York
  * Returns monitor info, uptime data, and calculated uptime/avgLatency for the specified days
  */
 
@@ -78,7 +92,8 @@ export default async function get(req: APIServerRequest): Promise<Response> {
   if (!monitor) {
     return error(404, { message: "Monitor not found" });
   }
-  const response = await buildMonitorBarResponse(monitor, days, endOfDayTodayAtTz);
+  const dayStarts = getDayStarts(days, endOfDayTodayAtTz, req.query.get("timezone"));
+  const response = await buildMonitorBarResponse(monitor, dayStarts);
 
   return json(response);
 }

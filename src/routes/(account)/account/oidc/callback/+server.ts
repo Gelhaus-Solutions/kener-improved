@@ -17,6 +17,7 @@ import {
   GenerateOidcSession,
   OidcLoginError,
 } from "$lib/server/controllers/oidcController";
+import { CookieConfig } from "$lib/server/controllers/commonController";
 import serverResolve from "$lib/server/resolver.js";
 import { auditOidcCallback } from "$lib/server/audit/events";
 
@@ -42,10 +43,10 @@ export const GET: RequestHandler = async (event) => {
   const expectedNonce = cookies.get("oidc-nonce");
   const codeVerifier = cookies.get("oidc-code-verifier");
 
-  const cookiePath = process.env.KENER_BASE_PATH || "/";
-  cookies.delete("oidc-state", { path: cookiePath });
-  cookies.delete("oidc-nonce", { path: cookiePath });
-  cookies.delete("oidc-code-verifier", { path: cookiePath });
+  const { path, secure } = CookieConfig(url.protocol);
+  cookies.delete("oidc-state", { path, secure });
+  cookies.delete("oidc-nonce", { path, secure });
+  cookies.delete("oidc-code-verifier", { path, secure });
 
   if (!expectedState || !expectedNonce || !codeVerifier) {
     throw error(400, "Missing OIDC session data. Please try logging in again.");
@@ -71,6 +72,7 @@ export const GET: RequestHandler = async (event) => {
       throw redirect(302, serverResolve("/account/signin?oidc_error=no_roles"));
     }
 
+<<<<<<< HEAD
     auditOidcCallback(event, { outcome: "ok", userId: user.id, email: user.email, reason: "oidc" });
 
     const { token, cookieConfig } = await GenerateOidcSession(user, {
@@ -81,6 +83,9 @@ export const GET: RequestHandler = async (event) => {
       // conflating them would claim Kener verified something it did not.
       mfaLevel: oidcData.mfaAsserted ? "idp" : "none",
     });
+=======
+    const { token, cookieConfig } = await GenerateOidcSession(user, url.protocol);
+>>>>>>> 5a6139c975d3685aee50145d1af7b98951ad1174
 
     cookies.set(cookieConfig.name, token, {
       path: cookieConfig.path,

@@ -8,9 +8,13 @@
 import * as client from "openid-client";
 import { GenerateRandomHexString } from "../tool.js";
 import db from "$lib/server/db/db";
+<<<<<<< HEAD
 import { getOrgContext, runAcrossOrgs } from "$lib/server/db/orgContext";
 import { CookieConfig } from "./commonController.js";
 import { CreateSession } from "./sessionController.js";
+=======
+import { GenerateSessionToken, CookieConfig } from "./commonController.js";
+>>>>>>> 5a6139c975d3685aee50145d1af7b98951ad1174
 import type { OidcSettings } from "$lib/types/site.js";
 import type { UserRecordPublic } from "../types/db.js";
 import { GetSiteDataByKey } from "./siteDataController.js";
@@ -316,7 +320,6 @@ export async function FindOrCreateOidcUser(
       auth_provider: GC.AUTH_PROVIDER_OIDC,
       oidc_issuer: oidcData.issuer,
       oidc_sub: oidcData.sub,
-      is_active: 1,
       is_verified: 1,
     });
 
@@ -408,6 +411,7 @@ async function SyncOidcUserRoles(userId: number, oidcGroups: string[], settings:
 /**
  * Generate a JWT token and cookie configuration for an OIDC user.
  */
+<<<<<<< HEAD
 /**
  * Mints a session for a user who authenticated at the identity provider.
  *
@@ -417,16 +421,27 @@ async function SyncOidcUserRoles(userId: number, oidcGroups: string[], settings:
 export async function GenerateOidcSession(
   user: UserRecordPublic,
   context: { ip?: string | null; userAgent?: string | null; mfaLevel?: string } = {},
+=======
+export async function GenerateOidcSession(
+  user: UserRecordPublic,
+  protocol: string,
+>>>>>>> 5a6139c975d3685aee50145d1af7b98951ad1174
 ): Promise<{
   token: string;
   cookieConfig: ReturnType<typeof CookieConfig>;
 }> {
+<<<<<<< HEAD
   const { token, cookieConfig } = await CreateSession({
     userId: user.id,
     ip: context.ip ?? null,
     userAgent: context.userAgent ?? null,
     mfaLevel: context.mfaLevel,
   });
+=======
+  const stored = await db.getUserPasswordHashById(user.id);
+  const token = await GenerateSessionToken(user, stored?.password_hash ?? "", stored?.session_version ?? 0);
+  const cookieConfig = CookieConfig(protocol);
+>>>>>>> 5a6139c975d3685aee50145d1af7b98951ad1174
   return { token, cookieConfig };
 }
 

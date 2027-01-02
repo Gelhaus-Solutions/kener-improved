@@ -10,6 +10,7 @@
   import { Spinner } from "$lib/components/ui/spinner/index.js";
   import { Switch } from "$lib/components/ui/switch/index.js";
   import { Textarea } from "$lib/components/ui/textarea/index.js";
+  import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import { toast } from "svelte-sonner";
   import Loader from "@lucide/svelte/icons/loader";
   import SaveIcon from "@lucide/svelte/icons/save";
@@ -29,6 +30,7 @@
   import { resolve } from "$app/paths";
   import clientResolver from "$lib/client/resolver.js";
   import GC from "$lib/global-constants.js";
+  import { ResolveMonitorLatencyDisplay } from "$lib/clientTools.js";
 
   // Default page settings
   const defaultPageSettings: PageSettingsType = {
@@ -37,6 +39,7 @@
       mobile: GC.DEFAULT_STATUS_HISTORY_DAYS_MOBILE
     },
     monitor_layout_style: GC.DEFAULT_MONITOR_LAYOUT_STYLE,
+<<<<<<< HEAD
     // G1/G2. Both off, matching the server's defaults in dashboardController:
     // a page saved from this screen must not start behaving differently from one
     // that has never been opened here.
@@ -44,6 +47,9 @@
     group_display: { mode: "none", collapsed_by_default: false, show_group_summary: true },
     // G3, an opt-out: a page is listed in the switcher unless it says otherwise.
     switcher: { listed: true }
+=======
+    monitor_latency_display: ResolveMonitorLatencyDisplay(undefined)
+>>>>>>> 5a6139c975d3685aee50145d1af7b98951ad1174
   };
 
   interface PageWithMonitors extends PageRecord {
@@ -226,6 +232,7 @@
               typeof foundPage.page_settings_json === "string"
                 ? JSON.parse(foundPage.page_settings_json)
                 : foundPage.page_settings_json;
+<<<<<<< HEAD
             const defaults = structuredClone(defaultPageSettings);
             // One level down for the nested blocks: a plain spread would replace
             // `group_display` wholesale, so a page saved before a field existed
@@ -242,6 +249,10 @@
               group_display: { ...defaults.group_display, ...(parsed?.group_display ?? {}) },
               switcher: { ...defaults.switcher, ...(parsed?.switcher ?? {}) }
             };
+=======
+            pageSettings = { ...structuredClone(defaultPageSettings), ...parsed };
+            pageSettings.monitor_latency_display = ResolveMonitorLatencyDisplay(parsed?.monitor_latency_display);
+>>>>>>> 5a6139c975d3685aee50145d1af7b98951ad1174
           } catch {
             pageSettings = structuredClone(defaultPageSettings);
           }
@@ -1057,6 +1068,7 @@
 
           <hr class="border-muted" />
 
+<<<<<<< HEAD
           <!-- G3: Page switcher visibility -->
           <div class="space-y-4">
             <div class="flex items-start justify-between gap-4">
@@ -1152,6 +1164,34 @@
                 </div>
               </div>
             {/if}
+=======
+          <!-- Monitor Latency Display -->
+          <div class="space-y-4">
+            <div>
+              <Label class="text-base font-medium">Monitor Latency Display</Label>
+              <p class="text-muted-foreground text-sm">
+                Choose which values each monitor row shows. SSL monitors always show certificate details.
+              </p>
+            </div>
+            <div class="flex flex-col gap-3">
+              <div class="flex items-center space-x-3">
+                <Checkbox id="latency-current" bind:checked={pageSettings.monitor_latency_display.current} />
+                <Label for="latency-current" class="cursor-pointer">Current</Label>
+              </div>
+              <div class="flex items-center space-x-3">
+                <Checkbox id="latency-avg" bind:checked={pageSettings.monitor_latency_display.avg} />
+                <Label for="latency-avg" class="cursor-pointer">Average</Label>
+              </div>
+              <div class="flex items-center space-x-3">
+                <Checkbox id="latency-min" bind:checked={pageSettings.monitor_latency_display.min} />
+                <Label for="latency-min" class="cursor-pointer">Minimum</Label>
+              </div>
+              <div class="flex items-center space-x-3">
+                <Checkbox id="latency-max" bind:checked={pageSettings.monitor_latency_display.max} />
+                <Label for="latency-max" class="cursor-pointer">Maximum</Label>
+              </div>
+            </div>
+>>>>>>> 5a6139c975d3685aee50145d1af7b98951ad1174
           </div>
         </Card.Content>
         <Card.Footer class="flex justify-end">

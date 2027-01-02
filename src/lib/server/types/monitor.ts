@@ -6,7 +6,8 @@ import type { DockerMonitorTypeData } from "$lib/types/docker.js";
 
 export interface MonitoringResult {
   status: string;
-  latency: number;
+  /** null when the check got no reading. */
+  latency: number | null;
   type: string;
   error_message?: string;
   raw_status?: string;
@@ -27,6 +28,13 @@ export interface MonitoringResultTS {
 export interface NoneMonitorTypeData {
   overrideWithLastKnownStatus: boolean;
 }
+export interface TokenRequest {
+  url: string;
+  headers?: Array<{ key: string; value: string }>;
+  body?: string;
+  /** Where the token is in the JSON answer, with dots for nested keys. Default "access_token". */
+  token_path?: string;
+}
 export interface ApiMonitorTypeData {
   url: string;
   body?: string;
@@ -38,6 +46,7 @@ export interface ApiMonitorTypeData {
   follow_redirects?: boolean;
   max_redirects?: number;
   proxy?: string; // http(s):// proxy URL; `$SECRET` substitution applies; empty = process env proxy
+<<<<<<< HEAD
   /**
    * I6. Send resolved `$SECRET` values over an unencrypted URL anyway.
    *
@@ -54,6 +63,10 @@ export interface ApiMonitorTypeData {
   /** KENER-76. `$SECRET` references to a PEM certificate and key for mTLS. */
   client_cert?: string;
   client_key?: string;
+=======
+  /** Sent first, so that the check can use the access token it returns. */
+  token_request?: TokenRequest | null;
+>>>>>>> 5a6139c975d3685aee50145d1af7b98951ad1174
 }
 
 export interface DnsMonitorTypeData {
@@ -95,6 +108,7 @@ export interface HeartbeatMonitorTypeData {
   downRemainingMinutes: number;
   degradedRemainingMinutes: number;
   secretString: string;
+<<<<<<< HEAD
   /**
    * B11. The schedule the job is expected to keep, as a cron pattern. Empty or
    * absent keeps the original interval behaviour, so existing monitors are
@@ -105,6 +119,9 @@ export interface HeartbeatMonitorTypeData {
   cronTimezone?: string;
   /** B11. Minutes past the expected time before a run counts as late. */
   graceMinutes?: number;
+=======
+  disableDegraded?: boolean;
+>>>>>>> 5a6139c975d3685aee50145d1af7b98951ad1174
 }
 
 export interface GroupMonitorMember {

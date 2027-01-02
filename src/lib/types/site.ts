@@ -187,6 +187,7 @@ export interface GlobalMaintenanceNotificationSettings {
     ended: boolean;
   };
   reminder_buffer_hours: number;
+  timezone?: string;
 }
 
 export interface OidcSettings {
